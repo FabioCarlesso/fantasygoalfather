@@ -1,0 +1,11 @@
+# Desenvolvimento local: banco do docker-compose.yml da raiz (docker compose up -d).
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:fantasy}
+    username: ${DB_USER:fantasy}
+    password: ${DB_PASSWORD:fantasy}
+
+management:
+  endpoint:
+    health:
+      show-details: always
