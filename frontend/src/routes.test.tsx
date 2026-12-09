@@ -11,6 +11,7 @@ describe('rotas', () => {
     ['/', 'Bem-vindo ao Goalfather'],
     ['/mercado', 'Mercado'],
     ['/escalacao', 'Escalação'],
+    ['/parciais', 'Parciais'],
     ['/liga', 'Liga'],
     ['/admin', 'Administração'],
     ['/login', 'Entrar'],
@@ -25,5 +26,15 @@ describe('rotas', () => {
     expect(await screen.findByText('Goalfather')).toBeInTheDocument();
     expect(screen.getByText('O fantasy da Garela')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navegação principal' })).toBeInTheDocument();
+  });
+
+  it('/login fica fora do shell (sem navegação nem patrimônio)', async () => {
+    renderRoute('/login');
+    await screen.findByRole('heading', { level: 1, name: 'Entrar' });
+    expect(screen.getByText('Goalfather')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('navigation', { name: 'Navegação principal' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Patrimônio')).not.toBeInTheDocument();
   });
 });

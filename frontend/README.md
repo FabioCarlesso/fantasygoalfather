@@ -48,15 +48,31 @@ frontend/
 └── src/
     ├── main.tsx            # fontes (@fontsource), CSS global e render
     ├── App.tsx             # QueryClientProvider + RouterProvider
-    ├── routes.tsx          # rotas: /, /mercado, /escalacao, /liga, /admin, /login e 404
+    ├── routes.tsx          # rotas: /login (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /admin e 404
     ├── index.css           # Tailwind + mapeamento dos tokens (@theme)
     ├── styles/tokens.css   # GERADO, não edite (veja abaixo)
     ├── api/                # cliente HTTP (getHealth) e QueryClient
-    ├── components/         # Layout, TopBar, BottomNav, ThemeToggle, HealthBadge...
+    ├── components/         # AppShell, TopBar, BottomNav, Sidebar, Card, SplitView, ThemeToggle...
+    ├── layout/             # breakpoint web (900 px), useIsWeb/useMediaQuery e itens da navegação
+    ├── mocks/              # dados provisórios (patrimônio/saldo até a #19)
     ├── pages/              # páginas (por enquanto placeholders)
     ├── theme/              # tema claro/escuro/sistema (data-theme + localStorage)
     └── test/               # setup do Vitest e helpers de render
 ```
+
+## Layout responsivo (#37)
+
+O `AppShell` envolve as telas logadas e troca de layout em **900 px** (`useIsWeb`, via `matchMedia`,
+sem recarregar):
+
+- **< 900 px:** cabeçalho com logo, patrimônio e botão de tema compacto; navegação inferior com 5 itens
+  (Início, Mercado, Escalação, Parciais, Liga) respeitando `safe-area-inset-bottom`.
+- **≥ 900 px:** barra lateral fixa com logo, navegação, patrimônio, saldo e tema; conteúdo até 1180 px.
+
+Componentes para as telas: `PageHeader`, `Card` e `SplitView` (duas colunas na web, uma no celular).
+O menu do usuário entra por `<AppShell userMenu={...} />`. O `/login` usa o `PublicLayout` (página
+cheia, fora do shell). Patrimônio e saldo vêm de `src/mocks/patrimonio.ts` até a #19.
+Nos testes, `mockViewport(largura)` (`src/test/viewport.ts`) simula a largura e o redimensionamento.
 
 ## Tokens de design
 
@@ -75,7 +91,7 @@ sem classes `dark:`. A paleta padrão do Tailwind está desligada: só existem a
 incluindo `status-provavel`, `status-duvida`, `status-suspenso`, `status-contundido` e `status-nulo`.
 O espaçamento `0–8` segue a escala `space` dos tokens. Os outros valores usam a escala padrão do Tailwind.
 
-O tema (claro, escuro ou sistema) é escolhido no topo do app e salvo em `localStorage`
+O tema (claro, escuro ou sistema) é escolhido no shell (cabeçalho no celular, barra lateral na web) e salvo em `localStorage`
 (`goalfather:tema`). "Sistema" remove o `data-theme` e segue a preferência do aparelho.
 
 ## PWA
