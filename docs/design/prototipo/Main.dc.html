@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Goalfather — protótipo navegável</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0b0e0d}
+.gf-escuro{--bg:#0E1211;--surface:#171D1B;--surface2:#1F2724;--border:#2A3330;--text:#EEF1EC;--muted:#A3ADA8;--primary:#4CC38A;--onprimary:#0E1211;--accent:#E3B341;--success:#57C785;--warning:#F2B84B;--danger:#F07167;--pitch:#14402C;--line:#CFE8DA}
+.gf-claro{--bg:#F6F5F0;--surface:#FFFFFF;--surface2:#EFEDE5;--border:#D9D6CC;--text:#14181A;--muted:#5B6468;--primary:#17663F;--onprimary:#FFFFFF;--accent:#856208;--success:#1E7A44;--warning:#8A5A00;--danger:#B3261E;--pitch:#1E6B45;--line:#FFFFFF}
+.gf button{font-family:inherit;cursor:pointer}
+.gf button:disabled{cursor:not-allowed;opacity:.55}
+.gf .num{font-variant-numeric:tabular-nums}
+a{color:inherit}a:hover{color:inherit}
+</style>
+</helmet>
+<div class="gf {{temaClasse}}" style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; font-size: 14px; overflow: hidden">
+
+<header style="height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--border); background: var(--surface)">
+<svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 L56 12 V30 C56 45 46 55 32 60 C18 55 8 45 8 30 V12 Z" fill="#17663F"></path><path d="M40.5 22.5 A12 12 0 1 0 43.8 33 H33" fill="none" stroke="#E3B341" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<div style="display: flex; flex-direction: column; line-height: 1.1; flex: 1">
+<span style="font-family: 'Bebas Neue', Inter, sans-serif; font-size: 24px; letter-spacing: .5px; color: var(--primary)">Goalfather</span>
+<span style="font-size: 11px; color: var(--muted)">O fantasy da Garela</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2">
+<span style="font-size: 11px; color: var(--muted)">Patrimônio</span>
+<span class="num" style="font-weight: 700">C$ {{patrimonio}}</span>
+</div>
+</header>
+
+<main style="flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+
+<sc-if value="{{telaInicio}}" hint-placeholder-val="{{ true }}">
+<section style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px">Rodada 1 · Brasileirão 2027</span>
+<h1 style="margin: 0; font-family: 'Bebas Neue', Inter, sans-serif; font-size: 34px; font-weight: 400; line-height: 1">Mercado aberto</h1>
+<div style="display: flex; align-items: center; gap: 8px; color: var(--warning); font-weight: 600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span class="num">Fecha em 1d 04h 12m · 27/01 às 19:29</span></div>
+<button onClick="{{irEscalacao}}" style="min-height: 48px; border: 0; border-radius: 10px; background: var(--primary); color: var(--onprimary); font-size: 16px; font-weight: 700">{{ctaInicio}}</button>
+</section>
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: var(--muted)">Última rodada</span>
+<span class="num" style="font-family: 'Bebas Neue', Inter, sans-serif; font-size: 32px; line-height: 1">76,21</span>
+<span style="font-size: 12px; color: var(--muted)">Timao NUTS · rodada 38</span>
+</div>
+<div style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; color: var(--muted)">Na liga</span>
+<span class="num" style="font-family: 'Bebas Neue', Inter, sans-serif; font-size: 32px; line-height: 1">3º lugar</span>
+<span style="font-size: 12px; color: var(--muted)">de 15 · Geral 2026</span>
+</div>
+</section>
+<section style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; align-items: center; gap: 12px">
+<div style="width: 44px; height: 44px; border-radius: 9999px; background: var(--accent); color: var(--onprimary); display: flex; align-items: center; justify-content: center; font-weight: 800">EV</div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 12px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .6px">Mito da rodada 38</span>
+<span style="font-weight: 600">Everton · 27,20 pts</span>
+</div>
+</section>
+<section style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span style="font-weight: 700">Liga #Garela_afc</span><button onClick="{{irRanking}}" style="min-height: 44px; border: 0; background: none; color: var(--primary); font-weight: 600">Ver ranking</button></div>
+<sc-for list="{{top3}}" as="t" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 36px"><span class="num" style="width: 22px; font-weight: 700; color: var(--muted)">{{t.pos}}º</span><span style="flex: 1; font-weight: 600">{{t.t}}</span><span class="num" style="font-weight: 700">{{t.pts}}</span></div>
+</sc-for>
+</section>
+</sc-if>
+
+<sc-if value="{{telaMercado}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h1 style="margin: 0; font-family: 'Bebas Neue', Inter, sans-serif; font-size: 30px; font-weight: 400">Mercado</h1><span class="num" style="font-weight: 700; color: {{saldoCor}}">Saldo C$ {{saldo}}</span></div>
+<div style="display: flex; gap: 6px; flex-wrap: wrap" role="group" aria-label="Filtrar por posição">
+<sc-for list="{{chips}}" as="ch" hint-placeholder-count="6">
+<button onClick="{{ch.pick}}" aria-pressed="{{ch.ativo}}" style="min-height: 44px; min-width: 52px; padding: 0 12px; border-radius: 9999px; border: 1px solid {{ch.borda}}; background: {{ch.fundo}}; color: {{ch.cor}}; font-weight: 700">{{ch.label}}</button>
+</sc-for>
+</div>
+<span style="font-size: 12px; color: var(--muted)">{{dicaMercado}}</span>
+<sc-for list="{{lista}}" as="a" hint-placeholder-count="5">
+<article style="background: var(--surface); border: 1px solid {{a.borda}}; border-width: {{a.bordaLargura}}; border-radius: 12px; padding: 12px; display: flex; gap: 12px; align-items: center; opacity: {{a.opacidade}}">
+<div style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 9999px; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--primary)">{{a.ini}}</div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<div style="display: flex; align-items: center; gap: 6px"><span style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.n}}</span><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: {{a.statusCor}}; white-space: nowrap"><span style="width: 7px; height: 7px; border-radius: 9999px; background: {{a.statusCor}}"></span>{{a.statusTxt}}</span></div>
+<span style="font-size: 12px; color: var(--muted)">{{a.c}} · {{a.p}} · últ {{a.ult}}</span>
+<div class="num" style="display: flex; gap: 10px; font-size: 13px"><span style="font-weight: 700">C$ {{a.preco}}</span><span style="color: {{a.varCor}}">{{a.varTxt}}</span><span style="color: var(--muted)">méd {{a.med}}</span></div>
+<sc-if value="{{a.temMotivo}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: var(--danger)">{{a.motivo}}</span></sc-if>
+</div>
+<button onClick="{{a.toggle}}" disabled="{{a.bloqueado}}" aria-label="{{a.acaoLabel}}" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 9999px; border: 0; background: {{a.btnFundo}}; color: {{a.btnCor}}; font-size: 22px; font-weight: 700; line-height: 1">{{a.acao}}</button>
+</article>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{telaEscalacao}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-family: 'Bebas Neue', Inter, sans-serif; font-size: 30px; font-weight: 400">Escalação</h1>
+<div style="display: flex; gap: 6px">
+<sc-for list="{{esquemas}}" as="e" hint-placeholder-count="3">
+<button onClick="{{e.pick}}" aria-pressed="{{e.ativo}}" style="min-height: 44px; padding: 0 10px; border-radius: 9999px; border: 1px solid {{e.borda}}; background: {{e.fundo}}; color: {{e.cor}}; font-weight: 700; font-size: 13px">{{e.label}}</button>
+</sc-for>
+</div></div>
+<div class="num" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; font-size: 12px">
+<div style="display: flex; flex-direction: column"><span style="color: var(--muted)">Patrimônio</span><strong>C$ {{patrimonio}}</strong></div>
+<div style="display: flex; flex-direction: column"><span style="color: var(--muted)">Time</span><strong>C$ {{custo}}</strong></div>
+<div style="display: flex; flex-direction: column"><span style="color: var(--muted)">Saldo</span><strong style="color: {{saldoCor}}">C$ {{saldo}}</strong></div>
+</div>
+<div style="background: var(--pitch); border-radius: 16px; padding: 14px 6px; display: flex; flex-direction: column; gap: 14px; position: relative; border: 2px solid var(--line)">
+<div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--line); opacity: .35"></div>
+<div aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 80px; height: 80px; margin: -40px 0 0 -40px; border: 2px solid var(--line); border-radius: 9999px; opacity: .35"></div>
+<sc-for list="{{linhas}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; justify-content: space-evenly; position: relative">
+<sc-for list="{{l.slots}}" as="s" hint-placeholder-count="3">
+<button onClick="{{s.tap}}" aria-label="{{s.label}}" style="width: 64px; min-height: 76px; border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #FFFFFF">
+<span style="width: 46px; height: 46px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; background: {{s.fundo}}; color: {{s.cor}}; border: {{s.anel}}; box-sizing: border-box; position: relative">{{s.ini}}<sc-if value="{{s.cap}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; right: -6px; top: -6px; width: 20px; height: 20px; border-radius: 9999px; background: #E3B341; color: #0E1211; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">C</span></sc-if></span>
+<span style="font-size: 11px; font-weight: 700; max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgb(0 0 0 / .6)">{{s.nome}}</span>
+<span class="num" style="font-size: 10px; opacity: .9">{{s.info}}</span>
+</button>
+</sc-for>
+</div>
+</sc-for>
+</div>
+<span style="font-size: 12px; color: var(--muted)">Toque num espaço vazio para abrir o mercado da posição. Toque num jogador para torná-lo capitão (×1,5).</span>
+<sc-for list="{{pendencias}}" as="p" hint-placeholder-count="1">
+<span style="font-size: 13px; color: var(--danger); font-weight: 600">• {{p.txt}}</span>
+</sc-for>
+<sc-if value="{{salvo}}" hint-placeholder-val="{{ false }}"><span style="font-size: 14px; color: var(--success); font-weight: 700">✓ Time salvo para a rodada 1</span></sc-if>
+<div style="display: flex; gap: 10px">
+<button onClick="{{limpar}}" style="min-height: 48px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 600">Limpar</button>
+<button onClick="{{salvar}}" disabled="{{naoPodeSalvar}}" style="flex: 1; min-height: 48px; border: 0; border-radius: 10px; background: var(--primary); color: var(--onprimary); font-size: 16px; font-weight: 700">Salvar time</button>
+</div>
+</sc-if>
+
+<sc-if value="{{telaParciais}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; font-weight: 600">Exemplo real · rodada 38 de 2026</span><h1 style="margin: 0; font-family: 'Bebas Neue', Inter, sans-serif; font-size: 30px; font-weight: 400">Parciais · Timao NUTS</h1></div>
+<section style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px; display: flex; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column"><span style="font-size: 12px; color: var(--muted)">Pontuação do time</span><span class="num" style="font-family: 'Bebas Neue', Inter, sans-serif; font-size: 44px; line-height: 1; color: var(--primary)">76,21</span></div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 12px; color: var(--muted)"><span>12 de 12 jogaram</span><span>Capitão Gabriel ×1,5</span><span>4º na rodada</span></div>
+</section>
+<sc-for list="{{meu}}" as="m" hint-placeholder-count="6">
+<button onClick="{{m.tap}}" aria-expanded="{{m.aberto}}" style="text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; color: var(--text); min-height: 52px">
+<div style="display: flex; align-items: center; gap: 10px; width: 100%">
+<span style="width: 34px; font-size: 11px; font-weight: 700; color: var(--muted)">{{m.p}}</span>
+<span style="flex: 1; font-weight: 600">{{m.n}} <span style="font-size: 12px; color: var(--muted); font-weight: 400">{{m.c}}</span></span>
+<sc-if value="{{m.cap}}" hint-placeholder-val="{{ false }}"><span style="width: 20px; height: 20px; border-radius: 9999px; background: var(--accent); color: var(--onprimary); font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center">C</span></sc-if>
+<span class="num" style="width: 64px; text-align: right; font-weight: 700; color: {{m.cor}}">{{m.pts}}</span>
+</div>
+<sc-if value="{{m.aberto}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 6px; flex-wrap: wrap; padding-left: 44px">
+<sc-for list="{{m.chips}}" as="k" hint-placeholder-count="3"><span style="font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 9999px; background: var(--surface2); color: {{k.cor}}">{{k.txt}}</span></sc-for>
+<sc-if value="{{m.semScout}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--muted)">Técnico: média do clube ÷ 11 + vitória</span></sc-if>
+</div>
+</sc-if>
+</button>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{telaRanking}}" hint-placeholder-val="{{ false }}">
+<h1 style="margin: 0; font-family: 'Bebas Neue', Inter, sans-serif; font-size: 30px; font-weight: 400">Liga #Garela_afc</h1>
+<div style="display: flex; gap: 6px" role="group" aria-label="Tipo de ranking">
+<sc-for list="{{abas}}" as="ab" hint-placeholder-count="2">
+<button onClick="{{ab.pick}}" aria-pressed="{{ab.ativo}}" style="flex: 1; min-height: 44px; border-radius: 9999px; border: 1px solid {{ab.borda}}; background: {{ab.fundo}}; color: {{ab.cor}}; font-weight: 700">{{ab.label}}</button>
+</sc-for>
+</div>
+<section style="background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden">
+<sc-for list="{{ranking}}" as="r" hint-placeholder-count="8">
+<div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px; border-top: 1px solid var(--border); background: {{r.fundo}}; box-shadow: {{r.destaque}}">
+<span class="num" style="width: 24px; font-weight: 800; color: {{r.posCor}}">{{r.pos}}</span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.t}}</span><span style="font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.m}}</span></div>
+<span class="num" style="font-weight: 700">{{r.pts}}</span>
+</div>
+</sc-for>
+</section>
+<span style="font-size: 12px; color: var(--muted)">Dados reais da temporada 2026 (Cartola). Premiação: campeonato 1º–4º, turnos 1º–3º.</span>
+</sc-if>
+
+</main>
+
+<nav aria-label="Navegação principal" style="height: 64px; flex-shrink: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--border); background: var(--surface)">
+<sc-for list="{{nav}}" as="nv" hint-placeholder-count="5">
+<button onClick="{{nv.pick}}" aria-current="{{nv.atual}}" style="border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: {{nv.cor}}; font-size: 11px; font-weight: {{nv.peso}}">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{nv.icone}}"></path></svg>
+<span>{{nv.label}}</span>
+</button>
+</sc-for>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["escuro","claro"],"default":"escuro"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tela: 'inicio', pos: 'ATA', esq: '4-3-3', esc: [], cap: null, voltar: false, salvo: false, aberto: null, aba: 'geral' };
+    this.D = {"atletas":[{"id":98873,"n":"Samuel Lino","c":"FLA","p":"ATA","pr":12.76,"m":9.55,"v":-0.8,"u":5.1,"s":"provavel","sc":"FD2 FF2 DS1 FC1 I1"},{"id":143193,"n":"Viveros","c":"CAP","p":"ATA","pr":11.47,"m":8.14,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":94583,"n":"Pedro","c":"FLA","p":"ATA","pr":15.16,"m":8.06,"v":-1.32,"u":4.2,"s":"provavel","sc":"FD2 FF2 FS1 FC1"},{"id":130209,"n":"Renê","c":"VIT","p":"ATA","pr":9.97,"m":7.6,"v":-1.66,"u":5.2,"s":"provavel","sc":"FD2 FF1 FS4"},{"id":110759,"n":"John Kennedy","c":"FLU","p":"ATA","pr":10.92,"m":7.3,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":118844,"n":"Kaio César","c":"COR","p":"ATA","pr":11.64,"m":7.11,"v":0.31,"u":12.9,"s":"provavel","sc":"G1 FD1 FF2 FS2 DS1 FC1 I1"},{"id":113103,"n":"Flaco López","c":"PAL","p":"ATA","pr":13.49,"m":7.02,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":123648,"n":"Lucas Ronier","c":"CFC","p":"ATA","pr":10.77,"m":6.7,"v":0.0,"u":0,"s":"contundido","sc":""},{"id":91101,"n":"Ronaldo","c":"BAH","p":"GOL","pr":8.46,"m":6.04,"v":-0.71,"u":2.9,"s":"provavel","sc":"DE3 GS1"},{"id":71631,"n":"Weverton","c":"GRE","p":"GOL","pr":8.59,"m":5.8,"v":0.56,"u":5.0,"s":"provavel","sc":"SG1"},{"id":104084,"n":"Carlos Miguel","c":"PAL","p":"GOL","pr":8.92,"m":5.72,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":72018,"n":"Tiago Volpi","c":"RBB","p":"GOL","pr":9.76,"m":5.48,"v":0.47,"u":6.8,"s":"provavel","sc":"DE6 GS1"},{"id":125803,"n":"Pedro Morisco","c":"CFC","p":"GOL","pr":7.89,"m":5.15,"v":-0.79,"u":1.6,"s":"provavel","sc":"DE2 GS1"},{"id":104118,"n":"Lucas Arcanjo","c":"VIT","p":"GOL","pr":8.4,"m":5.02,"v":0.12,"u":0.9,"s":"provavel","sc":"DE3 GS3"},{"id":71043,"n":"Léo Vieira","c":"BAH","p":"GOL","pr":6.82,"m":5.02,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":117404,"n":"Otávio","c":"CRU","p":"GOL","pr":4.35,"m":4.01,"v":0.0,"u":0,"s":"suspenso","sc":""},{"id":105531,"n":"Matheus Bidu","c":"COR","p":"LAT","pr":13.41,"m":7.42,"v":1.45,"u":15.0,"s":"provavel","sc":"G1 FD1 FF1 FS2 SG1 FC3 I1"},{"id":116065,"n":"Cuiabano","c":"VAS","p":"LAT","pr":12.28,"m":7.4,"v":-0.72,"u":5.8,"s":"provavel","sc":"FF1 DS1 SG1 FC5"},{"id":107093,"n":"Luciano Juba","c":"BAH","p":"LAT","pr":10.39,"m":6.61,"v":-0.35,"u":1.4,"s":"provavel","sc":"FS1 DS1 FC2"},{"id":102130,"n":"Piquerez","c":"PAL","p":"LAT","pr":11.05,"m":6.54,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":101727,"n":"Matheuzinho","c":"COR","p":"LAT","pr":11.05,"m":6.39,"v":-0.03,"u":8.2,"s":"provavel","sc":"FS1 DS2 SG1 FC1"},{"id":91706,"n":"Marlon","c":"GRE","p":"LAT","pr":10.21,"m":6.37,"v":0.69,"u":10.5,"s":"provavel","sc":"A1 FS1 SG1"},{"id":94968,"n":"Juninho Capixaba","c":"RBB","p":"LAT","pr":13.07,"m":6.34,"v":1.44,"u":13.3,"s":"provavel","sc":"G1 FF1 DS3"},{"id":110426,"n":"Bernabei","c":"INT","p":"LAT","pr":9.63,"m":5.77,"v":0.0,"u":0,"s":"contundido","sc":""},{"id":63007,"n":"Neymar","c":"SAN","p":"MEI","pr":18.17,"m":9.64,"v":-2.56,"u":4.8,"s":"provavel","sc":"FD2 FS5 I1"},{"id":96610,"n":"Matheus Pereira","c":"CRU","p":"MEI","pr":13.69,"m":7.53,"v":-1.08,"u":3.1,"s":"provavel","sc":"FF2 DS1"},{"id":124552,"n":"Lescano","c":"VAS","p":"MEI","pr":11.52,"m":7.22,"v":0.29,"u":11.7,"s":"provavel","sc":"G1 FF1 FS1 DS2 FC2"},{"id":99815,"n":"Arias","c":"PAL","p":"MEI","pr":14.63,"m":6.96,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":105436,"n":"Carrascal","c":"FLA","p":"MEI","pr":10.48,"m":6.7,"v":-1.07,"u":0.2,"s":"provavel","sc":"FS1 FC1"},{"id":94930,"n":"Lucas Paquetá","c":"FLA","p":"MEI","pr":13.8,"m":6.48,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":107231,"n":"Danilo","c":"BOT","p":"MEI","pr":13.21,"m":6.36,"v":0.2,"u":7.4,"s":"provavel","sc":"FT1 FD1 FS1 DS2 FC1"},{"id":122485,"n":"Barros","c":"VAS","p":"MEI","pr":8.61,"m":4.64,"v":0.0,"u":0,"s":"contundido","sc":""},{"id":88963,"n":"Leonardo Jardim","c":"FLA","p":"TEC","pr":12.84,"m":7.29,"v":-0.18,"u":5.76,"s":"provavel","sc":""},{"id":110506,"n":"Abel Ferreira","c":"PAL","p":"TEC","pr":11.67,"m":6.98,"v":-0.28,"u":3.89,"s":"provavel","sc":""},{"id":73476,"n":"Marcão","c":"FLU","p":"TEC","pr":11.76,"m":6.92,"v":-0.43,"u":5.08,"s":"provavel","sc":""},{"id":127273,"n":"Artur Jorge","c":"CRU","p":"TEC","pr":11.78,"m":6.78,"v":-0.1,"u":6.38,"s":"provavel","sc":"V1"},{"id":128177,"n":"Pedro Emanuel","c":"VAS","p":"TEC","pr":11.0,"m":6.43,"v":-0.09,"u":9.21,"s":"provavel","sc":"V1"},{"id":42411,"n":"Cuca","c":"SAN","p":"TEC","pr":11.12,"m":6.21,"v":0.74,"u":12.5,"s":"provavel","sc":"V1"},{"id":41929,"n":"Renato Gaúcho","c":"GRE","p":"TEC","pr":10.25,"m":5.77,"v":0.56,"u":7.68,"s":"provavel","sc":"V1"},{"id":130307,"n":"Wallace","c":"GRE","p":"ZAG","pr":6.96,"m":6.25,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":99274,"n":"Alexander Barboza","c":"PAL","p":"ZAG","pr":10.68,"m":6.05,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":71684,"n":"Gustavo Gómez","c":"PAL","p":"ZAG","pr":10.53,"m":5.54,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":87887,"n":"Balbuena","c":"GRE","p":"ZAG","pr":8.19,"m":5.19,"v":1.33,"u":7.7,"s":"provavel","sc":"DS2 SG1 FC1"},{"id":78248,"n":"Gustavo Henrique","c":"COR","p":"ZAG","pr":9.05,"m":4.77,"v":0.51,"u":7.7,"s":"provavel","sc":"DS2 SG1 FC1"},{"id":63008,"n":"Rafael Tolói","c":"SAO","p":"ZAG","pr":7.32,"m":4.77,"v":0.0,"u":0,"s":"provavel","sc":""},{"id":92182,"n":"Juninho","c":"INT","p":"ZAG","pr":6.48,"m":4.66,"v":-0.98,"u":3.0,"s":"provavel","sc":"DS2"},{"id":124912,"n":"Jonathan Jesus","c":"CRU","p":"ZAG","pr":6.95,"m":4.56,"v":0.0,"u":0,"s":"suspenso","sc":""}],"meu":[{"n":"Cuiabano","p":"LAT","c":"VAS","pts":5.8,"cap":false,"sc":"FF1 DS1 SG1 FC5"},{"n":"Samuel Lino","p":"ATA","c":"FLA","pts":5.1,"cap":false,"sc":"FD2 FF2 DS1 FC1 I1"},{"n":"Kaio Jorge","p":"ATA","c":"CRU","pts":13.9,"cap":false,"sc":"G1 FD2 FF2 FS4 I1"},{"n":"Leonardo Jardim","p":"TEC","c":"FLA","pts":5.76,"cap":false,"sc":""},{"n":"Neymar","p":"MEI","c":"SAN","pts":4.8,"cap":false,"sc":"FD2 FS5 I1"},{"n":"Luciano Juba","p":"LAT","c":"BAH","pts":1.4,"cap":false,"sc":"FS1 DS1 FC2"},{"n":"Weverton","p":"GOL","c":"GRE","pts":5.0,"cap":false,"sc":"SG1"},{"n":"Robert Renan","p":"ZAG","c":"VAS","pts":4.7,"cap":false,"sc":"SG1 FC1"},{"n":"Gustavo Henrique","p":"ZAG","c":"COR","pts":7.7,"cap":false,"sc":"DS2 SG1 FC1"},{"n":"Matheus Pereira","p":"MEI","c":"CRU","pts":3.1,"cap":false,"sc":"FF2 DS1"},{"n":"Gabriel","p":"ATA","c":"SAN","pts":12.5,"cap":true,"sc":"A1 FD2 FF2 FS2 DS2 I5"},{"n":"Carrascal","p":"MEI","c":"FLA","pts":0.2,"cap":false,"sc":"FS1 FC1"}],"rank":[{"t":"BebimemoF.C.","m":"Cech' El loco Bielsa","r":65.11,"g":3259.09},{"t":"Furacão da Fronteira","m":"Rafael Quartieri","r":88.06,"g":3212.25},{"t":"Timao NUTS","m":"Sir. Fabio Carlesso","r":76.21,"g":3193.09},{"t":"#DEVOLVAMMEUSRIVAIS","m":"Teu Pai Abel","r":67.41,"g":3187.77},{"t":"valspfc","m":"Cenivaldo","r":73.76,"g":3182.56},{"t":"vai fogao club","m":"ze fogao","r":87.51,"g":3136.19},{"t":"As4 F.C.","m":"Rami Asfour","r":77.26,"g":3056.86},{"t":"Hell do Iguaçu","m":"Pôfexo Daniel","r":114.7,"g":3017.66},{"t":"RBATAGLINI FC","m":"RAFAEL BATAGLINI","r":103.65,"g":3010.34},{"t":"EsporteClube Bahia City","m":"Rogério Cenner","r":91.79,"g":3002.56},{"t":"Gears F. C.","m":"Willian Brecher","r":60.08,"g":2997.98},{"t":"AC Astros FC","m":"Brunoo Santos","r":45.99,"g":2721.8},{"t":"TikaFoz F.C","m":"Thiago Chaves Santos","r":59.7,"g":2694.58},{"t":"SOBERANO FOZ","m":"LEANDRO PIRES","r":41.7,"g":2487.44},{"t":"Barriguense","m":"Thiago Sejanes","r":36.12,"g":2181.72}]};
+  }
+  fmt(n) { return (n < 0 ? '−' : '') + Math.abs(n).toFixed(2).replace('.', ','); }
+  ini(n) { var p = n.split(' '); return (p.length > 1 ? p[0][0] + p[1][0] : n.slice(0, 2)).toUpperCase(); }
+  vagas(esq) {
+    var t = { '4-3-3': { GOL: 1, LAT: 2, ZAG: 2, MEI: 3, ATA: 3, TEC: 1 }, '4-4-2': { GOL: 1, LAT: 2, ZAG: 2, MEI: 4, ATA: 2, TEC: 1 }, '3-5-2': { GOL: 1, LAT: 0, ZAG: 3, MEI: 5, ATA: 2, TEC: 1 } };
+    return t[esq];
+  }
+  go(tela, extra) { this.setState(Object.assign({ tela: tela, voltar: false }, extra || {})); }
+  renderVals() {
+    var self = this, s = this.state, D = this.D, PAT = 120;
+    var porId = {}; D.atletas.forEach(function (a) { porId[a.id] = a; });
+    var esc = s.esc.map(function (id) { return porId[id]; });
+    var vagas = this.vagas(s.esq);
+    var custo = esc.reduce(function (t, a) { return t + a.pr; }, 0);
+    var saldo = PAT - custo;
+    var naPos = function (p) { return esc.filter(function (a) { return a.p === p; }); };
+    var cores = { provavel: ['var(--success)', 'Provável'], duvida: ['var(--warning)', 'Dúvida'], suspenso: ['var(--danger)', 'Suspenso'], contundido: ['var(--danger)', 'Contundido'], nulo: ['var(--muted)', 'Nulo'] };
+    var pill = function (ativo) { return { borda: ativo ? 'var(--primary)' : 'var(--border)', fundo: ativo ? 'var(--primary)' : 'var(--surface)', cor: ativo ? 'var(--onprimary)' : 'var(--text)' }; };
+    var POSICOES = ['GOL', 'LAT', 'ZAG', 'MEI', 'ATA', 'TEC'];
+    var chips = POSICOES.filter(function (p) { return vagas[p] > 0; }).map(function (p) {
+      var n = naPos(p).length;
+      return Object.assign(pill(s.pos === p), { label: p + ' ' + n + '/' + vagas[p], ativo: s.pos === p ? 'true' : 'false', pick: function () { self.setState({ pos: p }); } });
+    });
+    var lista = D.atletas.filter(function (a) { return a.p === s.pos; }).map(function (a) {
+      var dentro = s.esc.indexOf(a.id) >= 0;
+      var cheia = naPos(a.p).length >= vagas[a.p];
+      var indisponivel = ['suspenso', 'contundido', 'nulo'].indexOf(a.s) >= 0;
+      var caro = a.pr > saldo;
+      var motivo = dentro ? '' : indisponivel ? 'Indisponível para a rodada' : cheia ? 'Posição completa no ' + s.esq : caro ? 'Faltam C$ ' + self.fmt(a.pr - saldo) : '';
+      return {
+        n: a.n, c: a.c, p: a.p, ini: self.ini(a.n), preco: self.fmt(a.pr), med: self.fmt(a.m), ult: self.fmt(a.u),
+        varTxt: (a.v >= 0 ? '▲ +' : '▼ ') + self.fmt(a.v), varCor: a.v >= 0 ? 'var(--success)' : 'var(--danger)',
+        statusCor: cores[a.s][0], statusTxt: cores[a.s][1], temMotivo: motivo !== '', motivo: motivo,
+        borda: dentro ? 'var(--primary)' : 'var(--border)', bordaLargura: dentro ? '2px' : '1px', opacidade: indisponivel ? '.6' : '1',
+        bloqueado: !dentro && motivo !== '', acao: dentro ? '−' : '+', acaoLabel: (dentro ? 'Remover ' : 'Escalar ') + a.n,
+        btnFundo: dentro ? 'var(--surface2)' : 'var(--primary)', btnCor: dentro ? 'var(--danger)' : 'var(--onprimary)',
+        toggle: function () {
+          if (dentro) { self.setState({ esc: s.esc.filter(function (x) { return x !== a.id; }), cap: s.cap === a.id ? null : s.cap, salvo: false }); return; }
+          var novo = s.esc.concat([a.id]);
+          self.setState({ esc: novo, salvo: false, tela: s.voltar ? 'escalacao' : 'mercado', voltar: false });
+        }
+      };
+    });
+    var slot = function (p, i) {
+      var a = naPos(p)[i];
+      if (!a) return { ini: p, nome: 'Vazio', info: '', fundo: 'rgb(255 255 255 / .08)', cor: '#FFFFFF', anel: '2px dashed rgb(255 255 255 / .7)', cap: false, label: 'Escolher ' + p, tap: function () { self.setState({ tela: 'mercado', pos: p, voltar: true }); } };
+      var cap = s.cap === a.id;
+      return { ini: self.ini(a.n), nome: a.n, info: 'C$ ' + self.fmt(a.pr), fundo: '#FFFFFF', cor: '#17663F', anel: cap ? '3px solid #E3B341' : '2px solid #FFFFFF', cap: cap, label: a.n + (cap ? ', capitão' : ', tornar capitão'),
+        tap: function () { if (p !== 'TEC') self.setState({ cap: cap ? null : a.id, salvo: false }); } };
+    };
+    var rep = function (p) { var r = []; for (var i = 0; i < vagas[p]; i++) r.push(slot(p, i)); return r; };
+    var defesa = vagas.LAT ? [slot('LAT', 0)].concat(rep('ZAG'), [slot('LAT', 1)]) : rep('ZAG');
+    var linhas = [{ slots: rep('ATA') }, { slots: rep('MEI') }, { slots: defesa }, { slots: rep('GOL').concat(rep('TEC')) }];
+    var faltam = 0; POSICOES.forEach(function (p) { faltam += Math.max(0, vagas[p] - naPos(p).length); });
+    var pend = [];
+    if (faltam) pend.push({ txt: 'Faltam ' + faltam + (faltam > 1 ? ' jogadores' : ' jogador') });
+    if (saldo < 0) pend.push({ txt: 'Saldo negativo: C$ ' + self.fmt(saldo) });
+    if (!s.cap) pend.push({ txt: 'Escolha o capitão' });
+    var esquemas = ['4-3-3', '4-4-2', '3-5-2'].map(function (e) {
+      return Object.assign(pill(s.esq === e), { label: e, ativo: s.esq === e ? 'true' : 'false', pick: function () {
+        var v = self.vagas(e), cont = {}, manter = s.esc.filter(function (id) { var p = porId[id].p; cont[p] = (cont[p] || 0) + 1; return cont[p] <= v[p]; });
+        self.setState({ esq: e, esc: manter, cap: manter.indexOf(s.cap) >= 0 ? s.cap : null, salvo: false, pos: v[s.pos] ? s.pos : 'ZAG' });
+      } });
+    });
+    var ordem = { GOL: 0, LAT: 1, ZAG: 2, MEI: 3, ATA: 4, TEC: 5 };
+    var meu = D.meu.slice().sort(function (x, y) { return ordem[x.p] - ordem[y.p]; }).map(function (m, i) {
+      var pts = m.cap ? m.pts * 1.5 : m.pts;
+      var chips = (m.sc || '').split(' ').filter(Boolean).map(function (k) { var neg = /^(CA|CV|GC|PP|PC|FC|I|GS)\d/.test(k); return { txt: k, cor: neg ? 'var(--danger)' : 'var(--success)' }; });
+      return { p: m.p, n: m.n, c: m.c, cap: m.cap, pts: self.fmt(pts), cor: pts >= 5 ? 'var(--success)' : pts < 2 ? 'var(--danger)' : 'var(--text)', chips: chips, semScout: chips.length === 0,
+        aberto: s.aberto === i, tap: function () { self.setState({ aberto: s.aberto === i ? null : i }); } };
+    });
+    var abas = [['geral', 'Geral 2026'], ['rodada', 'Rodada 38']].map(function (x) { return Object.assign(pill(s.aba === x[0]), { label: x[1], ativo: s.aba === x[0] ? 'true' : 'false', pick: function () { self.setState({ aba: x[0] }); } }); });
+    var campo = s.aba === 'geral' ? 'g' : 'r';
+    var ranking = D.rank.slice().sort(function (x, y) { return y[campo] - x[campo]; }).map(function (r, i) {
+      var eu = r.t === 'Timao NUTS';
+      return { pos: i + 1, t: r.t, m: r.m, pts: self.fmt(r[campo]), fundo: eu ? 'var(--surface2)' : 'transparent', destaque: eu ? 'inset 3px 0 0 var(--primary)' : 'none', posCor: i < 3 ? 'var(--accent)' : 'var(--muted)' };
+    });
+    var top3 = D.rank.slice(0, 3).map(function (r, i) { return { pos: i + 1, t: r.t, pts: self.fmt(r.g) }; });
+    var ICONES = { inicio: 'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z', mercado: 'M4 7h16l-1.5 12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1zM9 7a3 3 0 0 1 6 0', escalacao: 'M4 4h16v16H4zM4 12h16M12 4v4M12 16v4', parciais: 'M3 17l5-5 4 4 8-8M15 8h5v5', ranking: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4' };
+    var nav = [['inicio', 'Início'], ['mercado', 'Mercado'], ['escalacao', 'Escalação'], ['parciais', 'Parciais'], ['ranking', 'Liga']].map(function (x) {
+      var at = s.tela === x[0];
+      return { label: x[1], icone: ICONES[x[0]], cor: at ? 'var(--primary)' : 'var(--muted)', peso: at ? '700' : '500', atual: at ? 'page' : 'false', pick: function () { self.go(x[0]); } };
+    });
+    var completo = esc.length;
+    return {
+      temaClasse: (this.props.tema ?? 'escuro') === 'claro' ? 'gf-claro' : 'gf-escuro',
+      telaInicio: s.tela === 'inicio', telaMercado: s.tela === 'mercado', telaEscalacao: s.tela === 'escalacao', telaParciais: s.tela === 'parciais', telaRanking: s.tela === 'ranking',
+      patrimonio: this.fmt(PAT), custo: this.fmt(custo), saldo: this.fmt(saldo), saldoCor: saldo < 0 ? 'var(--danger)' : 'var(--success)',
+      ctaInicio: completo ? 'Ver meu time (' + completo + '/12)' : 'Montar meu time',
+      irEscalacao: function () { self.go('escalacao'); }, irRanking: function () { self.go('ranking'); },
+      chips: chips, lista: lista, dicaMercado: s.voltar ? 'Escolha um ' + s.pos + ' para o espaço vazio: você volta ao campo ao escalar.' : 'Toque em + para escalar. Valores reais do fim da temporada 2026.',
+      esquemas: esquemas, linhas: linhas, pendencias: pend, salvo: s.salvo, naoPodeSalvar: pend.length > 0,
+      salvar: function () { self.setState({ salvo: true }); }, limpar: function () { self.setState({ esc: [], cap: null, salvo: false }); },
+      meu: meu, abas: abas, ranking: ranking, top3: top3, nav: nav
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,25 @@
 # Design: Goalfather
 
-> **Status: RASCUNHO (#35).** Identidade, tokens, componentes e fluxos estão propostos aqui. Wireframes e protótipo navegável das 5 telas principais virão em seguida. Tudo depende da aprovação do grupo.
+> **Status: RASCUNHO (#35).** Identidade, tokens, componentes, fluxos e **protótipo navegável** prontos para avaliação do grupo.
+
+## Protótipo navegável
+
+**[Abrir o protótipo](https://claude.ai/artifact/XjzjNbWRvAwcV1muDFRiXj)** (celular, 390×844). O link é privado até ser compartilhado pelo dono.
+
+- 5 telas: **Início, Mercado, Escalação, Parciais e Liga**, numa única prancheta interativa para que o time montado no Mercado apareça no campo e nas Parciais.
+- Usa dados reais de 2026: preço, média, variação e scouts dos atletas; a escalação real do Timão NUTS na rodada 38 (76,21 pts com capitão ×1,5); o ranking real da Garela.
+- Sem fotos ou escudos da Globo: só iniciais e siglas dos clubes.
+- Tema claro e escuro (botão *Tweaks*).
+- O fonte fica em [prototipo/Main.dc.html](prototipo/Main.dc.html), como referência para a implementação (#21, #24, #25).
+
+**Roteiro de teste com o grupo:**
+1. Início → *Montar meu time*.
+2. Toque num espaço vazio do campo: o Mercado abre filtrado pela posição.
+3. Escale com **+**. Saldo e motivos de bloqueio (posição completa, faltam C$, indisponível) atualizam na hora.
+4. Toque num jogador no campo para torná-lo capitão (×1,5) e salve. Meta: **time completo em menos de 2 min**.
+5. Parciais: toque num atleta para ver os scouts. Liga: alterne Geral e Rodada.
+
+Anote o que confundiu, demorou ou faltou e registre como comentário na #35.
 
 ## Identidade
 
@@ -54,4 +73,4 @@ Escala: `xs 12` · `sm 14` · `md 16` · `lg 18` · `xl 24` · `2xl 32` · `3xl 
 
 - [COMPONENTES.md](COMPONENTES.md): especificação dos componentes base e seus estados
 - [FLUXOS.md](FLUXOS.md): fluxos principais e mapa de telas
-- Wireframes e protótipo: *próxima etapa da #35*
+- [prototipo/](prototipo/Main.dc.html): fonte do protótipo navegável (formato Design Component). Os wireframes de baixa fidelidade foram substituídos pelo protótipo, mais útil para o teste no celular.
