@@ -4,6 +4,10 @@
 
 ## Protótipo navegável
 
+**HTML puro, celular e web:** [prototipo/index.html](prototipo/index.html). Basta abrir o arquivo no navegador, sem instalar nada. Com menos de 900 px de largura aparece o layout de celular (navegação inferior); acima disso, o layout web (menu lateral, mercado em tabela ao lado do campo, parciais com legenda de scouts). Parâmetros opcionais: `?tela=mercado&cenario=montando&tema=claro` (cenários: `vazio`, `montando`, `completo`, `salvo`).
+
+**Canvas (celular, com exportação em PDF):**
+
 **[Abrir o protótipo](https://claude.ai/artifact/XjzjNbWRvAwcV1muDFRiXj)** (celular, 390×844). O link é privado até ser compartilhado pelo dono.
 
 - 5 telas: **Início, Mercado, Escalação, Parciais e Liga**, numa única prancheta interativa para que o time montado no Mercado apareça no campo e nas Parciais.

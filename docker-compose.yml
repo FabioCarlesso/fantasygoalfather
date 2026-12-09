@@ -1,5 +1,8 @@
-# Infraestrutura para desenvolvimento local.
-# Uso: docker compose up -d   (na raiz do repositório)
+# Ambiente completo com Docker.
+#
+#   docker compose up -d --build     # Postgres + backend (:8080) + frontend (:3000)
+#   docker compose up -d postgres    # só o banco, para rodar back/front nativos com hot reload
+#   docker compose down              # derruba (o volume do banco é mantido)
 services:
   postgres:
     image: postgres:17
@@ -18,6 +21,33 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  backend:
+    build: ./backend
+    container_name: fantasygoalfather-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      DB_HOST: postgres
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:4173
+      API_FOOTBALL_KEY: ${API_FOOTBALL_KEY:-}
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:8080
+    container_name: fantasygoalfather-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
 
 volumes:
   postgres-data:

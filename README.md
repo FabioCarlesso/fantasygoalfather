@@ -27,14 +27,28 @@ data/       dados baixados (fora do git)
 
 ## Rodando localmente
 
+### Tudo com Docker (só precisa de Docker)
+
+```bash
+cp .env.example .env              # opcional: API_FOOTBALL_KEY
+docker compose up -d --build      # Postgres + backend + frontend
+```
+
+- App: http://localhost:3000
+- API: http://localhost:8080 (Swagger em `/swagger-ui/index.html`, saúde em `/actuator/health`)
+- `docker compose down` derruba tudo, mas mantém os dados do banco no volume.
+
+### Desenvolvimento com hot reload
+
 Pré-requisitos: Java 21, Node 22, Docker.
 
 ```bash
-cp .env.example .env                      # preencha o que precisar (ex.: API_FOOTBALL_KEY)
-docker compose up -d                      # Postgres
-(cd backend && ./mvnw spring-boot:run)    # API em http://localhost:8080 (Swagger em /swagger-ui/index.html)
+docker compose up -d postgres             # só o banco no Docker
+(cd backend && ./mvnw spring-boot:run)    # API em http://localhost:8080
 (cd frontend && npm ci && npm run dev)    # app em http://localhost:5173
 ```
+
+As mesmas imagens (`backend/Dockerfile`, `frontend/Dockerfile`) servem para o deploy no Railway, que injeta a variável `PORT`.
 
 Detalhes em [backend/README.md](backend/README.md) e [frontend/README.md](frontend/README.md).
 
@@ -44,5 +58,7 @@ Detalhes em [backend/README.md](backend/README.md) e [frontend/README.md](fronte
 (cd backend && ./mvnw verify)
 (cd frontend && npm run lint && npm test -- --run && npm run build)
 ```
+
+Protótipo navegável (celular e web): abra [docs/design/prototipo/index.html](docs/design/prototipo/index.html) no navegador.
 
 Stack: Spring Boot 3 (Java 21) + PostgreSQL · React + Vite + TypeScript · Railway · dados via API-Football.
