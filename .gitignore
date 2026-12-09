@@ -1,0 +1,21 @@
+# Arquivo do Cartola (grande; backup separado)
+data/
+
+# IDE / SO
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Build
+target/
+build/
+.gradle/
+node_modules/
+dist/
+__pycache__/
+
+# Segredos
+.env
+.env.*
+!.env.example
