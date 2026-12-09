@@ -15,6 +15,11 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  data:
+    web:
+      pageable:
+        # Limite por página nas listagens (?size=); o elenco inteiro da Série A cabe em ~5 páginas.
+        max-page-size: 200
 
 server:
   port: ${PORT:8080}
