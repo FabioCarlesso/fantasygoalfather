@@ -32,7 +32,7 @@
 
 | Regra | Valor | Status |
 |---|---|---|
-| Multiplicador do capitão | **×1,5** (Cartola 2026) ou ×2 | 🗳️ |
+| Multiplicador do capitão | **×1,5** (igual ao Cartola 2026), parametrizável por temporada (`multiplicador_capitao`) | ✅ decidido em 09/12/2026 |
 | Quem pode ser capitão | Qualquer titular, exceto o técnico | ✅ |
 | Capitão que não jogou | Pontua 0 e não há troca automática | 🗳️ |
 
@@ -104,7 +104,7 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 
 ## 7. Decisões pendentes (checklist para a votação)
 
-- [ ] Capitão ×1,5 ou ×2
+- [x] Capitão: ×1,5, parametrizável
 - [ ] Minutos mínimos para SG
 - [ ] Manter a regra de partida inválida do Cartola
 - [ ] Fechamento do mercado: 1 min antes ou outro intervalo

@@ -9,7 +9,8 @@ Uso:
     python3 scripts/spike_api_football.py                 # temporada 2024, 3 partidas da rodada 1
     python3 scripts/spike_api_football.py --temporada 2024 --partidas 5
 
-Gasta poucas requisições (~4 + 2 por partida) do limite diário (100 no plano grátis).
+Gasta poucas requisições (~3 + 2 por partida) do limite diário (100 no plano grátis). Tudo fica em cache em
+disco: rodar de novo não consome cota (use --sem-cache para forçar). Para sozinho se a cota restante cair à reserva.
 Saída: data/api-football/<temporada>/ (fora do git) e um resumo com o mapeamento de scouts por partida.
 """
 import argparse
@@ -40,26 +41,64 @@ def carregar_chave():
 
 
 class Cliente:
-    def __init__(self, chave, saida):
+    """Cliente com cache em disco: uma resposta já salva nunca é pedida de novo (economiza a cota diária).
+
+    Respostas com erro não são cacheadas. Antes de cada chamada real, confere a cota restante
+    (header x-ratelimit-requests-remaining) e para se ficar abaixo da reserva.
+    """
+
+    def __init__(self, chave, saida, usar_cache=True, reserva=10, intervalo=7.0):
         self.chave = chave
         self.saida = saida
+        self.usar_cache = usar_cache
+        self.reserva = reserva
         self.requisicoes = 0
+        self.do_cache = 0
+        self.restantes = None
+        self.restantes_minuto = None
+        self.ultima = 0.0
+        self.intervalo = intervalo  # plano grátis: ~10 req/min; 7 s entre chamadas evita o 429
 
-    def get(self, caminho, nome_arquivo, **params):
+    def get(self, caminho, nome_arquivo, cache=True, **params):
+        arquivo = os.path.join(self.saida, nome_arquivo)
+        if cache and self.usar_cache and os.path.exists(arquivo):
+            self.do_cache += 1
+            with open(arquivo, encoding="utf-8") as f:
+                return json.load(f)
+        if self.restantes is not None and self.restantes <= self.reserva:
+            sys.exit("Parando: restam {} requisições hoje (reserva de {}).".format(self.restantes, self.reserva))
+        # Limite por minuto do plano (header X-RateLimit-Remaining): espera a janela virar em vez de levar 429.
+        if self.restantes_minuto is not None and self.restantes_minuto <= 1:
+            espera = max(0.0, 61 - (time.time() - self.ultima))
+            print("  … limite por minuto atingido, aguardando {:.0f}s".format(espera))
+            time.sleep(espera)
+        falta = self.intervalo - (time.time() - self.ultima)
+        if self.ultima and falta > 0:
+            time.sleep(falta)
         url = "{}/{}?{}".format(BASE, caminho, urllib.parse.urlencode(params))
         req = urllib.request.Request(url, headers={"x-apisports-key": self.chave})
         try:
             with urllib.request.urlopen(req, timeout=30) as resp:
                 dados = json.load(resp)
+                restantes = resp.headers.get("x-ratelimit-requests-remaining")
+                if restantes is not None and restantes.isdigit():
+                    self.restantes = int(restantes)
+                por_minuto = resp.headers.get("X-RateLimit-Remaining")
+                if por_minuto is not None and por_minuto.isdigit():
+                    self.restantes_minuto = int(por_minuto)
+                self.ultima = time.time()
         except urllib.error.HTTPError as e:
+            if e.code == 429:
+                sys.exit("HTTP 429 (limite por minuto) em {}. Aguarde 1 min e rode de novo: o cache preserva o que já veio.".format(caminho))
             sys.exit("HTTP {} em {}: {}".format(e.code, caminho, e.read()[:300]))
         self.requisicoes += 1
-        time.sleep(0.3)
-        os.makedirs(self.saida, exist_ok=True)
-        with open(os.path.join(self.saida, nome_arquivo), "w", encoding="utf-8") as f:
-            json.dump(dados, f, ensure_ascii=False, indent=1)
+        self.ultima = time.time()
         if dados.get("errors"):
-            print("  ⚠️  {} → errors: {}".format(caminho, dados["errors"]))
+            print("  ⚠️  {} → errors: {} (não cacheado)".format(caminho, dados["errors"]))
+            return dados
+        os.makedirs(self.saida, exist_ok=True)
+        with open(arquivo, "w", encoding="utf-8") as f:
+            json.dump(dados, f, ensure_ascii=False, indent=1)
         return dados
 
 
@@ -95,12 +134,15 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--temporada", type=int, default=2024)
     ap.add_argument("--partidas", type=int, default=3)
+    ap.add_argument("--sem-cache", action="store_true", help="ignora o cache em disco e consulta a API de novo")
+    ap.add_argument("--reserva", type=int, default=10, help="para se a cota restante do dia cair a este valor (padrão 10)")
+    ap.add_argument("--intervalo", type=float, default=7.0, help="segundos entre chamadas reais (limite por minuto; padrão 7)")
     args = ap.parse_args()
 
     saida = os.path.join(RAIZ, "data", "api-football", str(args.temporada))
-    api = Cliente(carregar_chave(), saida)
+    api = Cliente(carregar_chave(), saida, usar_cache=not args.sem_cache, reserva=args.reserva, intervalo=args.intervalo)
 
-    status = api.get("status", "status.json")["response"]
+    status = api.get("status", "status.json", cache=False)["response"]
     if isinstance(status, dict):
         print("Conta: plano {} | requisições hoje {}/{}".format(
             _dig(status, ("subscription", "plan")), _dig(status, ("requests", "current")),
@@ -138,7 +180,8 @@ def main():
         if gc:
             print("  gols contra (GC):", [e["player"]["name"] for e in gc])
 
-    print("\nRequisições usadas: {}. Respostas salvas em {}".format(api.requisicoes, os.path.relpath(saida, RAIZ)))
+    print("\nRequisições à API: {} | do cache: {} | restantes hoje: {}. Respostas em {}".format(
+        api.requisicoes, api.do_cache, api.restantes if api.restantes is not None else "?", os.path.relpath(saida, RAIZ)))
 
 
 if __name__ == "__main__":

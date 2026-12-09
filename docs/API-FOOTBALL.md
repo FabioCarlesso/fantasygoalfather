@@ -1,6 +1,6 @@
 # API-Football: fonte de dados dos scouts
 
-> **Status do spike (#6): parcial.** O mapeamento e o script de validação estão prontos. Falta rodar com a chave real para confirmar campos, cobertura e plano pago (veja o checklist no fim).
+> **Status do spike (#6):** validado com a chave real em 09/12/2026 (plano Free). Falta só confirmar o plano pago para 2027 (checklist no fim).
 
 ## Acesso
 
@@ -13,10 +13,58 @@
 
 | Plano | Requisições | Temporadas | Uso no projeto |
 |---|---|---|---|
-| Free | 100/dia | **só 2022–2024** (fontes de 2026; confirmar no dashboard) | Desenvolvimento, testes e replay da temporada 2024 (#26) |
+| Free | **100/dia** e **~10/min** (429 ao estourar), **sem** o parâmetro `ids` (lote) | **só 2022–2024** ✅ confirmado: *"Free plans do not have access to this season, try from 2022 to 2024"* | Desenvolvimento, testes e replay da temporada 2024 (#26) |
 | Pago mais barato | a confirmar | inclui a temporada atual | Produção a partir de 2027 (#27) |
 
 Uma rodada consome cerca de 10 partidas × 2 chamadas (`fixtures/players` + `fixtures/events`) por ciclo de apuração. Com polling a cada 15 min, só nas partidas encerradas ou em andamento, cabe com folga num plano pago básico.
+
+## Estratégia de cache e cota
+
+A cota é **por conta**: dev, testes e produção dividem os mesmos 100 req/dia do plano grátis (ou a cota do plano pago). Regra geral: **a API é consultada uma única vez por dado; tudo depois sai do cache.**
+
+### Números medidos no spike (plano Free)
+
+| Fato | Valor |
+|---|---|
+| Uma partida completa (`fixtures/players` + `fixtures/events`) | 2 requisições |
+| Tabela da temporada inteira (`/fixtures?league=71&season=S`, 380 jogos) | **1 requisição** |
+| Lote de partidas (`/fixtures?ids=a-b-c`, até 20) | ❌ indisponível no Free (confirmar no pago) |
+| Limite por minuto | ~10. O cliente espera 7 s entre chamadas |
+| `/status` | Não consome a cota diária; serve para medir o consumo |
+
+### Camadas
+
+1. **Cache bruto persistente (fonte da verdade).** Toda resposta 2xx sem `errors` é gravada sem alteração: tabela `api_resposta(endpoint, parametros, corpo jsonb, buscado_em)` no backend e `data/api-football/` nos scripts. O conversor de scouts lê **sempre do cache**. Reprocessar uma rodada, mudar um peso ou corrigir o mapeamento **não gasta requisição**. Respostas com erro nunca são cacheadas.
+2. **Validade por tipo de dado.**
+
+   | Dado | Quando buscar de novo |
+   |---|---|
+   | Liga e clubes | 1× por temporada |
+   | Tabela da temporada (1 chamada) | 1× por dia (datas e status de jogos mudam) |
+   | Elencos (`players/squads`, 1 por clube) | 1× por semana; diário só em janela de transferência |
+   | Estatísticas de partida **encerrada** | Uma vez ~2 h após o fim e uma confirmação no dia seguinte; depois é **imutável** |
+   | Estatísticas de partida **em andamento** (parciais, #25) | A cada 15 min, só para jogos em andamento; só em produção, com plano pago |
+3. **Economia nos eventos.** `fixtures/events` só é necessário para gol contra (GC). Só se busca eventos quando `placar do time > soma de goals.total dos jogadores do time`, o que indica gol contra a favor. Isso corta ~90% das chamadas de eventos.
+4. **Guarda de cota (`QuotaGuard`, #12/#13).**
+   - Contador diário persistido no banco, conferido com `/status`.
+   - Reserva para jobs críticos (consolidação da rodada).
+   - Intervalo mínimo entre chamadas (7 s no Free).
+   - Fila com prioridade: consolidação > parciais > sincronização > backfill.
+   - Ao atingir a reserva, o job adia o restante para o dia seguinte e alerta (#12), sem falhar.
+5. **Um único consumidor da chave.**
+   - Na temporada, só **produção** consulta a API.
+   - Dev e testes usam o cache: fixtures JSON versionadas nos testes (sem rede), e um dump do cache bruto para desenvolvimento e replay.
+   - O dump fica guardado no repositório privado `fantasygoalfather-dados`. Ninguém baixa a mesma coisa duas vezes.
+
+### Orçamento para o replay de 2024 (#26) no plano Free
+
+| Escopo | Requisições | Dias de cota (90/dia) |
+|---|---|---|
+| Tabela da temporada | 1 | — |
+| 10 rodadas (100 partidas) com eventos só quando há gol contra | ~100 + ~10 | ~2 dias |
+| Temporada inteira (380 partidas) | ~380 + ~40 | ~5 dias |
+
+Recomendação: começar o backfill em segundo plano assim que #13 e #16 estiverem prontos, com 80 requisições/dia e reserva de 20.
 
 ## Endpoints usados
 
@@ -74,8 +122,9 @@ O script mostra o plano e o consumo do dia, confirma a cobertura da Série A, im
 
 ## Checklist para fechar o spike
 
-- [ ] Rodar o script com a chave real e confirmar que os campos acima existem com esses nomes
-- [ ] Confirmar no dashboard as temporadas do plano grátis
-- [ ] Confirmar `penalty.missed` vs `penalty.saved` num jogo com pênalti perdido
-- [ ] Copiar 3 partidas para `backend/src/test/resources/api-football/` como fixtures
-- [ ] Confirmar preço e cobertura de 2027 no plano pago mais barato e registrar aqui
+- [x] Rodar o script com a chave real e confirmar os campos. Todos os campos do mapeamento existem com esses nomes, incluindo `penalty.commited`
+- [x] Confirmar as temporadas do plano grátis: 2022–2024; a temporada atual é negada
+- [x] Medir custo e limites: 2 req por partida, 1 req para a tabela inteira, ~10 req/min, sem `ids` no Free
+- [ ] Confirmar `penalty.missed` vs `penalty.saved` num jogo com pênalti perdido (no backfill de 2024)
+- [ ] Copiar 3 partidas para `backend/src/test/resources/api-football/` como fixtures (na #13/#16)
+- [ ] Confirmar no plano pago mais barato: preço, temporada 2027, limite diário e por minuto, suporte a `ids` (lote)
