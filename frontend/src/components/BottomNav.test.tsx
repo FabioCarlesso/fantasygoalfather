@@ -18,9 +18,20 @@ describe('BottomNav', () => {
     await screen.findByRole('heading', { level: 1, name: 'Mercado' });
 
     expect(navLink('Mercado')).toHaveAttribute('aria-current', 'page');
-    for (const name of ['Início', 'Escalação', 'Liga']) {
+    for (const name of ['Início', 'Escalação', 'Parciais', 'Liga']) {
       expect(navLink(name)).not.toHaveAttribute('aria-current');
     }
+  });
+
+  it('tem os 5 itens do protótipo, na ordem', async () => {
+    renderRoute('/');
+    await screen.findByRole('heading', { level: 1, name: 'Bem-vindo ao Goalfather' });
+    const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+    expect(
+      within(nav)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Início', 'Mercado', 'Escalação', 'Parciais', 'Liga']);
   });
 
   it('"Início" só fica ativo na raiz', async () => {
