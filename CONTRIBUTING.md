@@ -43,4 +43,7 @@ Detalhes, grafo de dependências e caminho crítico: [docs/ROTEIRO.md](docs/ROTE
 | Backend | `cd backend && ./mvnw verify` |
 | Frontend | `cd frontend && npm run lint && npm test -- --run && npm run build` |
 
-A proteção da branch `main` (PR obrigatório + checks verdes) será ativada junto com a CI (#7).
+A CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) roda os mesmos comandos em todo PR e push na `main`, e também constrói as imagens Docker do deploy:
+
+- `backend.yml` roda só quando `backend/**` muda, e `frontend.yml` só quando `frontend/**` muda.
+- O check **CI ok** junta o resultado dos dois (área pulada conta como sucesso) e é o único status obrigatório na proteção da `main`.

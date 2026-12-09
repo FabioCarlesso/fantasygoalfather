@@ -1,0 +1,65 @@
+# Orquestra a CI: descobre o que mudou e chama só os workflows necessários.
+# O job "CI ok" é o único status check obrigatório da main. Ele fica verde quando
+# os workflows chamados passam ou quando foram pulados por não haver mudança na área.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  mudancas:
+    name: Detectar mudanças
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filtro.outputs.backend }}
+      frontend: ${{ steps.filtro.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: filtro
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'backend/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/backend.yml'
+            frontend:
+              - 'frontend/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/frontend.yml'
+
+  backend:
+    needs: mudancas
+    if: needs.mudancas.outputs.backend == 'true'
+    uses: ./.github/workflows/backend.yml
+
+  frontend:
+    needs: mudancas
+    if: needs.mudancas.outputs.frontend == 'true'
+    uses: ./.github/workflows/frontend.yml
+
+  ci-ok:
+    name: CI ok
+    needs: [mudancas, backend, frontend]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir resultado dos workflows
+        run: |
+          echo "mudancas=${{ needs.mudancas.result }} backend=${{ needs.backend.result }} frontend=${{ needs.frontend.result }}"
+          if [ "${{ needs.mudancas.result }}" != "success" ]; then exit 1; fi
+          for r in "${{ needs.backend.result }}" "${{ needs.frontend.result }}"; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then exit 1; fi
+          done
