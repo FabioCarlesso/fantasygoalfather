@@ -55,4 +55,17 @@ describe('ThemeToggle', () => {
     expect(html).not.toHaveAttribute('data-theme');
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
   });
+
+  it('versão compacta alterna claro → escuro → sistema em um único botão', async () => {
+    const user = userEvent.setup();
+    render(<ThemeToggle compact />);
+
+    await user.click(screen.getByRole('button', { name: /^Tema do sistema/ }));
+    expect(html).toHaveAttribute('data-theme', 'light');
+    await user.click(screen.getByRole('button', { name: /^Tema claro/ }));
+    expect(html).toHaveAttribute('data-theme', 'dark');
+    await user.click(screen.getByRole('button', { name: /^Tema escuro/ }));
+    expect(html).not.toHaveAttribute('data-theme');
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
 });

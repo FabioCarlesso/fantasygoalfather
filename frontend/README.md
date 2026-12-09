@@ -14,8 +14,11 @@ npm ci
 npm run dev                  # http://localhost:5173
 ```
 
-O backend é opcional para abrir o app. Se ele estiver fora do ar, a Início mostra "Servidor offline"
-e o resto funciona normalmente.
+O Vite faz proxy de `/api`, `/actuator`, `/oauth2`, `/login/oauth2` e `/logout` para o backend
+(`BACKEND_URL`, padrão `http://localhost:8080`), então front e API ficam na mesma origem e o cookie de
+sessão funciona. Todas as telas exigem login (exceto `/login`): sem backend, o app mostra
+"Não foi possível falar com o servidor" com o botão "Tentar de novo". Para entrar, veja
+"Login com Google" no README da raiz.
 
 ## Scripts
 
@@ -31,11 +34,22 @@ e o resto funciona normalmente.
 
 ## Variáveis de ambiente
 
-| Variável       | Padrão                  | Descrição                                                       |
-| -------------- | ----------------------- | --------------------------------------------------------------- |
-| `VITE_API_URL` | `http://localhost:8080` | URL base do backend Spring Boot. Usada por `src/api/client.ts`. |
+| Variável       | Onde                      | Padrão                  | Descrição                                                                            |
+| -------------- | ------------------------- | ----------------------- | ------------------------------------------------------------------------------------ |
+| `BACKEND_URL`  | Vite (dev/preview)        | `http://localhost:8080` | Destino do proxy do Vite. Lida pelo `vite.config.ts`, não vai para o bundle          |
+| `BACKEND_URL`  | container nginx (runtime) | `http://backend:8080`   | Destino do proxy do nginx. No Railway, a URL privada do backend                      |
+| `VITE_API_URL` | build                     | vazio (mesma origem)    | URL base da API em `src/api/client.ts`. Deixe vazia: o login depende da mesma origem |
 
 As variáveis `VITE_*` são embutidas no bundle no momento do build. Não coloque segredos nelas.
+
+### Autenticação
+
+- `src/api/conta.ts`: `getMe` (`/api/me`, `null` se 401), `logout` e a URL do login com Google.
+- `src/auth/useMe.ts`: hooks `useMe` e `useLogout` (react-query, chave `['me']`).
+- `src/auth/RequireAuth.tsx` e `RequireAdmin.tsx`: guardas de rota usados em `routes.tsx`.
+- `src/components/UserMenu.tsx`: foto/iniciais, nome e botão Sair.
+- O `apiFetch` manda o cookie de sessão e, em métodos que alteram estado, o cabeçalho `X-XSRF-TOKEN`
+  com o token do cookie `XSRF-TOKEN`.
 
 ## Estrutura
 
@@ -48,15 +62,32 @@ frontend/
 └── src/
     ├── main.tsx            # fontes (@fontsource), CSS global e render
     ├── App.tsx             # QueryClientProvider + RouterProvider
-    ├── routes.tsx          # rotas: /, /mercado, /escalacao, /liga, /admin, /login e 404
+    ├── routes.tsx          # rotas: /login (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /admin e 404
     ├── index.css           # Tailwind + mapeamento dos tokens (@theme)
     ├── styles/tokens.css   # GERADO, não edite (veja abaixo)
-    ├── api/                # cliente HTTP (getHealth) e QueryClient
-    ├── components/         # Layout, TopBar, BottomNav, ThemeToggle, HealthBadge...
+    ├── api/                # cliente HTTP (apiFetch, getHealth, conta) e QueryClient
+    ├── auth/               # useMe, RequireAuth, RequireAdmin
+    ├── components/         # AppShell, TopBar, BottomNav, Sidebar, Card, SplitView, UserMenu, ThemeToggle...
+    ├── layout/             # breakpoint web (900 px), useIsWeb/useMediaQuery e itens da navegação
+    ├── mocks/              # dados provisórios (patrimônio/saldo até a #19)
     ├── pages/              # páginas (por enquanto placeholders)
     ├── theme/              # tema claro/escuro/sistema (data-theme + localStorage)
     └── test/               # setup do Vitest e helpers de render
 ```
+
+## Layout responsivo (#37)
+
+O `AppShell` envolve as telas logadas e troca de layout em **900 px** (`useIsWeb`, via `matchMedia`,
+sem recarregar):
+
+- **< 900 px:** cabeçalho com logo, patrimônio e botão de tema compacto; navegação inferior com 5 itens
+  (Início, Mercado, Escalação, Parciais, Liga) respeitando `safe-area-inset-bottom`.
+- **≥ 900 px:** barra lateral fixa com logo, navegação, patrimônio, saldo e tema; conteúdo até 1180 px.
+
+Componentes para as telas: `PageHeader`, `Card` e `SplitView` (duas colunas na web, uma no celular).
+O menu do usuário entra por `<AppShell userMenu={...} />`. O `/login` usa o `PublicLayout` (página
+cheia, fora do shell). Patrimônio e saldo vêm de `src/mocks/patrimonio.ts` até a #19.
+Nos testes, `mockViewport(largura)` (`src/test/viewport.ts`) simula a largura e o redimensionamento.
 
 ## Tokens de design
 
@@ -75,7 +106,7 @@ sem classes `dark:`. A paleta padrão do Tailwind está desligada: só existem a
 incluindo `status-provavel`, `status-duvida`, `status-suspenso`, `status-contundido` e `status-nulo`.
 O espaçamento `0–8` segue a escala `space` dos tokens. Os outros valores usam a escala padrão do Tailwind.
 
-O tema (claro, escuro ou sistema) é escolhido no topo do app e salvo em `localStorage`
+O tema (claro, escuro ou sistema) é escolhido no shell (cabeçalho no celular, barra lateral na web) e salvo em `localStorage`
 (`goalfather:tema`). "Sistema" remove o `data-theme` e segue a preferência do aparelho.
 
 ## PWA

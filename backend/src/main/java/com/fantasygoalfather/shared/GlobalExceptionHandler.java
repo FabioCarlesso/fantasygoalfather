@@ -2,6 +2,7 @@ package com.fantasygoalfather.shared;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.AccessDeniedException;
@@ -20,6 +21,15 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** Ordenação por um campo inexistente (ex.: {@code ?sort=foo}). */
+    @ExceptionHandler(PropertyReferenceException.class)
+    ProblemDetail handleOrdenacaoInvalida(PropertyReferenceException ex) {
+        ProblemDetail problema = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Campo de ordenação inválido: " + ex.getPropertyName());
+        problema.setTitle("Requisição inválida");
+        return problema;
+    }
 
     @ExceptionHandler(Exception.class)
     ProblemDetail handleGenerico(Exception ex) throws Exception {

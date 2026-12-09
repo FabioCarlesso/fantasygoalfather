@@ -1,7 +1,27 @@
+# Protocolo original: atrás do Railway o TLS termina na borda, que já manda X-Forwarded-Proto.
+map $http_x_forwarded_proto $proto_original {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
 server {
     listen ${PORT};
     root /usr/share/nginx/html;
     index index.html;
+
+    # Backend na mesma origem do front: API, health check e fluxo de login com Google.
+    # BACKEND_URL vem do ambiente (padrão no Dockerfile: http://backend:8080, o serviço do compose).
+    # Os X-Forwarded-* fazem o Spring montar o redirect_uri do Google com o domínio do front.
+    location ~ ^/(api|actuator|oauth2|login/oauth2|logout)(/|$) {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $proto_original;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_redirect off;
+        add_header Cache-Control "no-store" always;
+    }
 
     # SPA: rotas do React Router caem no index.html
     location / {
