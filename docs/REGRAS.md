@@ -1,0 +1,113 @@
+# Regras do jogo
+
+> **Status: RASCUNHO, aguardando aprovação do grupo (#5).**
+> As regras marcadas com ✅ foram extraídas dos dados reais do Cartola 2026 e reproduzem a pontuação oficial com erro zero.
+> As marcadas com 🗳️ precisam de decisão do grupo; o valor proposto já está preenchido.
+> Depois de aprovado, este documento vira o seed da configuração do jogo (#11). No sistema, todo valor daqui é configurável por temporada.
+
+## 1. Time e escalação
+
+| Regra | Valor | Status |
+|---|---|---|
+| Composição | 11 jogadores + 1 técnico | ✅ |
+| Esquemas permitidos | 3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2, 5-4-1 | ✅ |
+| Posições | GOL, LAT, ZAG, MEI, ATA, TEC | ✅ |
+| Cartoletas iniciais | C$ 100,00 | ✅ |
+| Escalação não alterada | Repete a da rodada anterior | ✅ |
+| Escalação com atleta inválido (sem preço, fora do clube) | Atleta pontua 0; o restante vale | 🗳️ |
+
+### Esquemas (nº de atletas por posição)
+
+| Esquema | GOL | LAT | ZAG | MEI | ATA | TEC |
+|---|---|---|---|---|---|---|
+| 3-4-3 | 1 | 0 | 3 | 4 | 3 | 1 |
+| 3-5-2 | 1 | 0 | 3 | 5 | 2 | 1 |
+| 4-3-3 | 1 | 2 | 2 | 3 | 3 | 1 |
+| 4-4-2 | 1 | 2 | 2 | 4 | 2 | 1 |
+| 4-5-1 | 1 | 2 | 2 | 5 | 1 | 1 |
+| 5-3-2 | 1 | 2 | 3 | 3 | 2 | 1 |
+| 5-4-1 | 1 | 2 | 3 | 4 | 1 | 1 |
+
+## 2. Capitão
+
+| Regra | Valor | Status |
+|---|---|---|
+| Multiplicador do capitão | **×1,5** (igual ao Cartola 2026), parametrizável por temporada (`multiplicador_capitao`) | ✅ decidido em 09/12/2026 |
+| Quem pode ser capitão | Qualquer titular, exceto o técnico | ✅ |
+| Capitão que não jogou | Pontua 0 e não há troca automática | 🗳️ |
+
+## 3. Pontuação dos scouts ✅
+
+| Scout | Descrição | Pontos | Posições |
+|---|---|---|---|
+| G | Gol | +8,0 | todas |
+| A | Assistência | +5,0 | todas |
+| FT | Finalização na trave | +3,0 | todas |
+| FD | Finalização defendida | +1,2 | todas |
+| FF | Finalização para fora | +0,8 | todas |
+| FS | Falta sofrida | +0,5 | todas |
+| PS | Pênalti sofrido | +1,0 | todas |
+| DS | Desarme | +1,5 | todas |
+| SG | Jogo sem sofrer gol | +5,0 | GOL, ZAG, LAT |
+| DE | Defesa | +1,3 | GOL |
+| DP | Defesa de pênalti | +7,0 | GOL |
+| GS | Gol sofrido | −1,0 | GOL |
+| CA | Cartão amarelo | −1,0 | todas |
+| CV | Cartão vermelho | −3,0 | todas |
+| GC | Gol contra | −3,0 | todas |
+| PP | Pênalti perdido | −4,0 | todas |
+| PC | Pênalti cometido | −1,0 | todas |
+| FC | Falta cometida | −0,3 | todas |
+| I | Impedimento | −0,1 | todas |
+
+**Técnico ✅:** `pontos = (soma dos pontos de todos os jogadores do clube na partida) ÷ 11 + 1,0 se o clube venceu (scout V)`.
+
+| Regra | Valor | Status |
+|---|---|---|
+| Minutos mínimos para SG | 1 (basta entrar em campo) | 🗳️ |
+| Fonte dos dados | API-Football; FT inexistente lá é contado como FD | 🗳️ |
+| Correção de scouts | O admin pode corrigir até a consolidação da rodada; depois só com aviso no grupo | 🗳️ |
+
+## 4. Mercado e rodada
+
+| Regra | Valor | Status |
+|---|---|---|
+| Fechamento do mercado | **1 min antes** do 1º jogo válido da rodada (no Cartola 2026: fechou 21:29 para jogo das 21:30) | ✅ / 🗳️ |
+| Partida fora da janela da rodada (adiada ou antecipada) | **Inválida**: atletas e técnicos dos dois clubes pontuam 0 naquela rodada (comportamento do Cartola 2026) | ✅ / 🗳️ |
+| Atleta que não entrou em campo | Pontua 0 | ✅ |
+| Reservas | Sem reservas no MVP (reserva de luxo no #33) | 🗳️ |
+
+## 5. Valorização (cartoletas)
+
+| Regra | Valor | Status |
+|---|---|---|
+| Fórmula | `variação = k × (pontos − limiar × preço)`, limitada a ±X, com preço mínimo | 🗳️ |
+| Capitão na valorização | Não conta (só os pontos do atleta) | ✅ |
+| Atleta que não jogou | Preço não muda | ✅ |
+| Preço inicial | Preço final de 2026 para quem continua; faixa por posição para os novos | 🗳️ |
+
+`k`, `limiar` e `X` serão calibrados com dados históricos (#23) e trazidos ao grupo antes da rodada 1.
+
+## 6. Ligas e premiações
+
+Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois turnos):
+
+| Regra | Valor | Status |
+|---|---|---|
+| Liga principal | Pontos corridos, soma das 38 rodadas | 🗳️ |
+| Premiação do campeonato | 1º a 4º lugar | 🗳️ |
+| Premiação por turno | 1º a 3º lugar no 1º turno (rodadas 1–19) e no 2º turno (20–38) | 🗳️ |
+| Premiação mensal | Não há hoje; opcional (#28) | 🗳️ |
+| Desempate | 1) maior pontuação em uma rodada; 2) maior patrimônio | 🗳️ |
+| Mata-mata | Opcional (#29): formato, nº de times e rodada inicial a definir | 🗳️ |
+| Valores e pagamentos | Ficam **fora do sistema** (continuam no site e na planilha da liga) | 🗳️ |
+
+## 7. Decisões pendentes (checklist para a votação)
+
+- [x] Capitão: ×1,5, parametrizável
+- [ ] Minutos mínimos para SG
+- [ ] Manter a regra de partida inválida do Cartola
+- [ ] Fechamento do mercado: 1 min antes ou outro intervalo
+- [ ] Premiação mensal: sim ou não
+- [ ] Mata-mata: sim ou não, e formato
+- [ ] Critérios de desempate

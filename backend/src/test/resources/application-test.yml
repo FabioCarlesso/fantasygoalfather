@@ -1,0 +1,5 @@
+# Perfil de testes: o datasource vem do Testcontainers (@ServiceConnection).
+management:
+  endpoint:
+    health:
+      show-details: always

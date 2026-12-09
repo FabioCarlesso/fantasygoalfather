@@ -1,0 +1,110 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-09T21:17:37Z"
+ },
+ "title": "Goalfather — protótipo navegável",
+ "launch": {
+  "view": "focused",
+  "file": "Main.dc.html"
+ },
+ "pages": [
+  {
+   "id": "prototipo",
+   "name": "Protótipo navegável"
+  },
+  {
+   "id": "pdf",
+   "name": "Telas (PDF)"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "App · celular (5 telas)",
+   "is_interactive": true,
+   "page": "prototipo"
+  },
+  "Tela-0-Capa.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Capa",
+   "page": "pdf"
+  },
+  "Tela-1-Inicio.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "1 · Início",
+   "page": "pdf"
+  },
+  "Tela-2-Mercado.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "2 · Mercado",
+   "page": "pdf"
+  },
+  "Tela-3-Escalacao-montando.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "3 · Escalação (montando)",
+   "page": "pdf"
+  },
+  "Tela-4-Escalacao-pronta.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "4 · Escalação (pronta)",
+   "page": "pdf"
+  },
+  "Tela-5-Parciais.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 1150,
+   "title": "5 · Parciais",
+   "page": "pdf"
+  },
+  "Tela-6-Liga.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 1000,
+   "title": "6 · Liga",
+   "page": "pdf"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Tela-0-Capa.dc.html",
+  "Tela-1-Inicio.dc.html",
+  "Tela-2-Mercado.dc.html",
+  "Tela-3-Escalacao-montando.dc.html",
+  "Tela-4-Escalacao-pronta.dc.html",
+  "Tela-5-Parciais.dc.html",
+  "Tela-6-Liga.dc.html"
+ ],
+ "notes": {
+  "guia": {
+   "x": 470,
+   "y": 0,
+   "w": 360,
+   "text": "Como testar\n\n1. Aperte Play (ou abra em tela cheia).\n2. Início → Montar meu time.\n3. Toque num espaço vazio do campo: abre o Mercado daquela posição.\n4. Escale com +; saldo e motivos de bloqueio atualizam na hora.\n5. Toque num jogador no campo para virar capitão (×1,5).\n6. Parciais: rodada 38 real do Timão NUTS (toque para ver scouts).\n7. Liga: ranking real da Garela 2026 (Geral / Rodada 38).\n\nTema claro/escuro: botão Tweaks.",
+   "fill": "green",
+   "page": "prototipo"
+  }
+ },
+ "designSystems": []
+}
