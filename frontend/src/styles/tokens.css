@@ -1,0 +1,90 @@
+/* GERADO por docs/design/gerar_tokens.py a partir de docs/design/tokens.json. Não edite à mão. */
+
+:root {
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bebas Neue', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 2rem;
+  --font-size-3xl: 2.5rem;
+  --space-0: 0;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-8: 3rem;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.08);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.12);
+  --touch-target: 44px;
+  --color-bg: #F6F5F0;
+  --color-surface: #FFFFFF;
+  --color-surface-2: #EFEDE5;
+  --color-border: #D9D6CC;
+  --color-text: #14181A;
+  --color-text-muted: #5B6468;
+  --color-primary: #17663F;
+  --color-on-primary: #FFFFFF;
+  --color-accent: #856208;
+  --color-on-accent: #FFFFFF;
+  --color-success: #1E7A44;
+  --color-warning: #8A5A00;
+  --color-danger: #B3261E;
+  --color-info: #1F5FAD;
+  --color-pitch: #1E6B45;
+  --color-pitch-line: #FFFFFF;
+  --status-provavel: var(--color-success);
+  --status-duvida: var(--color-warning);
+  --status-suspenso: var(--color-danger);
+  --status-contundido: var(--color-danger);
+  --status-nulo: var(--color-text-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --color-bg: #0E1211;
+    --color-surface: #171D1B;
+    --color-surface-2: #1F2724;
+    --color-border: #2A3330;
+    --color-text: #EEF1EC;
+    --color-text-muted: #A3ADA8;
+    --color-primary: #4CC38A;
+    --color-on-primary: #0E1211;
+    --color-accent: #E3B341;
+    --color-on-accent: #0E1211;
+    --color-success: #57C785;
+    --color-warning: #F2B84B;
+    --color-danger: #F07167;
+    --color-info: #7AB0F5;
+    --color-pitch: #14402C;
+    --color-pitch-line: #CFE8DA;
+  }
+}
+
+:root[data-theme='dark'] {
+  --color-bg: #0E1211;
+  --color-surface: #171D1B;
+  --color-surface-2: #1F2724;
+  --color-border: #2A3330;
+  --color-text: #EEF1EC;
+  --color-text-muted: #A3ADA8;
+  --color-primary: #4CC38A;
+  --color-on-primary: #0E1211;
+  --color-accent: #E3B341;
+  --color-on-accent: #0E1211;
+  --color-success: #57C785;
+  --color-warning: #F2B84B;
+  --color-danger: #F07167;
+  --color-info: #7AB0F5;
+  --color-pitch: #14402C;
+  --color-pitch-line: #CFE8DA;
+}
