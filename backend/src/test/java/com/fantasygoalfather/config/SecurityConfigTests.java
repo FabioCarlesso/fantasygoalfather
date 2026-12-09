@@ -16,7 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Garante as regras da configuração de segurança temporária: só health e docs são públicos.
+ * Garante as regras básicas de segurança: só health e docs são públicos e o CORS do health check funciona.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)

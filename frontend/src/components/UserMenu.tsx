@@ -1,0 +1,52 @@
+import { LogOut } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { useLogout, useMe } from '../auth/useMe';
+
+function iniciais(nome: string): string {
+  const partes = nome.trim().split(/\s+/);
+  const primeira = partes[0]?.[0] ?? '';
+  const ultima = partes.length > 1 ? (partes[partes.length - 1]?.[0] ?? '') : '';
+  return (primeira + ultima).toUpperCase();
+}
+
+/** Foto (ou iniciais) e nome do usuário logado, com o botão Sair. Não renderiza nada sem sessão. */
+export function UserMenu({ mostrarNome = true }: { mostrarNome?: boolean }) {
+  const { data: usuario } = useMe();
+  const sair = useLogout();
+  const navigate = useNavigate();
+
+  if (!usuario) return null;
+
+  return (
+    <div className="flex items-center gap-2">
+      {usuario.foto ? (
+        <img
+          src={usuario.foto}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="size-9 shrink-0 rounded-full border border-border object-cover"
+        />
+      ) : (
+        <span
+          aria-hidden="true"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-text-muted"
+        >
+          {iniciais(usuario.nome)}
+        </span>
+      )}
+      <span className={mostrarNome ? 'truncate text-sm font-semibold text-text' : 'sr-only'}>
+        {usuario.nome}
+      </span>
+      <button
+        type="button"
+        aria-label="Sair"
+        title="Sair"
+        disabled={sair.isPending}
+        onClick={() => sair.mutate(undefined, { onSettled: () => navigate('/login') })}
+        className="flex size-touch shrink-0 items-center justify-center rounded-full text-text-muted transition-colors hover:text-danger disabled:opacity-60"
+      >
+        <LogOut size={18} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}

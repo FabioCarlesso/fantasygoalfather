@@ -52,7 +52,9 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`   | prod   | — (`PGPORT`=5432)      | Injetadas pelo Postgres do Railway          |
 | `DB_POOL_SIZE`                                             | prod   | `5`                    | Tamanho do pool Hikari                      |
 | `SPRINGDOC_ENABLED`                                        | prod   | `true`                 | Liga/desliga Swagger UI e `/v3/api-docs`    |
-| `APP_CORS_ALLOWED_ORIGINS`                                 | todos  | `http://localhost:5173,http://localhost:4173` | Origens do frontend autorizadas (CORS); em prod, o domínio do front |
+| `APP_CORS_ALLOWED_ORIGINS`                                 | todos  | `http://localhost:5173,http://localhost:4173` | Origens autorizadas a chamar o backend direto (CORS) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | `nao-configurado` (obrigatórias em prod) | OAuth client do Google (login) |
+| `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN (separados por vírgula); valem como convite |
 
 Veja também o `.env.example` na raiz.
 
@@ -62,11 +64,30 @@ Veja também o `.env.example` na raiz.
 - O Hibernate roda com `ddl-auto=validate`: ele nunca altera o banco, apenas confere se as entidades batem com o schema.
 - `open-in-view` está desligado; carregue o que precisar dentro da camada de serviço/transação.
 
-## Segurança (provisória)
+## Segurança e login (#9)
 
-Até a issue #9 (login com Google / link mágico), apenas `/actuator/health`, `/v3/api-docs/**` e
-`/swagger-ui/**` são públicos; qualquer outra rota responde **401**. A API é stateless e o CSRF está
-desligado por enquanto (ver `TODO(#9)` em `config/SecurityConfig.java`).
+- **Login com Google** (OAuth2/OIDC, `spring-boot-starter-oauth2-client`). O fluxo começa em
+  `/oauth2/authorization/google` e volta em `/login/oauth2/code/google`.
+- **Acesso restrito ao grupo:** só entra quem tem conta, foi convidado (tabela `convite`) ou está em
+  `APP_ADMIN_EMAILS` (entra como ADMIN). E-mail não convidado volta para `/login?erro=nao-convidado`
+  sem criar conta. Remover um convite não remove a conta de quem já entrou.
+- **Sessão** em cookie `JSESSIONID` HttpOnly, `SameSite=Lax` (`Secure` em prod), 7 dias. O front chama
+  o backend **pela mesma origem**: o nginx do front (prod) e o Vite (dev) fazem proxy de `/api`,
+  `/actuator`, `/oauth2`, `/login/oauth2` e `/logout`. Por isso o backend usa
+  `server.forward-headers-strategy=framework`: o `redirect_uri` do Google sai com o domínio do front.
+  As sessões ficam em memória: um redeploy desloga todo mundo (basta entrar de novo).
+- **CSRF** ligado: o token vai no cookie `XSRF-TOKEN` e volta no cabeçalho `X-XSRF-TOKEN` (o
+  `apiFetch` do front faz isso).
+- **Rotas:** `/actuator/health`, Swagger e `/v3/api-docs` são públicos; `/api/admin/**` exige ADMIN;
+  o resto exige login. Sem sessão a API responde **401** (nunca redireciona).
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `GET /api/me` | logado | Usuário logado (`id`, `nome`, `email`, `foto`, `papel`) |
+| `GET /api/admin/convites` | ADMIN | Lista os convites |
+| `POST /api/admin/convites` | ADMIN | Convida `{"email": "..."}` (409 se já convidado) |
+| `DELETE /api/admin/convites/{id}` | ADMIN | Remove um convite |
+| `POST /logout` | logado | Invalida a sessão (204) |
 
 ## Erros
 

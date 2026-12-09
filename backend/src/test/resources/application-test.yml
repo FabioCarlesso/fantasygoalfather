@@ -3,3 +3,7 @@ management:
   endpoint:
     health:
       show-details: always
+
+app:
+  # Admin fixo dos testes de conta (ver conta/*Tests).
+  admin-emails: chefe@goalfather.test

@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { vi } from 'vitest';
+import type { Papel, Usuario } from '../api/conta';
 import { routes } from '../routes';
 
 function testQueryClient() {
@@ -28,6 +29,43 @@ export function mockBackendOffline() {
   const fetchMock = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'));
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+}
+
+type RespostaMock = { status?: number; body?: unknown };
+
+/**
+ * Simula a API respondendo por caminho (ex.: `{ '/api/me': { body: usuario } }`).
+ * Caminhos não listados respondem 404.
+ */
+export function mockApi(rotas: Record<string, RespostaMock>) {
+  const fetchMock = vi.fn((...args: Parameters<typeof fetch>) => {
+    const url = new URL(String(args[0]), 'http://localhost');
+    const rota = rotas[url.pathname];
+    const status = rota ? (rota.status ?? 200) : 404;
+    const corpo = status === 204 ? null : JSON.stringify(rota?.body ?? {});
+    return Promise.resolve(
+      new Response(corpo, { status, headers: { 'Content-Type': 'application/json' } }),
+    );
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+export const USUARIO_TESTE: Usuario = {
+  id: 1,
+  nome: 'Jogador da Silva',
+  email: 'jogador@goalfather.test',
+  foto: null,
+  papel: 'USER',
+};
+
+/** Simula um usuário logado (`/api/me`) com o backend respondendo o resto como `rotas`. */
+export function mockLogado(papel: Papel = 'USER', rotas: Record<string, RespostaMock> = {}) {
+  return mockApi({
+    '/api/me': { body: { ...USUARIO_TESTE, papel } },
+    '/actuator/health': { body: { status: 'UP' } },
+    ...rotas,
+  });
 }
 
 export function mockFetchJson(body: unknown, status = 200) {
