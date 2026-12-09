@@ -21,6 +21,8 @@
 
 Anote o que confundiu, demorou ou faltou e registre como comentário na #35.
 
+**Versão em PDF:** a página *Telas (PDF)* do canvas tem 7 pranchetas fixas: capa, Início, Mercado, Escalação montando, Escalação pronta, Parciais e Liga. Em **Share › Export**, a opção *All artboards* (.pdf) gera um PDF com uma página por tela, bom para mandar no WhatsApp.
+
 ## Identidade
 
 | Item | Proposta |
