@@ -62,11 +62,35 @@ Veja também o `.env.example` na raiz.
 - O Hibernate roda com `ddl-auto=validate`: ele nunca altera o banco, apenas confere se as entidades batem com o schema.
 - `open-in-view` está desligado; carregue o que precisar dentro da camada de serviço/transação.
 
+## Endpoints
+
+Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O parâmetro opcional
+`temporada` (ano) vale a temporada atual quando omitido. Detalhes no Swagger.
+
+| Método | Rota | Descrição |
+|---|---|---|
+| GET | `/api/rodadas` | Rodadas da temporada (paginado, ordenado por número) |
+| GET | `/api/rodadas/atual` | Primeira rodada não consolidada (ou a última, no fim da temporada) |
+| GET | `/api/rodadas/{numero}/partidas` | Partidas da rodada (paginado) |
+| GET | `/api/clubes` | Clubes (paginado) |
+| GET | `/api/atletas?clube=&posicao=&status=` | Atletas com filtros opcionais (paginado) |
+| GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
+| PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
+| PUT | `/api/admin/regras/scouts/{codigo}` | ADMIN: altera descrição, peso e posições de um scout |
+
+**Paginação:** `?page=0&size=20&sort=campo,asc` (máximo de 200 por página). Resposta:
+`{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`.
+
+**Regras:** os seeds da `V3__regras.sql` seguem `docs/REGRAS.md`, e o teste
+`RegrasSeedContraDocumentoTests` lê o documento e falha se os dois divergirem. Alterações feitas pelo ADMIN
+valem para os cálculos seguintes, sem deploy.
+
 ## Segurança (provisória)
 
 Até a issue #9 (login com Google / link mágico), apenas `/actuator/health`, `/v3/api-docs/**` e
-`/swagger-ui/**` são públicos; qualquer outra rota responde **401**. A API é stateless e o CSRF está
-desligado por enquanto (ver `TODO(#9)` em `config/SecurityConfig.java`).
+`/swagger-ui/**` são públicos; qualquer outra rota responde **401**, e `/api/admin/**` responde **403**
+para quem não tem o papel `ADMIN`. A API é stateless e o CSRF está desligado por enquanto (ver `TODO(#9)`
+em `config/SecurityConfig.java`).
 
 ## Erros
 
@@ -81,6 +105,7 @@ Pacote base `com.fantasygoalfather`, um pacote por módulo (ver `docs/PLANO.md` 
 |-------------|-------------------------------------------------------------------------|
 | `catalogo`  | Clubes, atletas, partidas, rodadas e temporadas                         |
 | `ingestao`  | `ProvedorDados` e implementações (API-Football, manual)                 |
+| `regras`    | Pesos dos scouts e parâmetros do jogo por temporada (editáveis pelo ADMIN) |
 | `pontuacao` | Motor de regras: scouts → pontos                                        |
 | `mercado`   | Estado da rodada, preços, valorização e status dos atletas              |
 | `escalacao` | Formação, orçamento e capitão; trava no fechamento do mercado           |
