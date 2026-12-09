@@ -20,7 +20,7 @@ Usado no mercado, na escalação e nas parciais.
 | Padrão | `surface`, borda `border` |
 | Escalado | Borda `primary` 2 px, botão vira "−" |
 | Sem saldo | Preço em `danger`, botão desabilitado com motivo ("faltam C$ 2,10") |
-| Indisponível (suspenso, contundido, nulo) | Opacidade 60%, badge de status, botão desabilitado |
+| Indisponível (suspenso, contundido, nulo) | Opacidade 60%, badge de status e aviso em `warning` ("pontua 0 se não jogar"). Botão **habilitado**: escalar é permitido |
 | Mercado fechado | Sem botão; mostra pontuação parcial no lugar do preço |
 | Carregando | Esqueleto com a mesma altura |
 
