@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mockBackendOffline, renderRoute } from '../test/render';
+import { mockLogado, renderRoute } from '../test/render';
 
 function navLink(name: string) {
   const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
@@ -10,7 +10,7 @@ function navLink(name: string) {
 
 describe('BottomNav', () => {
   beforeEach(() => {
-    mockBackendOffline();
+    mockLogado();
   });
 
   it('marca apenas o item da rota atual como ativo', async () => {
@@ -44,6 +44,7 @@ describe('BottomNav', () => {
   it('navega e atualiza o item ativo ao clicar', async () => {
     const user = userEvent.setup();
     renderRoute('/');
+    await screen.findByRole('heading', { level: 1, name: 'Bem-vindo ao Goalfather' });
     await user.click(navLink('Liga'));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Liga' })).toBeInTheDocument();

@@ -50,6 +50,24 @@ docker compose up -d postgres             # só o banco no Docker
 
 As mesmas imagens (`backend/Dockerfile`, `frontend/Dockerfile`) servem para o deploy no Railway, que injeta a variável `PORT`.
 
+### Login com Google
+
+O app é fechado para o grupo: só entra quem foi convidado (ou está em `APP_ADMIN_EMAILS`). O front chama
+o backend pela mesma origem: o nginx do front (Docker/Railway) e o Vite (dev) fazem proxy de `/api`,
+`/actuator`, `/oauth2`, `/login/oauth2` e `/logout`. Por isso abra sempre o **endereço do front**
+(`:3000` no Docker, `:5173` em dev), nunca o `:8080`, para entrar.
+
+Sem credenciais o app sobe normalmente, mas o botão "Entrar com Google" não funciona. Para testar de verdade:
+
+1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), crie um **ID do cliente OAuth** do tipo
+   *Aplicativo da Web* (a tela de consentimento pode ficar em modo *Teste*, com os e-mails do grupo como usuários de teste).
+2. Em **URIs de redirecionamento autorizados**, cadastre o callback no domínio do front:
+   - `http://localhost:5173/login/oauth2/code/google` (dev com Vite)
+   - `http://localhost:3000/login/oauth2/code/google` (Docker)
+   - `https://<dominio-do-front>/login/oauth2/code/google` (Railway)
+3. No `.env`, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `APP_ADMIN_EMAILS` (seu e-mail).
+4. Entre como ADMIN e convide os amigos por `POST /api/admin/convites` (o painel vem na #22).
+
 Detalhes em [backend/README.md](backend/README.md) e [frontend/README.md](frontend/README.md).
 
 ## Validação

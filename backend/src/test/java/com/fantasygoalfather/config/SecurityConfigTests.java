@@ -16,7 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Garante as regras da configuração de segurança temporária: só health e docs são públicos.
+ * Garante as regras básicas de segurança: só health e docs são públicos e o CORS do health check funciona.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TestcontainersConfiguration.class)
@@ -82,5 +82,17 @@ class SecurityConfigTests {
 
         assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
         assertThat(resposta.getHeaders().getAccessControlAllowOrigin()).isNull();
+    }
+
+    /**
+     * Por HTTP real (e não MockMvc): o {@code csrf()} do spring-security-test troca o repositório de tokens
+     * do contexto compartilhado e mascararia este comportamento.
+     */
+    @Test
+    void respostaGravaCookieCsrfLegivelPeloFront() {
+        ResponseEntity<String> resposta = rest.getForEntity("/actuator/health", String.class);
+
+        assertThat(resposta.getHeaders().get(HttpHeaders.SET_COOKIE))
+                .anySatisfy(cookie -> assertThat(cookie).startsWith("XSRF-TOKEN=").doesNotContainIgnoringCase("HttpOnly"));
     }
 }

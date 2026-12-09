@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mockBackendOffline, renderRoute } from '../test/render';
+import { mockLogado, renderRoute } from '../test/render';
 import { mockViewport } from '../test/viewport';
 import { AppShell } from './AppShell';
 
@@ -18,7 +18,7 @@ function navLink(name: string) {
 
 describe('AppShell', () => {
   beforeEach(() => {
-    mockBackendOffline();
+    mockLogado();
   });
 
   describe('celular (< 900 px)', () => {

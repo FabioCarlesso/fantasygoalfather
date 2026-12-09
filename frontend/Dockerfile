@@ -5,8 +5,8 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
-# URL da API embutida no build (o navegador chama este endereço).
-ARG VITE_API_URL=http://localhost:8080
+# Opcional: URL da API embutida no build. Vazia (padrão) = mesma origem, via proxy do nginx.
+ARG VITE_API_URL=
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
@@ -15,4 +15,7 @@ COPY nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 # O Railway injeta PORT; localmente o container escuta na 80.
 ENV PORT=80
+# Backend para onde o nginx faz proxy de /api, /actuator, /oauth2, /login/oauth2 e /logout.
+# No Railway: a URL privada do serviço backend (ex.: http://backend.railway.internal:8080).
+ENV BACKEND_URL=http://backend:8080
 EXPOSE 80

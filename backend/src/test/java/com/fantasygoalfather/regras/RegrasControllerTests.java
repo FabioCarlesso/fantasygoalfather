@@ -3,6 +3,7 @@ package com.fantasygoalfather.regras;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -66,16 +67,16 @@ class RegrasControllerTests {
     @Test
     @WithMockUser
     void usuarioComumRecebe403NaEdicao() throws Exception {
-        mvc.perform(put("/api/admin/regras/config").contentType(MediaType.APPLICATION_JSON).content(CONFIG_VALIDA))
+        mvc.perform(put("/api/admin/regras/config").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CONFIG_VALIDA))
                 .andExpect(status().isForbidden());
-        mvc.perform(put("/api/admin/regras/scouts/G").contentType(MediaType.APPLICATION_JSON).content(SCOUT_GOL))
+        mvc.perform(put("/api/admin/regras/scouts/G").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(SCOUT_GOL))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminAlteraConfigEAMudancaValeNaLeitura() throws Exception {
-        mvc.perform(put("/api/admin/regras/config").contentType(MediaType.APPLICATION_JSON).content(CONFIG_VALIDA))
+        mvc.perform(put("/api/admin/regras/config").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CONFIG_VALIDA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.multiplicadorCapitao").value(2.0));
 
@@ -91,7 +92,7 @@ class RegrasControllerTests {
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminAlteraPesoDeScoutEAMudancaValeNaLeitura() throws Exception {
-        mvc.perform(put("/api/admin/regras/scouts/g").contentType(MediaType.APPLICATION_JSON).content(SCOUT_GOL))
+        mvc.perform(put("/api/admin/regras/scouts/g").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(SCOUT_GOL))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.codigo").value("G"))
                 .andExpect(jsonPath("$.peso").value(9.5))
@@ -103,7 +104,7 @@ class RegrasControllerTests {
     @Test
     @WithMockUser(roles = "ADMIN")
     void scoutInexistenteResponde404() throws Exception {
-        mvc.perform(put("/api/admin/regras/scouts/XX").contentType(MediaType.APPLICATION_JSON).content(SCOUT_GOL))
+        mvc.perform(put("/api/admin/regras/scouts/XX").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(SCOUT_GOL))
                 .andExpect(status().isNotFound());
     }
 
@@ -113,7 +114,7 @@ class RegrasControllerTests {
         String corpo = """
                 {"descricao": "Gol", "peso": 8.0, "posicoes": ["GOL", "PONTA"]}
                 """;
-        mvc.perform(put("/api/admin/regras/scouts/G").contentType(MediaType.APPLICATION_JSON).content(corpo))
+        mvc.perform(put("/api/admin/regras/scouts/G").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(corpo))
                 .andExpect(status().isBadRequest());
     }
 
@@ -123,11 +124,11 @@ class RegrasControllerTests {
         String semCampos = """
                 {"multiplicadorCapitao": 1.5}
                 """;
-        mvc.perform(put("/api/admin/regras/config").contentType(MediaType.APPLICATION_JSON).content(semCampos))
+        mvc.perform(put("/api/admin/regras/config").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(semCampos))
                 .andExpect(status().isBadRequest());
 
         String multiplicadorZero = CONFIG_VALIDA.replace("2.0", "0");
-        mvc.perform(put("/api/admin/regras/config").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/admin/regras/config").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(multiplicadorZero))
                 .andExpect(status().isBadRequest());
     }
