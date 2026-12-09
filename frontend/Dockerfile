@@ -18,4 +18,6 @@ ENV PORT=80
 # Backend para onde o nginx faz proxy de /api, /actuator, /oauth2, /login/oauth2 e /logout.
 # No Railway: a URL privada do serviço backend (ex.: http://backend.railway.internal:8080).
 ENV BACKEND_URL=http://backend:8080
+# Faz o entrypoint do nginx exportar NGINX_LOCAL_RESOLVERS (DNS do /etc/resolv.conf) para o template.
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 EXPOSE 80

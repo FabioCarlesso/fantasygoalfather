@@ -5,9 +5,10 @@ WORKDIR /app
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN chmod +x mvnw
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -B dependency:go-offline
+# Sem --mount=type=cache: o Railway exige um id ligado ao serviço. A camada do go-offline já guarda as dependências.
+RUN ./mvnw -q -B dependency:go-offline
 COPY src src
-RUN --mount=type=cache,target=/root/.m2 ./mvnw -q -B package -DskipTests && cp target/*.jar app.jar
+RUN ./mvnw -q -B package -DskipTests && cp target/*.jar app.jar
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
