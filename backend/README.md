@@ -52,6 +52,7 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`   | prod   | — (`PGPORT`=5432)      | Injetadas pelo Postgres do Railway          |
 | `DB_POOL_SIZE`                                             | prod   | `5`                    | Tamanho do pool Hikari                      |
 | `SPRINGDOC_ENABLED`                                        | prod   | `true`                 | Liga/desliga Swagger UI e `/v3/api-docs`    |
+| `APP_CORS_ALLOWED_ORIGINS`                                 | todos  | `http://localhost:5173,http://localhost:4173` | Origens do frontend autorizadas (CORS); em prod, o domínio do front |
 
 Veja também o `.env.example` na raiz.
 

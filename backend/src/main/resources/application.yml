@@ -41,3 +41,9 @@ springdoc:
     path: /v3/api-docs
   swagger-ui:
     path: /swagger-ui.html
+
+app:
+  cors:
+    # Origens do frontend autorizadas a chamar a API (separadas por vírgula).
+    # Em produção defina APP_CORS_ALLOWED_ORIGINS com o domínio do frontend no Railway.
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}

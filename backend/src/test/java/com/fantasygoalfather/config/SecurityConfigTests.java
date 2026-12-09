@@ -8,6 +8,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
@@ -42,5 +45,42 @@ class SecurityConfigTests {
         ResponseEntity<String> resposta = rest.getForEntity("/swagger-ui/index.html", String.class);
 
         assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void frontendLocalPodeConsultarHealthViaCors() {
+        HttpHeaders cabecalhos = new HttpHeaders();
+        cabecalhos.setOrigin("http://localhost:5173");
+
+        ResponseEntity<String> resposta = rest.exchange(
+                "/actuator/health", HttpMethod.GET, new HttpEntity<>(cabecalhos), String.class);
+
+        assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resposta.getHeaders().getAccessControlAllowOrigin()).isEqualTo("http://localhost:5173");
+    }
+
+    @Test
+    void preflightDoFrontendLocalEhAceito() {
+        HttpHeaders cabecalhos = new HttpHeaders();
+        cabecalhos.setOrigin("http://localhost:5173");
+        cabecalhos.setAccessControlRequestMethod(HttpMethod.GET);
+
+        ResponseEntity<String> resposta = rest.exchange(
+                "/actuator/health", HttpMethod.OPTIONS, new HttpEntity<>(cabecalhos), String.class);
+
+        assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(resposta.getHeaders().getAccessControlAllowOrigin()).isEqualTo("http://localhost:5173");
+    }
+
+    @Test
+    void origemNaoAutorizadaEhRecusada() {
+        HttpHeaders cabecalhos = new HttpHeaders();
+        cabecalhos.setOrigin("https://site-qualquer.example");
+
+        ResponseEntity<String> resposta = rest.exchange(
+                "/actuator/health", HttpMethod.GET, new HttpEntity<>(cabecalhos), String.class);
+
+        assertThat(resposta.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(resposta.getHeaders().getAccessControlAllowOrigin()).isNull();
     }
 }
