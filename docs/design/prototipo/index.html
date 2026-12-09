@@ -123,9 +123,10 @@ function calc() {
   return { escal, vagas, custo, saldo, naPos, pend };
 }
 
+const AVISO_INDISP = 'Indisponível: pontua 0 se não jogar';
+
 function motivo(a, c) {
   if (S.esc.includes(a.id)) return '';
-  if (['suspenso', 'contundido', 'nulo'].includes(a.s)) return 'Indisponível para a rodada';
   if (c.naPos(a.p).length >= c.vagas[a.p]) return 'Posição completa no ' + S.esq;
   if (a.pr > c.saldo) return 'Faltam C$ ' + fmt(a.pr - c.saldo);
   return '';
@@ -151,7 +152,7 @@ function mercadoCards(c) {
         <div class="row" style="gap:6px"><strong class="ell">${esc(a.n)}</strong>${statusHtml(a)}</div>
         <span class="muted" style="font-size:12px">${a.c} · ${a.p} · últ ${fmt(a.u)}</span>
         <div class="row num" style="gap:10px;font-size:13px"><strong>C$ ${fmt(a.pr)}</strong>${varHtml(a)}<span class="muted">méd ${fmt(a.m)}</span></div>
-        ${m ? `<span style="font-size:11px;color:var(--danger)">${m}</span>` : ''}
+        ${m ? `<span style="font-size:11px;color:var(--danger)">${m}</span>` : indisp && !dentro ? `<span style="font-size:11px;color:var(--warning)">${AVISO_INDISP}</span>` : ''}
       </div>${acaoBtn(a, c)}</article>`;
   }).join('');
 }

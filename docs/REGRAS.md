@@ -15,9 +15,9 @@
 | Cartoletas iniciais | C$ 100,00 | ✅ |
 | Escalação não alterada | Repete a da rodada anterior | ✅ |
 | Escalação com atleta inválido (sem preço, fora do clube) | Atleta pontua 0; o restante vale | 🗳️ |
-| Escalar atleta indisponível (contundido, suspenso, nulo) | Proposta: **bloqueado** no mercado, como no protótipo. Alternativa (Cartola): permitido, e o atleta pontua 0 (`bloquear_indisponivel`) | 🗳️ |
-| Suspensão automática | Proposta: **3 amarelos** acumulados ou 1 vermelho suspendem a rodada seguinte, como no Brasileirão (`amarelos_para_suspensao`). O ADMIN pode corrigir | 🗳️ |
-| Status do atleta | Contundido: automático via API-Football (`/injuries`). Suspenso: calculado pelos scouts. Provável/dúvida: manual (ADMIN), padrão "provável" | ✅ técnico |
+| Escalar atleta indisponível (contundido, suspenso, nulo) | **Permitido.** Se o atleta não jogar, pontua 0 (sem substituição). O mercado mostra o status e um aviso, mas não bloqueia | ✅ decidido em 09/12/2026 |
+| Suspensão | Informada pela API-Football (`/injuries`, que lista também os suspensos). O sistema **não conta cartões** nem aplica regra própria de suspensão. O ADMIN pode corrigir | ✅ decidido em 09/12/2026 |
+| Status do atleta | Contundido e suspenso: automático via API-Football (`/injuries`). Provável/dúvida: manual (ADMIN), padrão "provável" | ✅ técnico |
 
 ### Esquemas (nº de atletas por posição)
 
@@ -114,5 +114,5 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 - [ ] Premiação mensal: sim ou não
 - [ ] Mata-mata: sim ou não, e formato
 - [ ] Critérios de desempate
-- [ ] Pode escalar atleta indisponível (contundido, suspenso, nulo)?
-- [ ] Suspensão: quantos amarelos (e se o vermelho suspende)
+- [x] Atleta indisponível: pode escalar; se não jogar, pontua 0
+- [x] Suspensão: vem da API-Football, sem contagem de cartões no sistema

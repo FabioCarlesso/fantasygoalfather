@@ -85,7 +85,7 @@ a{color:inherit}a:hover{color:inherit}
 <div style="display: flex; align-items: center; gap: 6px"><span style="font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.n}}</span><span style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: {{a.statusCor}}; white-space: nowrap"><span style="width: 7px; height: 7px; border-radius: 9999px; background: {{a.statusCor}}"></span>{{a.statusTxt}}</span></div>
 <span style="font-size: 12px; color: var(--muted)">{{a.c}} · {{a.p}} · últ {{a.ult}}</span>
 <div class="num" style="display: flex; gap: 10px; font-size: 13px"><span style="font-weight: 700">C$ {{a.preco}}</span><span style="color: {{a.varCor}}">{{a.varTxt}}</span><span style="color: var(--muted)">méd {{a.med}}</span></div>
-<sc-if value="{{a.temMotivo}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: var(--danger)">{{a.motivo}}</span></sc-if>
+<sc-if value="{{a.temMotivo}}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; color: {{a.motivoCor}}">{{a.motivo}}</span></sc-if>
 </div>
 <button onClick="{{a.toggle}}" disabled="{{a.bloqueado}}" aria-label="{{a.acaoLabel}}" style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 9999px; border: 0; background: {{a.btnFundo}}; color: {{a.btnCor}}; font-size: 22px; font-weight: 700; line-height: 1">{{a.acao}}</button>
 </article>
@@ -225,13 +225,15 @@ class Component extends DCLogic {
       var cheia = naPos(a.p).length >= vagas[a.p];
       var indisponivel = ['suspenso', 'contundido', 'nulo'].indexOf(a.s) >= 0;
       var caro = a.pr > saldo;
-      var motivo = dentro ? '' : indisponivel ? 'Indisponível para a rodada' : cheia ? 'Posição completa no ' + s.esq : caro ? 'Faltam C$ ' + self.fmt(a.pr - saldo) : '';
+      var bloqueio = dentro ? '' : cheia ? 'Posição completa no ' + s.esq : caro ? 'Faltam C$ ' + self.fmt(a.pr - saldo) : '';
+      var aviso = !bloqueio && !dentro && indisponivel;
+      var motivo = aviso ? 'Indisponível: pontua 0 se não jogar' : bloqueio;
       return {
         n: a.n, c: a.c, p: a.p, ini: self.ini(a.n), preco: self.fmt(a.pr), med: self.fmt(a.m), ult: self.fmt(a.u),
         varTxt: (a.v >= 0 ? '▲ +' : '▼ ') + self.fmt(a.v), varCor: a.v >= 0 ? 'var(--success)' : 'var(--danger)',
         statusCor: cores[a.s][0], statusTxt: cores[a.s][1], temMotivo: motivo !== '', motivo: motivo,
         borda: dentro ? 'var(--primary)' : 'var(--border)', bordaLargura: dentro ? '2px' : '1px', opacidade: indisponivel ? '.6' : '1',
-        bloqueado: !dentro && motivo !== '', acao: dentro ? '−' : '+', acaoLabel: (dentro ? 'Remover ' : 'Escalar ') + a.n,
+        motivoCor: aviso ? 'var(--warning)' : 'var(--danger)', bloqueado: bloqueio !== '', acao: dentro ? '−' : '+', acaoLabel: (dentro ? 'Remover ' : 'Escalar ') + a.n,
         btnFundo: dentro ? 'var(--surface2)' : 'var(--primary)', btnCor: dentro ? 'var(--danger)' : 'var(--onprimary)',
         toggle: function () {
           if (dentro) { self.setState({ esc: s.esc.filter(function (x) { return x !== a.id; }), cap: s.cap === a.id ? null : s.cap, salvo: false }); return; }
