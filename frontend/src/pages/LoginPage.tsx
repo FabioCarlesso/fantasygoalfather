@@ -2,7 +2,6 @@ import { LogIn } from 'lucide-react';
 import { Navigate, useSearchParams } from 'react-router';
 import { URL_LOGIN_GOOGLE } from '../api/conta';
 import { useMe } from '../auth/useMe';
-import { Logo } from '../components/Logo';
 import { PageHeader } from '../components/PageHeader';
 
 const ERROS: Record<string, string> = {
@@ -21,8 +20,8 @@ export function LoginPage() {
   const erro = codigoErro ? (ERROS[codigoErro] ?? ERROS.falha) : null;
 
   return (
-    <section className="mx-auto max-w-sm">
-      <Logo className="mb-4 size-16" />
+    // A marca (logo e nome) vem do PublicLayout.
+    <section>
       <PageHeader title="Entrar">
         O Goalfather é fechado para a liga da Garela. Entre com a conta Google em que você recebeu o
         convite.
