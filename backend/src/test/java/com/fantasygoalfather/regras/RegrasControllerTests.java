@@ -86,7 +86,9 @@ class RegrasControllerTests {
                 .andExpect(jsonPath("$.config.minutosMinimosSg").value(60))
                 .andExpect(jsonPath("$.config.minutosFechamentoMercado").value(5))
                 .andExpect(jsonPath("$.config.partidaForaDaJanela").value("VALIDA"))
-                .andExpect(jsonPath("$.config.bloquearIndisponivel").value(true));
+                .andExpect(jsonPath("$.config.bloquearIndisponivel").value(true))
+                // Omitido no corpo: mantém o valor atual.
+                .andExpect(jsonPath("$.config.amarelosParaSuspensao").value(3));
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.fantasygoalfather.ingestao;
 import com.fantasygoalfather.ingestao.ProvedorDados.AtletaExterno;
 import com.fantasygoalfather.ingestao.ProvedorDados.ClubeExterno;
 import com.fantasygoalfather.ingestao.ProvedorDados.PartidaExterna;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +45,7 @@ public class SincronizacaoService {
     }
 
     private final ProvedorDados provedor;
+    private final ApiFootballProvider apiFootball;
     private final GravacaoCatalogo gravacao;
     private final QuotaGuard quota;
     private final ApiFootballProperties props;
@@ -53,6 +55,7 @@ public class SincronizacaoService {
     SincronizacaoService(ApiFootballProvider provedor, GravacaoCatalogo gravacao, QuotaGuard quota,
             ApiFootballProperties props) {
         this.provedor = provedor;
+        this.apiFootball = provedor;
         this.gravacao = gravacao;
         this.quota = quota;
         this.props = props;
@@ -116,6 +119,21 @@ public class SincronizacaoService {
         } finally {
             emExecucao.unlock();
         }
+    }
+
+    /**
+     * Atualiza status, data e placar das partidas de uma rodada com uma requisição
+     * ({@code /fixtures?...&round=Regular Season - N}, servida do cache enquanto tiver menos que
+     * {@code validade}). Usada pelo ciclo da rodada (#18) durante a apuração. Não passa pela trava da
+     * sincronização completa: a gravação é idempotente.
+     *
+     * @return quantas partidas foram atualizadas
+     * @throws CotaEsgotadaException se não há cota para a chamada
+     * @throws ApiFootballException se a API responde com erro
+     */
+    public int atualizarPartidasDaRodada(int ano, int rodada, Duration validade, QuotaGuard.Prioridade prioridade) {
+        List<PartidaExterna> partidas = apiFootball.partidasDaRodada(ano, rodada, validade, prioridade);
+        return gravacao.gravarPartidas(apiFootball.provedor(), ano, partidas);
     }
 
     /** Se há uma sincronização rodando agora. */

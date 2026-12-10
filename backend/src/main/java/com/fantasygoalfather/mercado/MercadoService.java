@@ -22,6 +22,7 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -187,6 +188,41 @@ public class MercadoService {
                 && (fechamento == null || agora.isBefore(fechamento));
         return new StatusMercadoDto(temporada.getAno(), rodada.getNumero(), rodada.getStatus(), aberto, fechamento,
                 calculado, agora);
+    }
+
+    /**
+     * Se o mercado da rodada aceita alterações: status ABERTO e antes do fechamento (o gravado na rodada ou, sem
+     * ele, o calculado pela regra). Mesmo critério do {@code aberto} de {@link #status(Integer)}.
+     */
+    public boolean mercadoAberto(Rodada rodada) {
+        if (rodada.getStatus() != StatusRodada.ABERTO) {
+            return false;
+        }
+        Temporada temporada = rodada.getTemporada();
+        OffsetDateTime fechamento = rodada.getFechamentoMercado() != null ? rodada.getFechamentoMercado()
+                : fechamentoCalculado(temporada, rodada).orElse(null);
+        return fechamento == null || OffsetDateTime.now(relogio).isBefore(fechamento);
+    }
+
+    /**
+     * Preço de compra de cada atleta no mercado da rodada: os da própria rodada ou, se ela ainda não tem preços,
+     * os da última rodada anterior que tem (o mesmo critério de {@link #listar}). Atletas sem preço ficam de fora.
+     */
+    public Map<Long, BigDecimal> precos(Rodada rodada, Collection<Long> atletaIds) {
+        Map<Long, BigDecimal> precos = new HashMap<>();
+        if (atletaIds.isEmpty()) {
+            return precos;
+        }
+        Optional<Long> rodadaDosPrecos = rodadaDosPrecos(rodada.getTemporada(), rodada.getNumero());
+        if (rodadaDosPrecos.isEmpty()) {
+            return precos;
+        }
+        jdbc.query("SELECT atleta_id, preco FROM atleta_rodada WHERE rodada_id = :rodada AND atleta_id IN (:atletas)",
+                new MapSqlParameterSource("rodada", rodadaDosPrecos.get()).addValue("atletas", atletaIds),
+                rs -> {
+                    precos.put(rs.getLong("atleta_id"), rs.getBigDecimal("preco"));
+                });
+        return precos;
     }
 
     /**

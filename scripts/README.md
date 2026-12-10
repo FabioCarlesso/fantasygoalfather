@@ -60,3 +60,48 @@ tar -xzf cartola-2026-arquivo.tar.gz -C data/
 ```
 
 O `manifesto.json` registra 126 "erros", todos de escudos que não existem no servidor (clubes fora da Série A). É esperado.
+
+# Validação da pontuação: API-Football × Cartola (#20)
+
+`validar_pontuacao.py` compara, por atleta e rodada, a pontuação calculada com os dados da API-Football com a do
+Cartola numa temporada passada (2024). O resultado fica em [docs/VALIDACAO-PONTUACAO.md](../docs/VALIDACAO-PONTUACAO.md).
+Só usa a biblioteca padrão (3.8+) e reaproveita o cliente e o `para_scouts` do spike.
+
+```bash
+# 1. Baixa os 38 CSVs de 2024 do repositório caRtola (só os que faltam) e gera o relatório só com o cache
+python3 scripts/validar_pontuacao.py --baixar-cartola
+
+# 2. Busca na API as partidas que faltam, até 20 requisições (7 s entre elas), nas rodadas 1 e 38 nessa ordem
+python3 scripts/validar_pontuacao.py --rodadas 1 38 --max-requisicoes 20
+
+# Testes (conversão igual à do backend, leitura dos pesos, dump do cache e pareamento)
+python3 -m unittest discover -s scripts
+```
+
+**Fontes**
+
+| Dado | De onde vem | Pasta (fora do git) |
+|---|---|---|
+| Tabela da temporada e elencos | dump da tabela `api_resposta` do backend (`cache_api_resposta.sql`) ou `fixtures_<temporada>.json` | `data/api-football/2024/` |
+| Estatísticas das partidas | `fixture_<id>_players.json` / `fixture_<id>_events.json` (mesmo formato do spike), ou linhas `fixtures/players` e `fixtures/events` do dump | `data/api-football/2024/` |
+| Scouts e pontos oficiais | `data/01_raw/2024/rodada-N.csv` de [caRtola](https://github.com/henriquepgomide/caRtola). Os scouts são **acumulados** na temporada; o script tira a diferença para o acumulado anterior | `data/cartola/2024/caRtola-raw/` |
+| Pesos | tabela "Pontuação dos scouts" de `docs/REGRAS.md`, lida em tempo de execução | — |
+
+**Cota.** O padrão `--max-requisicoes 0` não usa a rede nem a chave. Com orçamento, cada partida custa 1 requisição
+(`fixtures/players`) e só busca `fixtures/events` quando o placar indica gol contra; uma partida só começa se couber
+inteira (≥ 2 requisições restantes). Também para se a cota do dia (header da API) cair a `--reserva` (padrão 30),
+porque a cota é dividida com produção. Partidas adiadas para fora da janela da rodada no Cartola (ninguém do clube
+pontuou) nunca são buscadas. Nada já em cache é buscado de novo, então dá para rodar todo dia até cobrir a temporada.
+
+**Temporada inteira.** Das 380 partidas de 2024, 28 não têm atletas pontuados no Cartola (fora da rodada) e não
+entram; das 352 restantes, 30 já estão no cache (rodadas 1, 20 e 38). Faltam ~322 `fixtures/players` + os eventos das
+partidas com gol contra (~10%). Dois caminhos, sem gastar a cota duas vezes:
+
+1. Esperar o backfill de 2024 (#26) encher a tabela `api_resposta`, gerar um dump novo
+   (`pg_dump --data-only -t api_resposta > data/api-football/2024/cache_api_resposta.sql`) e rodar o script sem orçamento:
+   ele lê `fixtures/players` e `fixtures/events` do dump.
+2. Ou rodar `--max-requisicoes N` por alguns dias, com N dentro da sobra da cota do dia.
+
+Saídas: o trecho entre os marcadores `gerado` de `docs/VALIDACAO-PONTUACAO.md` é reescrito (a análise escrita à mão
+fica) e o detalhe por atleta vai para `data/validacao-pontuacao/2024/detalhe.csv`. Use `--dados` para apontar para
+outra pasta `data/` (por exemplo, a do checkout principal quando rodar de um worktree).
