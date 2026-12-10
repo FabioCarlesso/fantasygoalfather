@@ -48,7 +48,7 @@ monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));   // alerta 
   duração e erro), gravada em transação própria.
 - **Falha:** o erro é registrado, o alerta sai **na hora** (envio síncrono, timeout de 5 s) e a exceção é
   relançada.
-- **Não rodou no horário:** a cada 5 min o backend confere os jobs com agenda registrada (no código, como
+- **Não rodou no horário:** a cada 5 min (configurável, ver seção 4) o backend confere os jobs com agenda registrada (no código, como
   acima, ou em `app.observabilidade.jobs.<job>: 26h`). Se o último início é mais antigo que o intervalo
   máximo, sai um alerta, uma vez por atraso. Um job que nunca rodou conta a partir da subida do app.
 - **Erro 500 na API:** exceção não tratada gera alerta, no máximo um por tipo de exceção por hora.
@@ -68,7 +68,9 @@ mensagem `ALERTA: ...`):
 | `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | Bot do Telegram |
 | `APP_ALERTAS_PREFIXO` | Texto no início do alerta, para saber o ambiente (padrão `goalfather`) |
 | `APP_ALERTAS_COTA_PERCENTUAL` | Percentual da cota da API-Football que dispara o alerta (padrão `80`) |
-| `APP_OBSERVABILIDADE_VERIFICACOES` | `false` desliga as verificações a cada 5 min (padrão `true`) |
+| `APP_OBSERVABILIDADE_VERIFICACOES` | `false` desliga as verificações periódicas, qualquer que seja o intervalo (padrão `true`) |
+| `APP_OBSERVABILIDADE_INTERVALO` | Intervalo entre as verificações (padrão `5m`). Ver seção 4 |
+| `APP_OBSERVABILIDADE_ATRASO_INICIAL` | Espera entre a subida e a primeira verificação (padrão `1m`; `0s` é permitido) |
 
 **Passo manual (Discord):** no servidor do grupo, crie um canal (ex.: `#goalfather-alertas`) →
 *Editar canal* → *Integrações* → *Webhooks* → *Novo webhook* → *Copiar URL do webhook*. Cole em
@@ -93,6 +95,40 @@ com o contador diário da tabela `api_cota`. Sem implementação no contexto, a 
   `percentual`).
 - A cada 5 min o backend confere: ao atingir 80% sai **um** alerta por dia (o dia da cota vira à
   meia-noite UTC). O controle fica na tabela `alerta_enviado`, então não se repete após um redeploy.
+
+### Intervalo das verificações
+
+As verificações de cota e de jobs atrasados (seção 2) rodam juntas, por padrão a cada 5 min, começando 1 min
+após a subida. Para mudar sem novo build, defina no serviço `backend`:
+
+- `APP_OBSERVABILIDADE_INTERVALO` (`app.observabilidade.intervalo-verificacoes`, padrão `5m`): tempo entre o fim
+  de uma verificação e o início da próxima. Aceita `30s`, `15m`, `2h` ou ISO-8601 (`PT15M`).
+- `APP_OBSERVABILIDADE_ATRASO_INICIAL` (`app.observabilidade.atraso-inicial-verificacoes`, padrão `1m`): espera
+  até a primeira verificação.
+
+Intervalo zero ou negativo (ou atraso inicial negativo) impede a subida, com a mensagem indicando a variável.
+Com `APP_OBSERVABILIDADE_VERIFICACOES=false` nada é verificado, qualquer que seja o intervalo.
+
+Orientação de valores (Serverless ligado em todos os serviços, ver #48):
+
+| Fase | Intervalo | Por quê |
+|---|---|---|
+| Antes do lançamento, sem uso real | até `2h` | Aceitável se o atraso do alerta de cota for tolerável |
+| Uso normal | `30m` no máximo | Limite recomendado para produção |
+| Mercado aberto e rodadas | `5m` (padrão) | Alerta de cota a tempo de agir |
+
+Efeito do valor escolhido:
+
+- **Alerta de cota:** pode chegar até um intervalo depois de a cota passar de 80%. No plano grátis, uma
+  sincronização ou um backfill pode gastar o resto da cota nesse tempo.
+- **Alerta de job atrasado:** perde pouco, porque a sincronização diária só é considerada atrasada após 26 h.
+- **Serverless do Railway:** a verificação a cada 5 min provavelmente é o que mantém o backend acordado. Com
+  um intervalo longo (horas), ele tende a dormir, e enquanto dorme os jobs `@Scheduled` (sincronização das 6h,
+  ingestão de scouts) **não rodam**. O Postgres também dorme mais, e cada verificação o acorda com as conexões
+  do pool mortas (`Failed to validate connection` no log).
+- **Ao aumentar o intervalo:** no dia seguinte, confira se o `backend` aparece como *Sleeping* no painel e se a
+  sincronização das 6h rodou (`GET /api/admin/observabilidade`). Se dormiu e o job não rodou, volte para `30m`
+  ou menos.
 
 ## 5. Backup diário do Postgres
 

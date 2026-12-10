@@ -14,8 +14,11 @@ import org.springframework.stereotype.Component;
 class ObservabilidadeConfig {
 
     /**
-     * Verificações periódicas de agenda dos jobs e da cota, a cada 5 min (alerta bem antes de 5 min do problema
-     * aparecer). Desligue com {@code app.observabilidade.verificacoes-habilitadas=false} (perfil de testes).
+     * Verificações periódicas de agenda dos jobs e da cota. Por padrão rodam a cada 5 min, começando 1 min após a
+     * subida; ajuste com {@code app.observabilidade.intervalo-verificacoes} ({@code APP_OBSERVABILIDADE_INTERVALO})
+     * e {@code app.observabilidade.atraso-inicial-verificacoes} ({@code APP_OBSERVABILIDADE_ATRASO_INICIAL}), no
+     * formato {@code 5m} ou {@code PT5M}. O intervalo conta do fim de uma verificação ao início da próxima.
+     * Desligue com {@code app.observabilidade.verificacoes-habilitadas=false} (perfil de testes).
      */
     @Component
     @ConditionalOnProperty(name = "app.observabilidade.verificacoes-habilitadas", havingValue = "true", matchIfMissing = true)
@@ -26,12 +29,18 @@ class ObservabilidadeConfig {
         private final VerificadorAgenda agenda;
         private final VerificadorCota cota;
 
-        VerificacoesAgendadas(VerificadorAgenda agenda, VerificadorCota cota) {
+        /**
+         * Recebe as propriedades só para que a validação delas (intervalo positivo) rode antes de o agendamento ler
+         * os mesmos valores pelos placeholders abaixo, com uma mensagem clara.
+         */
+        VerificacoesAgendadas(VerificadorAgenda agenda, VerificadorCota cota, ObservabilidadeProperties props) {
             this.agenda = agenda;
             this.cota = cota;
         }
 
-        @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT5M")
+        @Scheduled(
+                initialDelayString = "${app.observabilidade.atraso-inicial-verificacoes:1m}",
+                fixedDelayString = "${app.observabilidade.intervalo-verificacoes:5m}")
         void verificar() {
             try {
                 agenda.verificar();

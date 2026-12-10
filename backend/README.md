@@ -69,7 +69,9 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | todos | vazio (só log)        | Bot do Telegram para os alertas |
 | `APP_ALERTAS_PREFIXO`                                      | todos  | `goalfather`           | Prefixo dos alertas (identifica o ambiente) |
 | `APP_ALERTAS_COTA_PERCENTUAL`                              | todos  | `80`                   | Percentual da cota diária da API-Football que dispara o alerta |
-| `APP_OBSERVABILIDADE_VERIFICACOES`                         | todos  | `true`                 | Verificação a cada 5 min de jobs atrasados e da cota |
+| `APP_OBSERVABILIDADE_VERIFICACOES`                         | todos  | `true`                 | Verificação periódica de jobs atrasados e da cota |
+| `APP_OBSERVABILIDADE_INTERVALO`                            | todos  | `5m`                   | Intervalo entre as verificações (`15m`, `2h` ou `PT15M`; precisa ser positivo). Ver `docs/OPERACAO.md`, seção 4 |
+| `APP_OBSERVABILIDADE_ATRASO_INICIAL`                       | todos  | `1m`                   | Espera entre a subida e a primeira verificação (`0s` ou mais) |
 
 Veja também o `.env.example` na raiz.
 
@@ -343,7 +345,7 @@ Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
   canal configurado o app sobe normalmente. Exceções não tratadas na API (500) também geram alerta, no
   máximo um por tipo por hora.
 - **Cota da API-Football:** o `QuotaGuard` (#13) implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
-  A cada 5 min, ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
+  A cada verificação (padrão 5 min, `app.observabilidade.intervalo-verificacoes`), ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
 - A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h; o backfill de
   scouts (`backfill-scouts`) também, quando ligado.
 - `@EnableScheduling` fica em `config.AgendamentoConfig`; o perfil `test` desliga as verificações agendadas.
