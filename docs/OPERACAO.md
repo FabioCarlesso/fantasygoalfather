@@ -240,6 +240,7 @@ Use o [UptimeRobot](https://uptimerobot.com) (plano grátis, checagem a cada 5 m
 - [ ] Primeiro backup conferido no bucket e restauração ensaiada num banco descartável
 - [ ] Monitor de uptime em `/actuator/health` com alerta
 - [ ] Falha simulada de job em staging gerou alerta em menos de 5 min
+- [ ] Limite de gasto do workspace e tetos de memória dos serviços conferidos (seção 9)
 
 ## 8. Memória da JVM
 
@@ -280,5 +281,56 @@ só um redeploy, sem rebuild da imagem.
 - **`TOMCAT_THREADS_MAX`**, **`TOMCAT_THREADS_MIN`**, **`DB_POOL_SIZE`** e **`DB_POOL_MIN_IDLE`** ajustam o
   Tomcat e o Hikari (perfil `prod`). Não zere `DB_POOL_MIN_IDLE`: com o Serverless ligado no Railway o
   backend precisa ficar acordado para os jobs `@Scheduled`.
-- **Replica Limit** (**Passo manual**): nas configurações do serviço `backend` (limites de recursos da réplica), limite a memória do
-  backend (ex.: 1 GB) como teto de segurança, acima do RSS esperado.
+- **Replica Limit** (**Passo manual**): em *backend → Settings → Scale → Replica Limits*, limite a memória
+  do backend a 1 GB como teto de segurança, acima do RSS esperado (ver seção 9).
+
+## 9. Custos no Railway
+
+Plano **Hobby**: US$ 5/mês com US$ 5 de uso incluso. RAM, CPU, volume e egress são cobrados pelo uso
+real, por minuto (em 10/12/2026: RAM US$ 0,000231 por GB·min, ~US$ 10 por GB/mês; CPU US$ 0,000463 por
+vCPU·min). O teto de memória de um serviço **não** é cobrado: ele só limita até onde o uso pode ir. Quem
+pesa na conta é a RAM do backend (~85% do custo do projeto antes da seção 8).
+
+### Limite de gasto (**Passo manual**)
+
+Em *Workspace → Usage → Update limits*:
+
+| Limite | Valor | Efeito |
+|---|---|---|
+| Hard limit (compute) | US$ 10 | **Para todos os recursos do workspace**, inclusive os outros projetos da conta |
+| Email alert (compute) | US$ 5 | E-mail ao passar do uso incluso no Hobby |
+
+### Tetos de memória por serviço (**Passo manual**)
+
+Em *serviço → Settings → Scale → Replica Limits* (o mínimo é 0,5 GB; cada mudança faz um redeploy):
+
+| Serviço | Teto | Uso típico |
+|---|---|---|
+| `backend` | 1 GB (depois do deploy da seção 8) | ~300–360 MB com os limites da seção 8 |
+| `Postgres` | 1 GB | ~65 MB |
+| `frontend` | 0,5 GB | ~10 MB (nginx) |
+
+Não aplique o teto de 1 GB no backend antes dos limites da seção 8: com o `JAVA_OPTS` antigo ele chegava
+perto de 1 GB e seria morto por falta de memória.
+
+### Serverless
+
+Decisão de 10/12/2026: **Serverless ligado nos três serviços** enquanto não há uso real (ver #48).
+
+- **frontend**: dorme quando ninguém acessa; a primeira visita demora um pouco mais.
+- **backend**: na prática não dorme, porque a verificação da seção 4 a cada 5 min (e o pool do Hikari)
+  geram tráfego de saída. Se passar a dormir (intervalo longo, `DB_POOL_MIN_IDLE=0`), os jobs
+  `@Scheduled` (sincronização das 6h, scouts) não rodam.
+- **Postgres**: dorme sem tráfego e derruba as conexões do backend
+  (`HikariPool-1 - Failed to validate connection ... This connection has been closed`). O Hikari
+  recupera sozinho, mas uma requisição ou job em andamento nesse momento pode falhar. Se isso acontecer,
+  desligue o Serverless só no Postgres.
+- Um monitor de uptime (seção 6) acessando o app a cada 5 min mantém frontend e backend acordados.
+
+Rever essa decisão na abertura do mercado e das rodadas.
+
+### Como acompanhar
+
+*Workspace → Usage → fantasygoalfather → View Cost by Service* mostra RAM, CPU, egress e volume
+acumulados por serviço. Compare o custo diário antes e depois de cada ajuste; a meta é o projeto ficar
+abaixo de US$ 5/mês.
