@@ -3,6 +3,7 @@ package com.fantasygoalfather.ingestao;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import com.fantasygoalfather.observabilidade.ConsumoCota;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -18,7 +19,7 @@ import org.springframework.stereotype.Component;
  * {@link CotaEsgotadaException} e adia o restante, sem falhar.
  */
 @Component
-public class QuotaGuard {
+public class QuotaGuard implements ConsumoCota {
 
     private static final Logger log = LoggerFactory.getLogger(QuotaGuard.class);
 
@@ -52,6 +53,7 @@ public class QuotaGuard {
     }
 
     /** Requisições já feitas hoje (dia UTC). */
+    @Override
     public int consumoHoje() {
         List<Integer> valor = jdbc.queryForList(
                 "SELECT requisicoes FROM api_cota WHERE dia = ?", Integer.class, hoje());
@@ -59,6 +61,7 @@ public class QuotaGuard {
     }
 
     /** Requisições por dia do plano. */
+    @Override
     public int limiteDiario() {
         return cota.limiteDiario();
     }

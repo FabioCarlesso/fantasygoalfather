@@ -5,13 +5,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Liga o agendamento ({@code @Scheduled}) e as propriedades de observabilidade. */
+/** Propriedades de observabilidade e verificações periódicas (o agendamento é ligado em {@code config.AgendamentoConfig}). */
 @Configuration(proxyBeanMethods = false)
-@EnableScheduling
 @EnableConfigurationProperties({AlertasProperties.class, ObservabilidadeProperties.class})
 class ObservabilidadeConfig {
 

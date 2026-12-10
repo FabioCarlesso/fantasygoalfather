@@ -58,7 +58,7 @@ class ObservabilidadeControllerTests {
 
     @Test
     @WithMockUser(roles = "ADMIN")
-    void adminVeJobsExecucoesECotaVaziaSemGuarda() throws Exception {
+    void adminVeJobsExecucoesECotaDaGuarda() throws Exception {
         monitor.registrarAgenda("painel-agendado", Duration.ofHours(26));
         monitor.executar("painel-avulso", 3, () -> {});
 
@@ -69,16 +69,19 @@ class ObservabilidadeControllerTests {
                 .andExpect(jsonPath("$.jobs[?(@.job == 'painel-avulso')].ultimaExecucao.status").value("SUCESSO"))
                 .andExpect(jsonPath("$.ultimasExecucoes[0].job").value("painel-avulso"))
                 .andExpect(jsonPath("$.ultimasExecucoes[0].rodada").value(3))
-                .andExpect(jsonPath("$.cota").doesNotExist())
+                .andExpect(jsonPath("$.cota.limiteDiario").value(100))
+                .andExpect(jsonPath("$.cota.percentualAlerta").value(80))
                 .andExpect(jsonPath("$.alertas.discord").value(false))
                 .andExpect(jsonPath("$.alertas.telegram").value(false))
                 .andExpect(jsonPath("$.jobs[*].job", hasItem("painel-avulso")));
     }
 
     @Test
-    void semGuardaDeCotaAVerificacaoNaoFazNada() {
+    void aCotaVemDaGuardaDaIngestaoESemConsumoNaoAlerta() {
+        // O QuotaGuard (#13) é o ConsumoCota do app: a verificação lê o limite do plano e não alerta sem consumo.
         org.assertj.core.api.Assertions.assertThat(cota.verificar()).isFalse();
-        org.assertj.core.api.Assertions.assertThat(cota.situacao()).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(cota.situacao())
+                .hasValueSatisfying(s -> org.assertj.core.api.Assertions.assertThat(s.limiteDiario()).isEqualTo(100));
     }
 
     @Test

@@ -18,6 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -103,7 +104,9 @@ class VerificadorCotaTests {
     @TestConfiguration(proxyBeanMethods = false)
     static class Cota {
 
+        // Primária: no app real a guarda de cota da ingestão (QuotaGuard) também implementa ConsumoCota.
         @Bean
+        @Primary
         CotaFalsa cotaFalsa() {
             return new CotaFalsa();
         }

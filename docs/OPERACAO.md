@@ -25,20 +25,22 @@ No Railway (aba **Logs** do serviço `backend`), filtre por atributo, por exempl
 
 ## 2. Jobs monitorados
 
-Todo job agendado roda dentro do `MonitorJobs` (pacote `observabilidade`):
+Todo job agendado roda dentro do `MonitorJobs` (pacote `observabilidade`). Exemplo real, a sincronização
+diária com a API-Football (`ingestao.SincronizacaoJob`):
 
 ```java
-@Scheduled(cron = "0 0 6 * * *", zone = "America/Sao_Paulo")
-void sincronizar() {
-    monitor.executar("sync-api-football", () -> sincronizacao.rodar());       // ou executar(job, rodada, tarefa)
+@Scheduled(cron = "${app.api-football.sincronizacao.cron}", zone = "America/Sao_Paulo")
+void executar() {
+    monitor.executarComResultado("sync-api-football", null, this::sincronizarOuFalhar);
 }
-
-@PostConstruct
-void agenda() {
-    monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));      // alerta se passar 26h sem rodar
-}
+// No construtor, só com o agendamento ligado (cron diferente de "-"):
+monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));   // alerta se passar 26h sem rodar
 ```
 
+- A sincronização devolve um resumo em vez de lançar exceção: `FALHOU` vira falha do job (registro +
+  alerta), `ADIADA` (cota na reserva) não é falha, mas manda **um** alerta por dia.
+- A execução sob demanda (`POST /api/admin/sincronizacao`) não passa pelo monitor: quem dispara acompanha
+  em `GET /api/admin/sincronizacao`.
 - Cada execução vira uma linha em `execucao_job` (`EXECUTANDO` → `SUCESSO` ou `FALHA`, com início, fim,
   duração e erro), gravada em transação própria.
 - **Falha:** o erro é registrado, o alerta sai **na hora** (envio síncrono, timeout de 5 s) e a exceção é
@@ -81,8 +83,8 @@ exceção num job (por exemplo, uma `API_FOOTBALL_KEY` inválida e o job de sinc
 
 ## 4. Cota da API-Football
 
-A guarda de cota da ingestão implementa `observabilidade.ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
-Sem implementação no contexto, o app sobe e a verificação da cota não faz nada.
+O `ingestao.QuotaGuard` (#13) implementa `observabilidade.ConsumoCota` (`consumoHoje()`, `limiteDiario()`),
+com o contador diário da tabela `api_cota`. Sem implementação no contexto, a verificação da cota não faz nada.
 
 - O consumo do dia aparece em `GET /api/admin/observabilidade` (`cota.consumoHoje`, `limiteDiario`,
   `percentual`).

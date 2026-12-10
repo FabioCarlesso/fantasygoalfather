@@ -236,9 +236,10 @@ Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
 - **Alertas:** `Alertas.enviar(mensagem)` manda para o Discord e/ou Telegram e sempre loga em `ERROR`; sem
   canal configurado o app sobe normalmente. Exceções não tratadas na API (500) também geram alerta, no
   máximo um por tipo por hora.
-- **Cota da API-Football:** a guarda de cota implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
+- **Cota da API-Football:** o `QuotaGuard` (#13) implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
   A cada 5 min, ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
-- `@EnableScheduling` fica em `ObservabilidadeConfig`; o perfil `test` desliga as verificações agendadas.
+- A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h.
+- `@EnableScheduling` fica em `config.AgendamentoConfig`; o perfil `test` desliga as verificações agendadas.
 
 | Endpoint | Acesso | Descrição |
 |---|---|---|
