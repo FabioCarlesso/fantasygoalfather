@@ -1,0 +1,415 @@
+{
+ "get": "teams",
+ "parameters": {
+  "league": "71",
+  "season": "2024"
+ },
+ "errors": [],
+ "results": 20,
+ "paging": {
+  "current": 1,
+  "total": 1
+ },
+ "response": [
+  {
+   "team": {
+    "id": 118,
+    "name": "Bahia",
+    "code": "BAH",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/118.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 119,
+    "name": "Internacional",
+    "code": "INT",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/119.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 120,
+    "name": "Botafogo",
+    "code": "BOT",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/120.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 121,
+    "name": "Palmeiras",
+    "code": "PAL",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/121.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 124,
+    "name": "Fluminense",
+    "code": "FLU",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/124.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 126,
+    "name": "Sao Paulo",
+    "code": "SAO",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/126.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 127,
+    "name": "Flamengo",
+    "code": "FLA",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/127.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 130,
+    "name": "Gremio",
+    "code": "GRE",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/130.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 131,
+    "name": "Corinthians",
+    "code": "COR",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/131.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 133,
+    "name": "Vasco DA Gama",
+    "code": "VAS",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/133.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 134,
+    "name": "Atletico Paranaense",
+    "code": "CAP",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/134.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 135,
+    "name": "Cruzeiro",
+    "code": "CRU",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/135.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 136,
+    "name": "Vitoria",
+    "code": "VIT",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/136.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 140,
+    "name": "Criciuma",
+    "code": "CRI",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/140.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 144,
+    "name": "Atletico Goianiense",
+    "code": "ACG",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/144.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 152,
+    "name": "Juventude",
+    "code": "JUV",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/152.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 154,
+    "name": "Fortaleza EC",
+    "code": "FOR",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/154.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 794,
+    "name": "RB Bragantino",
+    "code": "BRA",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/794.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 1062,
+    "name": "Atletico-MG",
+    "code": "CAM",
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/1062.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  },
+  {
+   "team": {
+    "id": 1193,
+    "name": "Cuiaba",
+    "code": null,
+    "country": "Brazil",
+    "founded": null,
+    "national": false,
+    "logo": "https://media.api-sports.io/football/teams/1193.png"
+   },
+   "venue": {
+    "id": null,
+    "name": null,
+    "address": null,
+    "city": null,
+    "capacity": null,
+    "surface": null,
+    "image": null
+   }
+  }
+ ]
+}

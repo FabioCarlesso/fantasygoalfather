@@ -57,6 +57,11 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | vazio (Google desligado) | OAuth client do Google. Opcional: sem ele só há login com usuário e senha |
 | `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN pelo Google, mesmo sem cadastro (separados por vírgula) |
 | `APP_URL_PUBLICA`                                          | todos  | vazio (origem da requisição) | Endereço do front usado nos links de ativação |
+| `API_FOOTBALL_KEY`                                         | todos  | vazio (só cache)       | Chave da API-Football. Sem ela, nenhuma chamada real: a sincronização usa só o cache `api_resposta` |
+| `API_FOOTBALL_TEMPORADA`                                   | todos  | `2024`                 | Temporada sincronizada (o plano grátis só dá 2022–2024) |
+| `API_FOOTBALL_LIMITE_DIARIO`, `API_FOOTBALL_RESERVA`       | todos  | `100`, `20`            | Cota diária do plano e requisições guardadas para jobs críticos |
+| `API_FOOTBALL_INTERVALO_MINIMO`                            | todos  | `7s`                   | Espera mínima entre chamadas reais (~10 req/min no Free) |
+| `API_FOOTBALL_SYNC_CRON`                                   | todos  | `0 0 6 * * *`          | Horário da sincronização diária (Brasília); `-` desliga |
 
 Veja também o `.env.example` na raiz.
 
@@ -142,6 +147,41 @@ valem para os cálculos seguintes, sem deploy.
 | `POST /api/admin/usuarios/{id}/reativar` | ADMIN | Reativa e desfaz o bloqueio por tentativas |
 | `POST /api/admin/usuarios/{id}/link` | ADMIN | Novo link de ativação ou troca de senha |
 | `POST /logout` | logado | Invalida a sessão (204) |
+
+## Sincronização com a API-Football (#13)
+
+O catálogo da temporada `API_FOOTBALL_TEMPORADA` (liga 71) é sincronizado pelo pacote `ingestao`:
+
+- **`ProvedorDados`** é a interface independente do fornecedor (clubes, elenco, partidas); **`ApiFootballProvider`**
+  a implementa com `/teams?league=71&season=S`, `/players/squads?team=T` (1 por clube) e a tabela inteira em
+  **uma** chamada (`/fixtures?league=71&season=S`, `round = "Regular Season - N"` → rodada N).
+- **`SincronizacaoService.sincronizar()`** é o ponto de entrada único: roda todo dia pelo `SincronizacaoJob`
+  (`@Scheduled`, cron `app.api-football.sincronizacao.cron`) e sob demanda pelo ADMIN. Devolve um `Resumo`
+  (`CONCLUIDA`, `ADIADA`, `FALHOU` ou `IGNORADA` se já havia uma rodando) e nunca lança exceção.
+- **Idempotente** via `mapeamento_externo` (provedor `API_FOOTBALL`): rodar de novo não duplica nada. Partida
+  remarcada atualiza data, rodada, status e placar; atleta transferido muda de clube no mesmo registro (o
+  histórico continua ligado ao id); quem sai do elenco e não aparece em outro clube fica sem clube. A temporada
+  é criada se não existir (sem virar a atual).
+- **Posição provisória** dos atletas novos: a API só distingue goleiro/defensor/meia/atacante, então vira
+  GOL/ZAG/MEI/ATA. LAT x ZAG é corrigido pela importação do Cartola (#15) ou pelo ADMIN; a sincronização não
+  sobrescreve nome nem posição de quem já existe.
+- **Cache bruto** (`api_resposta`): toda resposta 2xx sem `errors` é gravada sem alteração; erros nunca. Enquanto
+  válida, a resposta é usada sem requisição (`app.api-football.validade.*`): clubes 1× por temporada, tabela
+  1× por dia (20 h), elencos 1× por semana (diário nas janelas de transferência). Sem `API_FOOTBALL_KEY`, usa o
+  cache mesmo vencido (dev local com o dump).
+- **`QuotaGuard`**: contador diário persistido em `api_cota` (dia UTC, ajustado pelo header
+  `x-ratelimit-requests-remaining`), reserva para jobs críticos e intervalo mínimo entre chamadas. Expõe
+  `consumoHoje()`, `limiteDiario()`, `reserva()`, `restantesHoje()` e `podeChamar(Prioridade)`. Ao atingir a
+  reserva a sincronização **adia** (`ADIADA`) sem falhar; a próxima execução continua de onde parou, porque o
+  que já veio está no cache. HTTP 429: espera 60 s, 120 s... e, persistindo, adia.
+- Na primeira execução são ~22 requisições (1 clubes + 1 tabela + 20 elencos), ~2,5 min com o intervalo de 7 s.
+- **Testes** não usam rede: `ApiFootballFalso` troca o transporte HTTP pelas fixtures de
+  `src/test/resources/api-football/` (tabela e clubes reais do spike, elencos escritos à mão).
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `POST /api/admin/sincronizacao` | ADMIN | Inicia a sincronização em segundo plano (202); 409 se já há uma rodando |
+| `GET /api/admin/sincronizacao` | ADMIN | `emAndamento`, resultado da última execução (`ultima`) e cota do dia (`cota`) |
 
 ## Erros
 
