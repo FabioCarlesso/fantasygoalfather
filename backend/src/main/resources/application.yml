@@ -70,6 +70,10 @@ app:
     client-secret: ${GOOGLE_CLIENT_SECRET:}
   # Endereço público do front, para montar os links de ativação. Vazio: usa a origem da requisição.
   url-publica: ${APP_URL_PUBLICA:}
+  # Arquivo do Cartola 2026 (#15): diretório com clubes.csv e atletas_fim_temporada.csv, lido por
+  # POST /api/admin/cartola-2026/importacao. O padrão vale rodando o backend a partir de backend/.
+  cartola:
+    csv-dir: ${APP_CARTOLA_CSV_DIR:../data/cartola/2026/csv}
   cors:
     # Origens do frontend autorizadas a chamar a API (separadas por vírgula).
     # Em produção defina APP_CORS_ALLOWED_ORIGINS com o domínio do frontend no Railway.
