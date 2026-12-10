@@ -11,3 +11,6 @@ app:
   google:
     client-id: client-de-teste
     client-secret: segredo-de-teste
+  # Sem verificações agendadas nos testes: os testes chamam os verificadores direto.
+  observabilidade:
+    verificacoes-habilitadas: false

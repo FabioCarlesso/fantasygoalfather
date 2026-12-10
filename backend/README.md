@@ -57,6 +57,11 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | vazio (Google desligado) | OAuth client do Google. Opcional: sem ele só há login com usuário e senha |
 | `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN pelo Google, mesmo sem cadastro (separados por vírgula) |
 | `APP_URL_PUBLICA`                                          | todos  | vazio (origem da requisição) | Endereço do front usado nos links de ativação |
+| `APP_ALERTAS_WEBHOOK_URL`                                  | todos  | vazio (só log)         | Webhook do Discord para os alertas |
+| `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | todos | vazio (só log)        | Bot do Telegram para os alertas |
+| `APP_ALERTAS_PREFIXO`                                      | todos  | `goalfather`           | Prefixo dos alertas (identifica o ambiente) |
+| `APP_ALERTAS_COTA_PERCENTUAL`                              | todos  | `80`                   | Percentual da cota diária da API-Football que dispara o alerta |
+| `APP_OBSERVABILIDADE_VERIFICACOES`                         | todos  | `true`                 | Verificação a cada 5 min de jobs atrasados e da cota |
 
 Veja também o `.env.example` na raiz.
 
@@ -143,6 +148,27 @@ valem para os cálculos seguintes, sem deploy.
 | `POST /api/admin/usuarios/{id}/link` | ADMIN | Novo link de ativação ou troca de senha |
 | `POST /logout` | logado | Invalida a sessão (204) |
 
+## Observabilidade (#12)
+
+Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
+
+- **Logs:** em `prod`, JSON no formato ECS (nativo do Spring Boot), um evento por linha. Os campos do MDC
+  (`job`, `execucao`, `rodada`, `duracao_ms`) saem no topo do JSON.
+- **Jobs:** rode todo job agendado com `MonitorJobs.executar(job, tarefa)` (ou `executar(job, rodada,
+  tarefa)` / `executarComResultado(job, rodada, supplier)`). Cada execução fica em `execucao_job`; uma falha
+  é registrada, alertada na hora e relançada. `MonitorJobs.registrarAgenda(job, intervaloMaximo)` (ou
+  `app.observabilidade.jobs.<job>`) faz sair um alerta se o job passar desse intervalo sem iniciar.
+- **Alertas:** `Alertas.enviar(mensagem)` manda para o Discord e/ou Telegram e sempre loga em `ERROR`; sem
+  canal configurado o app sobe normalmente. Exceções não tratadas na API (500) também geram alerta, no
+  máximo um por tipo por hora.
+- **Cota da API-Football:** a guarda de cota implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
+  A cada 5 min, ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
+- `@EnableScheduling` fica em `ObservabilidadeConfig`; o perfil `test` desliga as verificações agendadas.
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `GET /api/admin/observabilidade` | ADMIN | Jobs (intervalo máximo, última execução, atrasado), 20 últimas execuções, cota do dia e canais de alerta |
+
 ## Erros
 
 Os erros seguem o padrão **Problem Details** (RFC 9457, `application/problem+json`).
@@ -164,4 +190,5 @@ Pacote base `com.fantasygoalfather`, um pacote por módulo (ver `docs/PLANO.md` 
 | `conta`     | Autenticação e perfil                                                   |
 | `admin`     | Correções de scouts, reprocessamento, abrir/fechar mercado              |
 | `config`    | Configurações transversais (segurança, OpenAPI)                         |
+| `observabilidade` | Execução monitorada de jobs, alertas, verificação de agenda e de cota |
 | `shared`    | Código compartilhado (tratamento de erros etc.)                         |
