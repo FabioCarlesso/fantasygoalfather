@@ -37,7 +37,7 @@
 |---|---|---|
 | Multiplicador do capitão | **×1,5** (igual ao Cartola 2026), parametrizável por temporada (`multiplicador_capitao`) | ✅ decidido em 09/12/2026 |
 | Quem pode ser capitão | Qualquer titular, exceto o técnico | ✅ |
-| Capitão que não jogou | Pontua 0 e não há troca automática | 🗳️ |
+| Capitão que não jogou | Pontua 0 e não há troca automática (comportamento do Cartola 2026) | 🗳️ |
 
 ## 3. Pontuação dos scouts ✅
 
@@ -64,6 +64,7 @@
 | I | Impedimento | −0,1 | todas |
 
 **Técnico ✅:** `pontos = (soma dos pontos de todos os jogadores do clube na partida) ÷ 11 + 1,0 se o clube venceu (scout V)`.
+Entram na soma todos os jogadores do clube que pontuaram na partida, inclusive quem levou cartão sem entrar em campo; a divisão por 11 é arredondada a 2 casas. Dois técnicos no mesmo clube na rodada recebem a mesma pontuação.
 
 | Regra | Valor | Status |
 |---|---|---|
@@ -77,7 +78,7 @@
 |---|---|---|
 | Fechamento do mercado | **1 min antes** do 1º jogo válido da rodada (no Cartola 2026: fechou 21:29 para jogo das 21:30) | ✅ / 🗳️ |
 | Partida fora da janela da rodada (adiada ou antecipada) | **Inválida**: atletas e técnicos dos dois clubes pontuam 0 naquela rodada (comportamento do Cartola 2026) | ✅ / 🗳️ |
-| Atleta que não entrou em campo | Pontua 0 | ✅ |
+| Atleta que não entrou em campo | Pontua 0 e nunca ganha SG. Exceção: cartão recebido no banco desconta normalmente (Cartola 2026) | ✅ |
 | Reservas | Sem reservas no MVP (reserva de luxo no #33) | 🗳️ |
 
 ## 5. Valorização (cartoletas)
