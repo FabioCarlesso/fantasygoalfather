@@ -2,11 +2,13 @@ package com.fantasygoalfather.escalacao;
 
 import com.fantasygoalfather.catalogo.Rodada;
 import com.fantasygoalfather.catalogo.RodadaRepository;
+import com.fantasygoalfather.catalogo.StatusRodada;
 import com.fantasygoalfather.catalogo.Temporada;
 import com.fantasygoalfather.escalacao.ConsultasEscalacao.LinhaConsolidacao;
 import com.fantasygoalfather.mercado.MercadoService;
 import com.fantasygoalfather.pontuacao.CalculadoraPontuacao;
 import com.fantasygoalfather.pontuacao.PontuacaoService;
+import com.fantasygoalfather.rodada.CicloTimes;
 import com.fantasygoalfather.shared.RecursoNaoEncontradoException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -33,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  */
 @Component
-public class CicloTimesEscalacao {
+public class CicloTimesEscalacao implements CicloTimes {
 
     private static final Logger log = LoggerFactory.getLogger(CicloTimesEscalacao.class);
 
@@ -71,6 +73,7 @@ public class CicloTimesEscalacao {
      * </ul>
      * Rode depois da valorização (#23) para o patrimônio já refletir os preços novos; rodar de novo atualiza.
      */
+    @Override
     @Transactional
     public void consolidar(Rodada rodada) {
         Rodada atual = recarregar(rodada);
@@ -115,10 +118,16 @@ public class CicloTimesEscalacao {
      * da escalação anterior. A cópia não passa pela validação: ao salvar, o usuário corrige o que estiver
      * inválido. Quem já tem escalação na rodada não é tocado.
      */
+    @Override
     @Transactional
     public void abrirRodada(Rodada rodada) {
         Rodada nova = recarregar(rodada);
         Temporada temporada = nova.getTemporada();
+        // O ciclo (#18) consolida os times antes de criar os preços desta rodada (e antes da valorização, #23):
+        // refaz a consolidação da rodada anterior agora, para o patrimônio refletir os preços novos. É idempotente.
+        rodadas.findByTemporadaAndNumero(temporada, nova.getNumero() - 1)
+                .filter(anterior -> anterior.getStatus() == StatusRodada.CONSOLIDADA)
+                .ifPresent(this::consolidar);
         int copiadas = 0;
         for (Time time : times.findAll()) {
             if (escalacoes.findByTimeIdAndRodadaId(time.getId(), nova.getId()).isPresent()) {
