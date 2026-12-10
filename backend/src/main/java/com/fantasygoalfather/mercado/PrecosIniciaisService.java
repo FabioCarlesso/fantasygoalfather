@@ -136,7 +136,7 @@ public class PrecosIniciaisService {
             }
             custo = custo.setScale(2, RoundingMode.HALF_UP);
             custos.add(new CustoEsquemaDto(esquema.getCodigo(), custo,
-                    cartoletas != null && custo.compareTo(cartoletas) <= 0));
+                    cartoletas == null ? null : custo.compareTo(cartoletas) <= 0));
         }
         return custos;
     }

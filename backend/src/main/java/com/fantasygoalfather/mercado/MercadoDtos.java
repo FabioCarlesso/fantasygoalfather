@@ -66,8 +66,11 @@ public final class MercadoDtos {
             BigDecimal cartoletasIniciais, List<CustoEsquemaDto> timeMediano) {
     }
 
-    /** Custo de 11 atletas + técnico com o preço mediano de cada posição. */
-    public record CustoEsquemaDto(String esquema, BigDecimal custo, boolean cabeNasCartoletas) {
+    /**
+     * Custo de 11 atletas + técnico com o preço mediano de cada posição. {@code cabeNasCartoletas} é nulo
+     * quando a temporada não tem configuração do jogo (sem cartoletas iniciais para comparar).
+     */
+    public record CustoEsquemaDto(String esquema, BigDecimal custo, Boolean cabeNasCartoletas) {
     }
 
     public record AtualizarStatusRequest(@NotNull StatusAtleta status) {
