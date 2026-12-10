@@ -126,5 +126,5 @@ O script mostra o plano e o consumo do dia, confirma a cobertura da Série A, im
 - [x] Confirmar as temporadas do plano grátis: 2022–2024; a temporada atual é negada
 - [x] Medir custo e limites: 2 req por partida, 1 req para a tabela inteira, ~10 req/min, sem `ids` no Free
 - [ ] Confirmar `penalty.missed` vs `penalty.saved` num jogo com pênalti perdido (no backfill de 2024)
-- [ ] Copiar 3 partidas para `backend/src/test/resources/api-football/` como fixtures (na #13/#16)
+- [ ] Copiar 3 partidas para `backend/src/test/resources/api-football/` como fixtures (na #13/#16). A #13 já copiou a tabela da rodada 1 (`fixtures_71_2024.json`) e criou clubes e elencos; faltam `fixtures/players` e `fixtures/events` (#16)
 - [ ] Confirmar no plano pago mais barato: preço, temporada 2027, limite diário e por minuto, suporte a `ids` (lote)

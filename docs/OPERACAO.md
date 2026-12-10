@@ -1,0 +1,203 @@
+# Operação: logs, alertas, backup e uptime
+
+Runbook de produção (Railway) da issue #12. O que é código já vem no deploy; o que é configuração manual
+está marcado com **Passo manual**.
+
+## 1. Logs estruturados
+
+No perfil `prod` o backend escreve um JSON por linha no formato [ECS](https://www.elastic.co/guide/en/ecs/current/index.html)
+(`logging.structured.format.console: ecs` em `application-prod.yml`, nativo do Spring Boot). Os perfis
+`local` e `test` continuam com o log em texto.
+
+Campos úteis:
+
+| Campo | Conteúdo |
+|---|---|
+| `log.level`, `log.logger`, `message` | Nível, classe e mensagem |
+| `error.type`, `error.message`, `error.stack_trace` | Exceção, quando houver |
+| `job` | Nome do job (ex.: `sync-api-football`), em todo log emitido durante o job |
+| `execucao` | Id da execução na tabela `execucao_job`: correlaciona todos os logs de uma execução |
+| `rodada` | Rodada, quando o job é de uma rodada |
+| `duracao_ms` | Duração, no log de fim (ou de falha) do job |
+
+No Railway (aba **Logs** do serviço `backend`), filtre por atributo, por exemplo `@job:sync-api-football`,
+`@execucao:42` ou `@log.level:ERROR`.
+
+## 2. Jobs monitorados
+
+Todo job agendado roda dentro do `MonitorJobs` (pacote `observabilidade`). Exemplo real, a sincronização
+diária com a API-Football (`ingestao.SincronizacaoJob`):
+
+```java
+@Scheduled(cron = "${app.api-football.sincronizacao.cron}", zone = "America/Sao_Paulo")
+void executar() {
+    monitor.executarComResultado("sync-api-football", null, this::sincronizarOuFalhar);
+}
+// No construtor, só com o agendamento ligado (cron diferente de "-"):
+monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));   // alerta se passar 26h sem rodar
+```
+
+- A sincronização devolve um resumo em vez de lançar exceção: `FALHOU` vira falha do job (registro +
+  alerta), `ADIADA` (cota na reserva) não é falha, mas manda **um** alerta por dia.
+- A execução sob demanda (`POST /api/admin/sincronizacao`) não passa pelo monitor: quem dispara acompanha
+  em `GET /api/admin/sincronizacao`.
+- Cada execução vira uma linha em `execucao_job` (`EXECUTANDO` → `SUCESSO` ou `FALHA`, com início, fim,
+  duração e erro), gravada em transação própria.
+- **Falha:** o erro é registrado, o alerta sai **na hora** (envio síncrono, timeout de 5 s) e a exceção é
+  relançada.
+- **Não rodou no horário:** a cada 5 min o backend confere os jobs com agenda registrada (no código, como
+  acima, ou em `app.observabilidade.jobs.<job>: 26h`). Se o último início é mais antigo que o intervalo
+  máximo, sai um alerta, uma vez por atraso. Um job que nunca rodou conta a partir da subida do app.
+- **Erro 500 na API:** exceção não tratada gera alerta, no máximo um por tipo de exceção por hora.
+
+Painel do ADMIN: `GET /api/admin/observabilidade` devolve cada job (intervalo máximo, última execução,
+se está atrasado), as 20 últimas execuções, o consumo da cota da API-Football e quais canais de alerta
+estão configurados.
+
+## 3. Alertas
+
+Canais (todos opcionais; sem nenhum, o app sobe e os alertas só vão para o log em nível `ERROR`, com a
+mensagem `ALERTA: ...`):
+
+| Variável (serviço `backend`) | Uso |
+|---|---|
+| `APP_ALERTAS_WEBHOOK_URL` | Webhook do Discord |
+| `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | Bot do Telegram |
+| `APP_ALERTAS_PREFIXO` | Texto no início do alerta, para saber o ambiente (padrão `goalfather`) |
+| `APP_ALERTAS_COTA_PERCENTUAL` | Percentual da cota da API-Football que dispara o alerta (padrão `80`) |
+| `APP_OBSERVABILIDADE_VERIFICACOES` | `false` desliga as verificações a cada 5 min (padrão `true`) |
+
+**Passo manual (Discord):** no servidor do grupo, crie um canal (ex.: `#goalfather-alertas`) →
+*Editar canal* → *Integrações* → *Webhooks* → *Novo webhook* → *Copiar URL do webhook*. Cole em
+`APP_ALERTAS_WEBHOOK_URL` no serviço `backend` do Railway e em `APP_ALERTAS_WEBHOOK_URL` do serviço de
+backup (seção 5).
+
+**Passo manual (Telegram, opcional):** fale com o `@BotFather` → `/newbot` → guarde o token. Adicione o
+bot ao grupo, mande uma mensagem e abra `https://api.telegram.org/bot<TOKEN>/getUpdates` para ver o
+`chat.id` (grupos têm id negativo). Preencha `APP_ALERTAS_TELEGRAM_TOKEN` e `APP_ALERTAS_TELEGRAM_CHAT_ID`.
+
+**Teste do alerta (critério de aceite: menos de 5 min):** com o canal configurado em staging, force uma
+exceção num job (por exemplo, uma `API_FOOTBALL_KEY` inválida e o job de sincronização disparado). O alerta
+`[<prefixo>] Falha no job ...` chega no mesmo instante da falha; a linha aparece em
+`GET /api/admin/observabilidade` com `status: FALHA`.
+
+## 4. Cota da API-Football
+
+O `ingestao.QuotaGuard` (#13) implementa `observabilidade.ConsumoCota` (`consumoHoje()`, `limiteDiario()`),
+com o contador diário da tabela `api_cota`. Sem implementação no contexto, a verificação da cota não faz nada.
+
+- O consumo do dia aparece em `GET /api/admin/observabilidade` (`cota.consumoHoje`, `limiteDiario`,
+  `percentual`).
+- A cada 5 min o backend confere: ao atingir 80% sai **um** alerta por dia (o dia da cota vira à
+  meia-noite UTC). O controle fica na tabela `alerta_enviado`, então não se repete após um redeploy.
+
+## 5. Backup diário do Postgres
+
+`infra/backup/` tem a imagem do serviço de backup (Postgres 17 Alpine + AWS CLI) e dois scripts:
+
+- `backup_postgres.sh`: `pg_dump --format=custom --compress=6` (já comprimido), confere o arquivo com
+  `pg_restore --list`, envia para um bucket S3-compatível e apaga os backups com mais de
+  `BACKUP_RETENCAO_DIAS` (14) dias, pela data no nome (`fantasy-AAAA-MM-DDTHHMMSSZ.dump`). Se falhar, manda
+  alerta para `APP_ALERTAS_WEBHOOK_URL` e termina com erro.
+- `restaurar_postgres.sh`: restaura um arquivo local, um `s3://...` ou o `ultimo` backup do bucket.
+
+### Storage externo (**Passo manual**)
+
+Recomendado: **Cloudflare R2** (10 GB grátis, sem custo de saída). Alternativa: Backblaze B2.
+
+1. No painel da Cloudflare → *R2* → *Create bucket* (ex.: `goalfather-backups`).
+2. *R2* → *Manage R2 API Tokens* → *Create API token* com permissão *Object Read & Write* só nesse bucket.
+   Guarde o *Access Key ID*, o *Secret Access Key* e o endpoint `https://<conta>.r2.cloudflarestorage.com`.
+
+### Serviço cron no Railway (**Passo manual**)
+
+1. No projeto do Railway: *New* → *GitHub Repo* → este repositório. Nome do serviço: `backup`.
+2. *Settings* → *Source* → **Root Directory** `infra/backup` (o Railway usa o `Dockerfile` dessa pasta).
+3. *Settings* → *Deploy* → **Cron Schedule** `0 6 * * *` (06:00 UTC = 03:00 em Brasília, fora do horário dos
+   jogos). O container roda o backup e termina; não exponha domínio para ele.
+4. *Variables*:
+
+   | Variável | Valor |
+   |---|---|
+   | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}` (referência ao plugin Postgres) |
+   | `BACKUP_S3_BUCKET` | `goalfather-backups` |
+   | `BACKUP_S3_ENDPOINT` | `https://<conta>.r2.cloudflarestorage.com` |
+   | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Do token do R2 |
+   | `AWS_DEFAULT_REGION` | `auto` |
+   | `BACKUP_RETENCAO_DIAS` | `14` (opcional) |
+   | `APP_ALERTAS_WEBHOOK_URL` | O mesmo webhook do backend (alerta de falha do backup) |
+   | `APP_ALERTAS_PREFIXO` | `producao` (opcional) |
+
+5. Dispare uma vez na mão (*Deployments* → *Run now*/*Redeploy*) e confira o arquivo no bucket e o log
+   `backup: concluído`.
+
+Se o storage reclamar de checksum (Backblaze B2 com AWS CLI recente), adicione
+`AWS_REQUEST_CHECKSUM_CALCULATION=when_required` e `AWS_RESPONSE_CHECKSUM_VALIDATION=when_required`.
+
+### Backup local (sem storage)
+
+```bash
+docker build -t goalfather-backup infra/backup
+docker run --rm --network host -v "$PWD/data/backup:/tmp/backup" \
+  -e DATABASE_URL=postgresql://fantasy:fantasy@localhost:5432/fantasy -e BACKUP_SOMENTE_LOCAL=1 \
+  goalfather-backup
+```
+
+(`data/` fica fora do git. Se o volume der erro de permissão, rode com `--user "$(id -u)"`.)
+
+### Restauração
+
+Ensaie num banco descartável antes de tocar em produção:
+
+```bash
+docker build -t goalfather-backup infra/backup
+docker network create restauro
+docker run -d --name restauro-db --network restauro -e POSTGRES_PASSWORD=x postgres:17
+
+# Último backup do bucket (mesmas variáveis do serviço de backup)
+docker run --rm --network restauro \
+  -e BACKUP_S3_BUCKET -e BACKUP_S3_ENDPOINT -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION=auto \
+  --entrypoint /backup/restaurar_postgres.sh goalfather-backup \
+  ultimo postgresql://postgres:x@restauro-db:5432/postgres
+
+docker exec restauro-db psql -U postgres -Atc "select max(version) from flyway_schema_history"
+docker rm -f restauro-db && docker network rm restauro
+```
+
+**Em produção (desastre):**
+
+1. Pare o serviço `backend` no Railway (para ninguém escrever durante o restauro).
+2. Crie um Postgres novo no projeto (ou use o atual, sabendo que o `--clean` apaga e recria as tabelas do
+   backup).
+3. Rode `restaurar_postgres.sh ultimo <DATABASE_URL pública do Postgres>` de uma máquina com Docker (a URL
+   pública está em *Postgres* → *Connect* → *Public Network*).
+4. Aponte o `backend` para o banco restaurado (se for um novo) e suba de novo. O Flyway só aplica as
+   migrations que faltarem.
+
+**Ensaio registrado (10/12/2026):** dump do Postgres do `docker-compose` (migrations V1–V4, 13 tabelas)
+pela imagem `infra/backup`, envio para um S3 local (S3Mock) com a retenção apagando o arquivo de
+`2026-11-01` e mantendo o de `2026-11-30`, e restauro do `ultimo` num Postgres 17 vazio. Contagens de
+`flyway_schema_history`, `regra_scout`, `esquema` e das tabelas, e o MD5 do conteúdo de `regra_scout`,
+iguais na origem e no destino.
+
+## 6. Uptime check (**Passo manual**)
+
+Use o [UptimeRobot](https://uptimerobot.com) (plano grátis, checagem a cada 5 min) ou o
+[Better Stack](https://betterstack.com/uptime):
+
+1. *New monitor* → tipo **HTTP(s) - Keyword**.
+2. URL: `https://<dominio-do-front>/actuator/health`. Pelo domínio do front a checagem cobre o nginx do
+   front, o backend e o banco (o health mostra `db`).
+3. Palavra-chave: `"status":"UP"` (alerta se **não** existir). Intervalo: 5 min.
+4. Contatos de alerta: e-mail e, se quiser, o webhook do Discord (*Integrations* → *Discord*, ou um
+   *Webhook* com corpo `{"content": "*monitorFriendlyName* está *alertTypeFriendlyName*"}`).
+5. Opcional: um segundo monitor tipo **HTTP(s)** na raiz do front (`https://<dominio-do-front>/`).
+
+## 7. Checklist de produção
+
+- [ ] `APP_ALERTAS_WEBHOOK_URL` (e/ou Telegram) e `APP_ALERTAS_PREFIXO=producao` no serviço `backend`
+- [ ] Bucket R2 e token criados
+- [ ] Serviço `backup` com root `infra/backup`, cron `0 6 * * *` e variáveis da seção 5
+- [ ] Primeiro backup conferido no bucket e restauração ensaiada num banco descartável
+- [ ] Monitor de uptime em `/actuator/health` com alerta
+- [ ] Falha simulada de job em staging gerou alerta em menos de 5 min

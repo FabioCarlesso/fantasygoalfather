@@ -8,6 +8,21 @@ app:
   # Admin fixo dos testes de conta (ver conta/*Tests).
   admin-emails: chefe@goalfather.test
   # Client fictício: habilita o login com Google nos testes (sem falar com o Google).
+  # Amostra reduzida do arquivo do Cartola 2026 (nunca o data/ real, que fica fora do git).
+  cartola:
+    csv-dir: src/test/resources/cartola-2026-import
   google:
     client-id: client-de-teste
     client-secret: segredo-de-teste
+  # Testes nunca chamam a API real: o transporte é trocado por fixtures (ingestao/ApiFootballFalso).
+  api-football:
+    chave: chave-de-teste
+    temporada: 2024
+    cota:
+      intervalo-minimo: 0s
+      espera429: 0s
+    sincronizacao:
+      cron: "-"
+  # Sem verificações agendadas nos testes: os testes chamam os verificadores direto.
+  observabilidade:
+    verificacoes-habilitadas: false

@@ -59,6 +59,16 @@ public class Partida {
         this.status = status;
     }
 
+    /** Atualiza rodada, data, status e placar (ex.: jogo remarcado ou encerrado, vindo do provedor). */
+    public void atualizar(Rodada rodada, OffsetDateTime dataHora, StatusPartida status, Integer placarCasa,
+            Integer placarVisitante) {
+        this.rodada = rodada;
+        this.dataHora = dataHora;
+        this.status = status;
+        this.placarCasa = placarCasa;
+        this.placarVisitante = placarVisitante;
+    }
+
     public Long getId() {
         return id;
     }

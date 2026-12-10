@@ -70,7 +70,58 @@ app:
     client-secret: ${GOOGLE_CLIENT_SECRET:}
   # Endereço público do front, para montar os links de ativação. Vazio: usa a origem da requisição.
   url-publica: ${APP_URL_PUBLICA:}
+  # Arquivo do Cartola 2026 (#15): diretório com clubes.csv e atletas_fim_temporada.csv, lido por
+  # POST /api/admin/cartola-2026/importacao. O padrão vale rodando o backend a partir de backend/.
+  cartola:
+    csv-dir: ${APP_CARTOLA_CSV_DIR:../data/cartola/2026/csv}
   cors:
     # Origens do frontend autorizadas a chamar a API (separadas por vírgula).
     # Em produção defina APP_CORS_ALLOWED_ORIGINS com o domínio do frontend no Railway.
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
+  # API-Football (#13): sincronização de clubes, elencos e tabela. Ver docs/API-FOOTBALL.md.
+  api-football:
+    # Só via variável de ambiente. Vazia: nenhuma chamada real, usa só o cache (api_resposta).
+    chave: ${API_FOOTBALL_KEY:}
+    liga: 71
+    # 2024 no plano grátis durante o desenvolvimento.
+    temporada: ${API_FOOTBALL_TEMPORADA:2024}
+    cota:
+      limite-diario: ${API_FOOTBALL_LIMITE_DIARIO:100}
+      # Requisições guardadas para a consolidação da rodada: a sincronização adia ao chegar nela.
+      reserva: ${API_FOOTBALL_RESERVA:20}
+      # ~10 req/min no plano grátis.
+      intervalo-minimo: ${API_FOOTBALL_INTERVALO_MINIMO:7s}
+      # HTTP 429: tenta de novo após 60 s, 120 s...; persistindo, adia o job.
+      tentativas429: 3
+      espera429: 60s
+    # Quanto tempo cada resposta do cache vale (docs/API-FOOTBALL.md, "Validade por tipo de dado").
+    validade:
+      clubes: 365d
+      tabela: 20h
+      elencos: 7d
+      elencos-na-janela: 20h
+      # Janelas de transferência (MM-dd/MM-dd): elencos são buscados todo dia nesses períodos.
+      janelas-transferencia: 01-01/03-31,07-01/08-31
+    sincronizacao:
+      # Diário às 6h (Brasília). "-" desliga.
+      cron: ${API_FOOTBALL_SYNC_CRON:0 0 6 * * *}
+  # Alertas de falha de job, job atrasado, cota da API-Football e erro 500 (#12). Todos opcionais:
+  # sem nenhum canal, os alertas só vão para o log (nível ERROR). Ver docs/OPERACAO.md.
+  alertas:
+    # Aparece no início de cada alerta, para saber de qual ambiente ele veio.
+    prefixo: ${APP_ALERTAS_PREFIXO:goalfather}
+    # Webhook do Discord (Editar canal → Integrações → Webhooks → Copiar URL).
+    webhook-url: ${APP_ALERTAS_WEBHOOK_URL:}
+    # Bot do Telegram (token do @BotFather e id do chat ou grupo).
+    telegram:
+      token: ${APP_ALERTAS_TELEGRAM_TOKEN:}
+      chat-id: ${APP_ALERTAS_TELEGRAM_CHAT_ID:}
+  observabilidade:
+    # Verificação a cada 5 min dos jobs atrasados e da cota (desligada nos testes).
+    verificacoes-habilitadas: ${APP_OBSERVABILIDADE_VERIFICACOES:true}
+    # Alerta (uma vez por dia) ao atingir este percentual da cota diária da API-Football.
+    cota-alerta-percentual: ${APP_ALERTAS_COTA_PERCENTUAL:80}
+    # Intervalo máximo entre duas execuções de cada job; passou disso sem iniciar, sai um alerta.
+    # Os jobs também podem se registrar no código com MonitorJobs.registrarAgenda(...).
+    # jobs:
+    #   sync-api-football: 26h

@@ -54,6 +54,15 @@ public class Atleta {
         this.status = status;
     }
 
+    /** Muda o atleta de clube (nulo: sem clube na Série A). O id e o histórico continuam os mesmos. */
+    public void transferirPara(Clube clube) {
+        this.clube = clube;
+    }
+
+    public void definirFoto(String fotoUrl) {
+        this.fotoUrl = fotoUrl;
+    }
+
     public Long getId() {
         return id;
     }
@@ -80,5 +89,10 @@ public class Atleta {
 
     public String getFotoUrl() {
         return fotoUrl;
+    }
+
+    /** Corrige a posição (ex.: LAT ou ZAG a partir do arquivo do Cartola, onde a API só diz "Defender"). */
+    public void definirPosicao(Posicao posicao) {
+        this.posicao = posicao;
     }
 }

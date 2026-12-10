@@ -57,6 +57,17 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | vazio (Google desligado) | OAuth client do Google. Opcional: sem ele só há login com usuário e senha |
 | `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN pelo Google, mesmo sem cadastro (separados por vírgula) |
 | `APP_URL_PUBLICA`                                          | todos  | vazio (origem da requisição) | Endereço do front usado nos links de ativação |
+| `API_FOOTBALL_KEY`                                         | todos  | vazio (só cache)       | Chave da API-Football. Sem ela, nenhuma chamada real: a sincronização usa só o cache `api_resposta` |
+| `API_FOOTBALL_TEMPORADA`                                   | todos  | `2024`                 | Temporada sincronizada (o plano grátis só dá 2022–2024) |
+| `API_FOOTBALL_LIMITE_DIARIO`, `API_FOOTBALL_RESERVA`       | todos  | `100`, `20`            | Cota diária do plano e requisições guardadas para jobs críticos |
+| `API_FOOTBALL_INTERVALO_MINIMO`                            | todos  | `7s`                   | Espera mínima entre chamadas reais (~10 req/min no Free) |
+| `API_FOOTBALL_SYNC_CRON`                                   | todos  | `0 0 6 * * *`          | Horário da sincronização diária (Brasília); `-` desliga |
+| `APP_CARTOLA_CSV_DIR`                                      | todos  | `../data/cartola/2026/csv` | Diretório com `clubes.csv` e `atletas_fim_temporada.csv` do Cartola 2026 (relativo a `backend/`) |
+| `APP_ALERTAS_WEBHOOK_URL`                                  | todos  | vazio (só log)         | Webhook do Discord para os alertas |
+| `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | todos | vazio (só log)        | Bot do Telegram para os alertas |
+| `APP_ALERTAS_PREFIXO`                                      | todos  | `goalfather`           | Prefixo dos alertas (identifica o ambiente) |
+| `APP_ALERTAS_COTA_PERCENTUAL`                              | todos  | `80`                   | Percentual da cota diária da API-Football que dispara o alerta |
+| `APP_OBSERVABILIDADE_VERIFICACOES`                         | todos  | `true`                 | Verificação a cada 5 min de jobs atrasados e da cota |
 
 Veja também o `.env.example` na raiz.
 
@@ -81,6 +92,11 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
 | PUT | `/api/admin/regras/scouts/{codigo}` | ADMIN: altera descrição, peso e posições de um scout |
+| POST | `/api/admin/cartola-2026/importacao` | ADMIN: importa o arquivo do Cartola 2026 e roda o vínculo automático (ver abaixo) |
+| POST | `/api/admin/cartola-2026/vinculos/automatico` | ADMIN: roda o vínculo automático de novo, sem reler os CSVs |
+| GET | `/api/admin/cartola-2026/vinculos` | ADMIN: relatório do vínculo (números, clubes e pendentes) |
+| PUT/DELETE | `/api/admin/cartola-2026/atletas/{cartolaId}/vinculo` | ADMIN: vincula (`{"atletaId": 123}`) ou desvincula um atleta do Cartola |
+| PUT | `/api/admin/cartola-2026/clubes/{clubeCartolaId}/vinculo` | ADMIN: vincula um clube do Cartola a um clube do catálogo (`{"clubeId": 7}`) |
 
 **Paginação:** `?page=0&size=20&sort=campo,asc` (máximo de 200 por página). Resposta:
 `{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`.
@@ -88,6 +104,36 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 **Regras:** os seeds da `V3__regras.sql` seguem `docs/REGRAS.md`, e o teste
 `RegrasSeedContraDocumentoTests` lê o documento e falha se os dois divergirem. Alterações feitas pelo ADMIN
 valem para os cálculos seguintes, sem deploy.
+
+## Arquivo do Cartola 2026 (#15)
+
+Os preços, médias, jogos e scouts acumulados do fim de 2026 (`atletas_fim_temporada.csv`) vão para a tabela
+`atleta_cartola_2026`, base dos preços iniciais de 2027. Cada atleta do Cartola é vinculado a um atleta do
+catálogo (o que a sincronização da API-Football criou).
+
+Como rodar (logado como ADMIN, por exemplo pelo Swagger em `/swagger-ui.html`):
+
+1. Restaure o arquivo em `data/cartola/2026` (ver [scripts/README.md](../scripts/README.md)) e suba o backend a
+   partir de `backend/` (ou aponte `APP_CARTOLA_CSV_DIR` para o diretório `csv/`).
+2. Sincronize clubes e elencos da API-Football, para haver atletas no catálogo a vincular.
+3. `POST /api/admin/cartola-2026/importacao` sem corpo lê os CSVs do diretório. Sem o arquivo no servidor
+   (ex.: produção), envie os dois arquivos em `multipart/form-data`, nas partes `clubes` e `atletas`.
+4. Confira `GET /api/admin/cartola-2026/vinculos` e resolva os pendentes.
+
+- **Idempotente:** rodar de novo atualiza as linhas pelo `atleta_id` do Cartola e preserva os vínculos
+  (automáticos e manuais). Só os pendentes passam de novo pelo vínculo automático.
+- **Vínculo automático:** primeiro o clube (nome por extenso conhecido da Série A 2026, nome do
+  `clubes.csv` ou sigla), gravado em `mapeamento_externo` (`CLUBE`, `CARTOLA`). Depois, dentro do clube, o
+  atleta pelo apelido ou nome normalizados (minúsculas, sem acentos); se não houver igualdade, aceita nomes
+  com pelo menos duas palavras na mesma ordem, com iniciais ("E. Brítez" ↔ "Emanuel Fermín Brítez"). Só
+  vincula quando o par é único nos dois sentidos; havendo mais de um candidato, desempata pela posição
+  (G/D/M/F). O vínculo fica em `atleta_cartola_2026.atleta_id` e em `mapeamento_externo` (`ATLETA`, `CARTOLA`).
+- **Posição:** ao vincular, a posição do atleta do catálogo passa a ser a do Cartola (corrige LAT × ZAG, que a
+  API-Football chama de "Defender").
+- **Pendentes:** `GET /api/admin/cartola-2026/vinculos` traz o percentual vinculado dos dois lados (do arquivo
+  e dos atletas do catálogo com clube, que é o critério de aceite de 90%), os atletas do Cartola pendentes com
+  o motivo (`CLUBE_SEM_VINCULO` ou `SEM_CORRESPONDENTE`) e os atletas do catálogo sem vínculo. Resolva com os
+  endpoints de vínculo manual de clube e de atleta e rode `POST .../vinculos/automatico`.
 
 ## Segurança e login (#9, #42)
 
@@ -143,6 +189,62 @@ valem para os cálculos seguintes, sem deploy.
 | `POST /api/admin/usuarios/{id}/link` | ADMIN | Novo link de ativação ou troca de senha |
 | `POST /logout` | logado | Invalida a sessão (204) |
 
+## Sincronização com a API-Football (#13)
+
+O catálogo da temporada `API_FOOTBALL_TEMPORADA` (liga 71) é sincronizado pelo pacote `ingestao`:
+
+- **`ProvedorDados`** é a interface independente do fornecedor (clubes, elenco, partidas); **`ApiFootballProvider`**
+  a implementa com `/teams?league=71&season=S`, `/players/squads?team=T` (1 por clube) e a tabela inteira em
+  **uma** chamada (`/fixtures?league=71&season=S`, `round = "Regular Season - N"` → rodada N).
+- **`SincronizacaoService.sincronizar()`** é o ponto de entrada único: roda todo dia pelo `SincronizacaoJob`
+  (`@Scheduled`, cron `app.api-football.sincronizacao.cron`) e sob demanda pelo ADMIN. Devolve um `Resumo`
+  (`CONCLUIDA`, `ADIADA`, `FALHOU` ou `IGNORADA` se já havia uma rodando) e nunca lança exceção.
+- **Idempotente** via `mapeamento_externo` (provedor `API_FOOTBALL`): rodar de novo não duplica nada. Partida
+  remarcada atualiza data, rodada, status e placar; atleta transferido muda de clube no mesmo registro (o
+  histórico continua ligado ao id); quem sai do elenco e não aparece em outro clube fica sem clube. A temporada
+  é criada se não existir (sem virar a atual).
+- **Posição provisória** dos atletas novos: a API só distingue goleiro/defensor/meia/atacante, então vira
+  GOL/ZAG/MEI/ATA. LAT x ZAG é corrigido pela importação do Cartola (#15) ou pelo ADMIN; a sincronização não
+  sobrescreve nome nem posição de quem já existe.
+- **Cache bruto** (`api_resposta`): toda resposta 2xx sem `errors` é gravada sem alteração; erros nunca. Enquanto
+  válida, a resposta é usada sem requisição (`app.api-football.validade.*`): clubes 1× por temporada, tabela
+  1× por dia (20 h), elencos 1× por semana (diário nas janelas de transferência). Sem `API_FOOTBALL_KEY`, usa o
+  cache mesmo vencido (dev local com o dump).
+- **`QuotaGuard`**: contador diário persistido em `api_cota` (dia UTC, ajustado pelo header
+  `x-ratelimit-requests-remaining`), reserva para jobs críticos e intervalo mínimo entre chamadas. Expõe
+  `consumoHoje()`, `limiteDiario()`, `reserva()`, `restantesHoje()` e `podeChamar(Prioridade)`. Ao atingir a
+  reserva a sincronização **adia** (`ADIADA`) sem falhar; a próxima execução continua de onde parou, porque o
+  que já veio está no cache. HTTP 429: espera 60 s, 120 s... e, persistindo, adia.
+- Na primeira execução são ~22 requisições (1 clubes + 1 tabela + 20 elencos), ~2,5 min com o intervalo de 7 s.
+- **Testes** não usam rede: `ApiFootballFalso` troca o transporte HTTP pelas fixtures de
+  `src/test/resources/api-football/` (tabela e clubes reais do spike, elencos escritos à mão).
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `POST /api/admin/sincronizacao` | ADMIN | Inicia a sincronização em segundo plano (202); 409 se já há uma rodando |
+| `GET /api/admin/sincronizacao` | ADMIN | `emAndamento`, resultado da última execução (`ultima`) e cota do dia (`cota`) |
+## Observabilidade (#12)
+
+Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
+
+- **Logs:** em `prod`, JSON no formato ECS (nativo do Spring Boot), um evento por linha. Os campos do MDC
+  (`job`, `execucao`, `rodada`, `duracao_ms`) saem no topo do JSON.
+- **Jobs:** rode todo job agendado com `MonitorJobs.executar(job, tarefa)` (ou `executar(job, rodada,
+  tarefa)` / `executarComResultado(job, rodada, supplier)`). Cada execução fica em `execucao_job`; uma falha
+  é registrada, alertada na hora e relançada. `MonitorJobs.registrarAgenda(job, intervaloMaximo)` (ou
+  `app.observabilidade.jobs.<job>`) faz sair um alerta se o job passar desse intervalo sem iniciar.
+- **Alertas:** `Alertas.enviar(mensagem)` manda para o Discord e/ou Telegram e sempre loga em `ERROR`; sem
+  canal configurado o app sobe normalmente. Exceções não tratadas na API (500) também geram alerta, no
+  máximo um por tipo por hora.
+- **Cota da API-Football:** o `QuotaGuard` (#13) implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
+  A cada 5 min, ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
+- A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h.
+- `@EnableScheduling` fica em `config.AgendamentoConfig`; o perfil `test` desliga as verificações agendadas.
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `GET /api/admin/observabilidade` | ADMIN | Jobs (intervalo máximo, última execução, atrasado), 20 últimas execuções, cota do dia e canais de alerta |
+
 ## Erros
 
 Os erros seguem o padrão **Problem Details** (RFC 9457, `application/problem+json`).
@@ -164,4 +266,5 @@ Pacote base `com.fantasygoalfather`, um pacote por módulo (ver `docs/PLANO.md` 
 | `conta`     | Autenticação e perfil                                                   |
 | `admin`     | Correções de scouts, reprocessamento, abrir/fechar mercado              |
 | `config`    | Configurações transversais (segurança, OpenAPI)                         |
+| `observabilidade` | Execução monitorada de jobs, alertas, verificação de agenda e de cota |
 | `shared`    | Código compartilhado (tratamento de erros etc.)                         |
