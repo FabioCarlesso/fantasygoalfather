@@ -11,16 +11,17 @@ flowchart TB
   Liga --> Rankings[Rodada · Geral · Turno · Mata-mata]
   Home --> Perfil[Perfil / tema]
   Home -. ADMIN .-> Admin
-  Admin --> Scouts[Lançar/corrigir scouts] & Rodada[Controle da rodada] & Convites
+  Admin --> Scouts[Lançar/corrigir scouts] & Rodada[Controle da rodada] & Participantes
 ```
 
 ## 1. Primeiro acesso
 
 ```mermaid
 flowchart LR
-  A[Link de convite no WhatsApp] --> B[Entrar com Google]
-  B -->|e-mail convidado| C[Criar time: nome + escudo]
-  B -->|não convidado| X[Tela: peça um convite ao admin]
+  P[Admin cadastra o participante] --> A[Link de ativação no WhatsApp]
+  A --> B[Criar senha]
+  B --> C[Criar time: nome + escudo]
+  A -->|link usado ou expirado| X[Tela: peça um novo link ao admin]
   C --> D[Tour rápido: 3 telas]
   D --> E[Escalação vazia com CTA 'Montar meu time']
 ```
