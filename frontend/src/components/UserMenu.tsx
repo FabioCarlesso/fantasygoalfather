@@ -28,6 +28,7 @@ export function UserMenu({ mostrarNome }: { mostrarNome?: boolean }) {
     <div className="flex min-w-0 items-center gap-2">
       <Link
         to="/conta"
+        aria-label={`Minha conta: ${usuario.nome}`}
         title="Minha conta"
         className="flex min-h-touch min-w-0 items-center gap-2 rounded-full"
       >

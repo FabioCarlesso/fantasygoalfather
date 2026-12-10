@@ -1,5 +1,5 @@
 import { Copy, MessageCircle } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { LinkAcesso } from '../api/usuarios';
 import { Card } from './Card';
 import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from './Form';
@@ -15,14 +15,17 @@ export function LinkAcessoCard({
   link: LinkAcesso;
   onFechar: () => void;
 }) {
-  const [copiado, setCopiado] = useState(false);
+  const [copia, setCopia] = useState<'pendente' | 'ok' | 'manual'>('pendente');
+  const campo = useRef<HTMLInputElement>(null);
 
   async function copiar() {
     try {
       await navigator.clipboard.writeText(link.url);
-      setCopiado(true);
+      setCopia('ok');
     } catch {
-      setCopiado(false);
+      // Sem acesso à área de transferência (navegador antigo ou sem permissão): deixa selecionado.
+      campo.current?.select();
+      setCopia('manual');
     }
   }
 
@@ -33,16 +36,23 @@ export function LinkAcessoCard({
         aparece de novo: se perder, gere outro.
       </p>
       <input
+        ref={campo}
         aria-label="Link de acesso"
         readOnly
         value={link.url}
         onFocus={(e) => e.target.select()}
         className="mb-3 min-h-touch w-full rounded-md border border-border bg-surface-2 px-3 font-mono text-xs text-text"
       />
+      {copia === 'manual' && (
+        <p role="status" className="mb-3 text-sm text-text-muted">
+          Não deu para copiar sozinho: o link está selecionado, copie com Ctrl+C (ou segure e copie
+          no celular).
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void copiar()} className={BOTAO_SECUNDARIO}>
           <Copy size={18} aria-hidden="true" />
-          {copiado ? 'Copiado!' : 'Copiar link'}
+          {copia === 'ok' ? 'Copiado!' : 'Copiar link'}
         </button>
         <a
           href={`https://wa.me/?text=${encodeURIComponent(mensagemWhatsApp(nome, link))}`}
