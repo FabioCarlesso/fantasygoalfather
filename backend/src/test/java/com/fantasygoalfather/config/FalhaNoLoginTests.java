@@ -25,6 +25,18 @@ class FalhaNoLoginTests {
     }
 
     @Test
+    void contaDesativadaVoltaComMotivoProprio() throws Exception {
+        MockHttpServletResponse resposta = new MockHttpServletResponse();
+
+        SecurityConfig.falhaNoLogin().onAuthenticationFailure(
+                new MockHttpServletRequest(),
+                resposta,
+                new OAuth2AuthenticationException(new OAuth2Error(ContaOidcUserService.ERRO_DESATIVADO)));
+
+        assertThat(resposta.getRedirectedUrl()).isEqualTo("/login?erro=desativado");
+    }
+
+    @Test
     void outraFalhaVoltaComErroGenerico() throws Exception {
         MockHttpServletResponse resposta = new MockHttpServletResponse();
 

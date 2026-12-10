@@ -1,9 +1,9 @@
 package com.fantasygoalfather.conta;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -19,12 +19,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.OAuth2LoginRequestPostProcessor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Endpoints de conta: /api/me, convites (ADMIN) e logout. */
+/** /api/me, troca de senha, logout e a conferência da conta a cada requisição. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
@@ -39,12 +39,15 @@ class ContaApiTests {
     private UsuarioRepository usuarios;
 
     @Autowired
-    private ConviteRepository convites;
+    private Senhas senhas;
+
+    private Usuario jogador;
+    private Usuario chefe;
 
     @BeforeEach
     void usuarios() {
-        usuarios.save(new Usuario("jogador@goalfather.test", "Jogador", "https://foto/j.png", Papel.USER));
-        usuarios.save(new Usuario("chefe@goalfather.test", "Chefe", null, Papel.ADMIN));
+        jogador = usuarios.save(Usuario.doGoogle("jogador@goalfather.test", "Jogador", "https://foto/j.png", Papel.USER));
+        chefe = usuarios.save(Usuario.doGoogle("chefe@goalfather.test", "Chefe", null, Papel.ADMIN));
     }
 
     @Test
@@ -53,89 +56,134 @@ class ContaApiTests {
     }
 
     @Test
-    void meDevolveOUsuarioLogado() throws Exception {
-        mvc.perform(get("/api/me").with(logado("jogador@goalfather.test", Papel.USER)))
+    void meDevolveOUsuarioLogadoPeloGoogle() throws Exception {
+        mvc.perform(get("/api/me").with(google("jogador@goalfather.test", Papel.USER)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nome").value("Jogador"))
                 .andExpect(jsonPath("$.email").value("jogador@goalfather.test"))
                 .andExpect(jsonPath("$.foto").value("https://foto/j.png"))
-                .andExpect(jsonPath("$.papel").value("USER"));
+                .andExpect(jsonPath("$.papel").value("USER"))
+                .andExpect(jsonPath("$.temSenha").value(false));
+    }
+
+    @Test
+    void meDevolveOUsuarioLogadoComSenha() throws Exception {
+        mvc.perform(get("/api/me").with(local(chefe)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(chefe.getId()))
+                .andExpect(jsonPath("$.papel").value("ADMIN"));
     }
 
     @Test
     void userRecebe403NaAreaAdmin() throws Exception {
-        mvc.perform(get("/api/admin/convites").with(logado("jogador@goalfather.test", Papel.USER)))
+        mvc.perform(get("/api/admin/usuarios").with(google("jogador@goalfather.test", Papel.USER)))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/admin/convites")
-                        .with(logado("jogador@goalfather.test", Papel.USER))
-                        .with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"novo@goalfather.test\"}"))
+        mvc.perform(get("/api/admin/usuarios").with(local(jogador))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void papelVemDoBancoENaoDaSessao() throws Exception {
+        // A sessão diz ADMIN, mas o banco diz USER: vale o banco.
+        mvc.perform(get("/api/admin/usuarios").with(google("jogador@goalfather.test", Papel.ADMIN)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void adminGerenciaConvites() throws Exception {
-        var admin = logado("chefe@goalfather.test", Papel.ADMIN);
+    void contaDesativadaPerdeASessaoNaRequisicaoSeguinte() throws Exception {
+        MockHttpSession sessao = new MockHttpSession();
+        mvc.perform(get("/api/me").session(sessao).with(local(jogador))).andExpect(status().isOk());
 
-        mvc.perform(post("/api/admin/convites")
-                        .with(admin)
+        jogador.desativar();
+        usuarios.flush();
+
+        mvc.perform(get("/api/me").session(sessao).with(local(jogador))).andExpect(status().isUnauthorized());
+        assertThat(sessao.isInvalid()).isTrue();
+    }
+
+    @Test
+    void sessaoDeEmailSemUsuarioNaoAutentica() throws Exception {
+        mvc.perform(get("/api/me").with(google("sumiu@goalfather.test", Papel.USER)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void quemSoEntravaPeloGoogleDefineASenhaSemInformarAAtual() throws Exception {
+        mvc.perform(post("/api/me/senha")
+                        .with(local(jogador))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"Novo@Goalfather.test\"}"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.email").value("novo@goalfather.test"))
-                .andExpect(jsonPath("$.criadoPor").value("Chefe"));
+                        .content("{\"novaSenha\":\"senha-nova-123\"}"))
+                .andExpect(status().isNoContent());
 
-        mvc.perform(post("/api/admin/convites")
-                        .with(admin)
+        assertThat(senhas.confere("senha-nova-123", usuarios.findById(jogador.getId()).orElseThrow().getSenhaHash()))
+                .isTrue();
+    }
+
+    @Test
+    void trocaDeSenhaExigeASenhaAtualEAPolitica() throws Exception {
+        jogador.definirSenha(senhas.hash("senha-antiga-1"));
+        usuarios.flush();
+
+        mvc.perform(post("/api/me/senha")
+                        .with(local(jogador))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"novo@goalfather.test\"}"))
-                .andExpect(status().isConflict());
+                        .content("{\"senhaAtual\":\"errada-errada\",\"novaSenha\":\"senha-nova-123\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("A senha atual não confere."));
 
-        mvc.perform(post("/api/admin/convites")
-                        .with(admin)
+        mvc.perform(post("/api/me/senha")
+                        .with(local(jogador))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"nao-e-email\"}"))
+                        .content("{\"senhaAtual\":\"senha-antiga-1\",\"novaSenha\":\"curta\"}"))
                 .andExpect(status().isBadRequest());
 
-        mvc.perform(get("/api/admin/convites").with(admin))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].email").value("novo@goalfather.test"));
-
-        Long id = convites.findAll().getFirst().getId();
-        mvc.perform(delete("/api/admin/convites/{id}", id).with(admin).with(csrf()))
+        mvc.perform(post("/api/me/senha")
+                        .with(local(jogador))
+                        .with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"senhaAtual\":\"senha-antiga-1\",\"novaSenha\":\"senha-nova-123\"}"))
                 .andExpect(status().isNoContent());
-        mvc.perform(delete("/api/admin/convites/{id}", id).with(admin).with(csrf()))
-                .andExpect(status().isNotFound());
     }
 
     @Test
     void alteracaoSemTokenCsrfEhRecusada() throws Exception {
-        mvc.perform(post("/api/admin/convites")
-                        .with(logado("chefe@goalfather.test", Papel.ADMIN))
+        mvc.perform(post("/api/me/senha")
+                        .with(local(jogador))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"novo@goalfather.test\"}"))
+                        .content("{\"novaSenha\":\"senha-nova-123\"}"))
                 .andExpect(status().isForbidden());
-        assertThat(convites.count()).isZero();
+        assertThat(usuarios.findById(jogador.getId()).orElseThrow().temSenha()).isFalse();
     }
 
     @Test
     void logoutInvalidaASessao() throws Exception {
         MockHttpSession sessao = new MockHttpSession();
 
-        mvc.perform(post("/logout").session(sessao).with(logado("jogador@goalfather.test", Papel.USER)).with(csrf()))
+        mvc.perform(post("/logout").session(sessao).with(google("jogador@goalfather.test", Papel.USER)).with(csrf()))
                 .andExpect(status().isNoContent());
 
         assertThat(sessao.isInvalid()).isTrue();
     }
 
-    private static OAuth2LoginRequestPostProcessor logado(String email, Papel papel) {
+    @Test
+    void logoutDoLoginComSenhaInvalidaASessao() throws Exception {
+        MockHttpSession sessao = new MockHttpSession();
+
+        mvc.perform(post("/logout").session(sessao).with(local(jogador)).with(csrf()))
+                .andExpect(status().isNoContent());
+
+        assertThat(sessao.isInvalid()).isTrue();
+    }
+
+    static RequestPostProcessor google(String email, Papel papel) {
         return oauth2Login()
                 .attributes(a -> a.put("email", email))
                 .authorities(new SimpleGrantedAuthority(papel.authority()));
+    }
+
+    static RequestPostProcessor local(Usuario usuario) {
+        return authentication(SessaoUsuarioFilter.autenticar(usuario));
     }
 }

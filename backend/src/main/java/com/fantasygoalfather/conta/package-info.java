@@ -1,4 +1,5 @@
 /**
- * Contas de usuário: autenticação (Google OAuth2 ou link mágico) e perfil.
+ * Contas de usuário: login com usuário e senha (ativação por link) ou Google OAuth2, perfil e gestão dos
+ * participantes pelo ADMIN.
  */
 package com.fantasygoalfather.conta;

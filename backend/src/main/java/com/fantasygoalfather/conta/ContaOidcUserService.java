@@ -11,14 +11,18 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
 
 /**
- * Depois que o Google autentica, aplica as regras da liga: exige e-mail verificado e convite,
- * cria ou atualiza o {@link Usuario} e devolve o principal com o papel como authority.
+ * Depois que o Google autentica, aplica as regras da liga: exige e-mail verificado e usuário ativo
+ * com aquele e-mail (ou e-mail da lista de admins) e devolve o principal com o papel como authority.
+ * A cada requisição o {@link SessaoUsuarioFilter} troca esse principal por um {@link UsuarioLogado}.
  */
 @Component
 public class ContaOidcUserService extends OidcUserService {
 
     /** Código de erro OAuth2 usado quando o e-mail não pode entrar na liga. */
     public static final String ERRO_NAO_CONVIDADO = "nao_convidado";
+
+    /** Código de erro OAuth2 usado quando a conta do e-mail foi desativada pelo ADMIN. */
+    public static final String ERRO_DESATIVADO = "conta_desativada";
 
     private final ContaService contas;
 
@@ -34,13 +38,13 @@ public class ContaOidcUserService extends OidcUserService {
     /** Separado de {@link #loadUser} para ser testável sem falar com o Google. */
     OidcUser autorizar(OidcUser google) {
         if (!Boolean.TRUE.equals(google.getEmailVerified())) {
-            throw naoConvidado("E-mail não verificado", null);
+            throw erro(ERRO_NAO_CONVIDADO, "E-mail não verificado", null);
         }
         Usuario usuario;
         try {
-            usuario = contas.entrar(google.getEmail(), google.getFullName(), google.getPicture());
+            usuario = contas.entrarComGoogle(google.getEmail(), google.getFullName(), google.getPicture());
         } catch (NaoConvidadoException e) {
-            throw naoConvidado(e.getMessage(), e);
+            throw erro(e.isDesativado() ? ERRO_DESATIVADO : ERRO_NAO_CONVIDADO, e.getMessage(), e);
         }
         return new DefaultOidcUser(
                 List.of(new SimpleGrantedAuthority(usuario.getPapel().authority())),
@@ -49,8 +53,8 @@ public class ContaOidcUserService extends OidcUserService {
                 "email");
     }
 
-    private static OAuth2AuthenticationException naoConvidado(String descricao, Throwable causa) {
-        OAuth2Error erro = new OAuth2Error(ERRO_NAO_CONVIDADO, descricao, null);
+    private static OAuth2AuthenticationException erro(String codigo, String descricao, Throwable causa) {
+        OAuth2Error erro = new OAuth2Error(codigo, descricao, null);
         return causa == null ? new OAuth2AuthenticationException(erro) : new OAuth2AuthenticationException(erro, causa);
     }
 }

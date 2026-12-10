@@ -19,7 +19,7 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Regras de quem pode entrar na liga (convites e admins) e o adaptador OIDC do Google. */
+/** Quem pode entrar pelo Google (usuário ativo cadastrado ou e-mail de admin) e o adaptador OIDC. */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles("test")
@@ -35,26 +35,25 @@ class ContaServiceTests {
     @Autowired
     private UsuarioRepository usuarios;
 
-    @Autowired
-    private ConviteRepository convites;
-
     @Test
-    void convidadoEntraComoUserNoPrimeiroAcesso() {
-        convites.save(new Convite("amigo@goalfather.test", null));
+    void cadastradoPeloAdminEntraPeloGoogleEMantemONomeDoAdmin() {
+        usuarios.save(Usuario.cadastrado("amigo", "amigo@goalfather.test", "Amigão", Papel.USER));
 
-        Usuario usuario = contas.entrar("Amigo@Goalfather.test ", "Amigo da Silva", "https://foto/amigo.png");
+        Usuario usuario = contas.entrarComGoogle("Amigo@Goalfather.test ", "Amigo da Silva", "https://foto/amigo.png");
 
-        assertThat(usuario.getId()).isNotNull();
-        assertThat(usuario.getEmail()).isEqualTo("amigo@goalfather.test");
-        assertThat(usuario.getNome()).isEqualTo("Amigo da Silva");
+        assertThat(usuario.getLogin()).isEqualTo("amigo");
+        assertThat(usuario.getNome()).isEqualTo("Amigão");
+        assertThat(usuario.getFoto()).isEqualTo("https://foto/amigo.png");
         assertThat(usuario.getPapel()).isEqualTo(Papel.USER);
+        assertThat(usuario.getUltimoAcesso()).isNotNull();
+        assertThat(usuario.situacao()).isEqualTo(Usuario.Situacao.ATIVO);
     }
 
     @Test
-    void naoConvidadoEhBarradoSemCriarConta() {
+    void emailSemCadastroEhBarradoSemCriarConta() {
         long antes = usuarios.count();
 
-        assertThatThrownBy(() -> contas.entrar("intruso@exemplo.com", "Intruso", null))
+        assertThatThrownBy(() -> contas.entrarComGoogle("intruso@exemplo.com", "Intruso", null))
                 .isInstanceOf(NaoConvidadoException.class);
 
         assertThat(usuarios.count()).isEqualTo(antes);
@@ -62,27 +61,26 @@ class ContaServiceTests {
     }
 
     @Test
-    void emailDaListaDeAdminsEntraComoAdminSemConvite() {
-        Usuario usuario = contas.entrar("chefe@goalfather.test", "Chefe", null);
+    void contaDesativadaNaoEntraPeloGoogle() {
+        Usuario usuario = Usuario.cadastrado(null, "fora@goalfather.test", "Fora", Papel.USER);
+        usuario.desativar();
+        usuarios.save(usuario);
 
-        assertThat(usuario.getPapel()).isEqualTo(Papel.ADMIN);
+        assertThatThrownBy(() -> contas.entrarComGoogle("fora@goalfather.test", "Fora", null))
+                .isInstanceOfSatisfying(NaoConvidadoException.class, e -> assertThat(e.isDesativado()).isTrue());
     }
 
     @Test
-    void quemJaTemContaContinuaEntrandoMesmoSemConviteEAtualizaNomeEFoto() {
-        Convite convite = convites.save(new Convite("velho@goalfather.test", null));
-        contas.entrar("velho@goalfather.test", "Nome Antigo", null);
-        contas.removerConvite(convite.getId());
+    void emailDaListaDeAdminsEntraComoAdminSemCadastro() {
+        Usuario usuario = contas.entrarComGoogle("chefe@goalfather.test", "Chefe", null);
 
-        Usuario usuario = contas.entrar("velho@goalfather.test", "Nome Novo", "https://foto/nova.png");
-
-        assertThat(usuario.getNome()).isEqualTo("Nome Novo");
-        assertThat(usuario.getFoto()).isEqualTo("https://foto/nova.png");
+        assertThat(usuario.getPapel()).isEqualTo(Papel.ADMIN);
+        assertThat(usuario.getNome()).isEqualTo("Chefe");
     }
 
     @Test
     void oidcConvertePapelEmAuthority() {
-        convites.save(new Convite("oidc@goalfather.test", null));
+        usuarios.save(Usuario.cadastrado(null, "oidc@goalfather.test", "Oidc", Papel.USER));
 
         OidcUser principal = oidc.autorizar(google("oidc@goalfather.test", true));
 
@@ -91,7 +89,7 @@ class ContaServiceTests {
     }
 
     @Test
-    void oidcRecusaNaoConvidadoComCodigoNaoConvidado() {
+    void oidcRecusaSemCadastroComCodigoNaoConvidado() {
         assertThatThrownBy(() -> oidc.autorizar(google("fora@exemplo.com", true)))
                 .isInstanceOf(OAuth2AuthenticationException.class)
                 .extracting(e -> ((OAuth2AuthenticationException) e).getError().getErrorCode())
@@ -100,12 +98,24 @@ class ContaServiceTests {
     }
 
     @Test
-    void oidcRecusaEmailNaoVerificadoMesmoConvidado() {
-        convites.save(new Convite("nao-verificado@goalfather.test", null));
+    void oidcRecusaContaDesativadaComCodigoProprio() {
+        Usuario usuario = Usuario.cadastrado(null, "desligado@goalfather.test", "Desligado", Papel.USER);
+        usuario.desativar();
+        usuarios.save(usuario);
+
+        assertThatThrownBy(() -> oidc.autorizar(google("desligado@goalfather.test", true)))
+                .isInstanceOf(OAuth2AuthenticationException.class)
+                .extracting(e -> ((OAuth2AuthenticationException) e).getError().getErrorCode())
+                .isEqualTo(ContaOidcUserService.ERRO_DESATIVADO);
+    }
+
+    @Test
+    void oidcRecusaEmailNaoVerificadoMesmoCadastrado() {
+        usuarios.save(Usuario.cadastrado(null, "nao-verificado@goalfather.test", "Nv", Papel.USER));
 
         assertThatThrownBy(() -> oidc.autorizar(google("nao-verificado@goalfather.test", false)))
                 .isInstanceOf(OAuth2AuthenticationException.class);
-        assertThat(usuarios.findByEmail("nao-verificado@goalfather.test")).isEmpty();
+        assertThat(usuarios.findByEmail("nao-verificado@goalfather.test").orElseThrow().getUltimoAcesso()).isNull();
     }
 
     private static OidcUser google(String email, boolean verificado) {
