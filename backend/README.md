@@ -98,6 +98,10 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET | `/api/atletas?clube=&posicao=&status=` | Atletas com filtros opcionais (paginado) |
 | GET | `/api/mercado?posicao=&clube=&status=&precoMin=&precoMax=&rodada=` | Atletas com preço da rodada (paginado; padrão `sort=preco,desc`). Ver "Mercado" abaixo |
 | GET | `/api/mercado/status` | Rodada atual, status, se está aberto e horário de fechamento do mercado |
+| GET/PUT | `/api/times/meu` | Meu time com o patrimônio / cria (201) ou edita (200) nome e escudo. Ver "Times e escalação" |
+| GET/PUT | `/api/times/meu/escalacao` | Minha escalação na rodada atual / salva a escalação (422 com os erros, 423 com o mercado fechado) |
+| GET | `/api/times/{id}` | Time pelo ID, com o patrimônio |
+| GET | `/api/times/{id}/rodadas/{numero}` | Escalação do time na rodada (a dos outros só com o mercado da rodada fechado) |
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
 | PUT | `/api/admin/regras/scouts/{codigo}` | ADMIN: altera descrição, peso e posições de um scout |
@@ -195,6 +199,72 @@ na rodada N. A valorização (#23) cria a linha da rodada seguinte.
 | `PUT /api/admin/mercado/atletas/{id}/status` | ADMIN | Status manual (`{"status": "DUVIDA"}`), que prevalece sobre o automático |
 | `DELETE /api/admin/mercado/atletas/{id}/status` | ADMIN | Devolve o atleta ao automático ("provável") |
 | `POST /api/admin/mercado/contundidos?temporada=&rodada=` | ADMIN | Atualiza os contundidos pela API-Football (padrão: rodada atual) |
+
+## Times e escalação (#19)
+
+Pacote `escalacao` (migration `V12__escalacao.sql`):
+
+| Tabela | Conteúdo |
+|---|---|
+| `time` | Um por usuário (`usuario_id` único), de uma temporada para a outra. `nome` único sem diferenciar maiúsculas, `escudo` livre (URL ou identificador) |
+| `escalacao` | Uma por time × rodada: `esquema_id`, `capitao_id` e `copiada` (repetida automaticamente da rodada anterior) |
+| `escalacao_atleta` | Atletas da escalação com o `preco_compra` |
+| `time_rodada` | Resultado consolidado do time na rodada: `pontos`, `patrimonio` (depois da rodada) e `valor_time` |
+
+- **Patrimônio:** para escalar na rodada N vale o `time_rodada.patrimonio` da última rodada consolidada da
+  temporada antes de N; sem nenhuma, `cartoletas_iniciais` da config do jogo. `GET /api/times/meu` mostra o
+  patrimônio atual (o da última rodada consolidada).
+- **Preço de compra:** o preço do atleta no mercado da rodada (`MercadoService.precos`: os da própria rodada ou,
+  sem preços ainda, os da última rodada que tem, como no `GET /api/mercado`). Como no Cartola, manter um atleta
+  equivale a vender e recomprar pelo preço atual: todo salvamento grava o preço atual de todos os atletas, e o
+  custo (Σ preços atuais) não pode passar do patrimônio.
+- **Salvar** (`PUT /api/times/meu/escalacao`, `{"esquema": "4-3-3", "atletas": [ids], "capitao": id}`): sempre
+  na rodada atual e só com o mercado aberto (`MercadoService.mercadoAberto`: status `ABERTO` e antes do
+  fechamento gravado ou calculado, pelo relógio injetável). Fechado: **423** com `codigo` `MERCADO_FECHADO`.
+  Regras violadas: **422** com **todos** os erros de uma vez em `erros`:
+
+  ```json
+  {"title": "Escalação inválida", "status": 422, "codigo": "ESCALACAO_INVALIDA",
+   "erros": [{"codigo": "ESQUEMA_POSICAO", "vaga": "ZAG", "atletaId": 123, "mensagem": "O esquema 4-3-3 tem 2 vaga(s) de ZAG; Fulano sobra"}]}
+  ```
+
+  | Código | Regra | `vaga` / `atletaId` |
+  |---|---|---|
+  | `ESQUEMA_INVALIDO` | O esquema não existe | — |
+  | `ESQUEMA_POSICAO` | Jogadores da posição ≠ vagas do esquema | posição; o atleta excedente (os últimos enviados) ou nulo se falta |
+  | `TECNICO_UNICO` | Exatamente 1 técnico | `TEC`; o técnico excedente |
+  | `ATLETA_INEXISTENTE` | ID desconhecido | atleta |
+  | `ATLETA_REPETIDO` | Mesmo atleta duas vezes | posição e atleta |
+  | `ATLETA_SEM_CLUBE` | Atleta sem clube na Série A | posição e atleta |
+  | `ATLETA_SEM_PRECO` | Atleta sem preço no mercado da rodada | posição e atleta |
+  | `PATRIMONIO_INSUFICIENTE` | Custo > patrimônio | — |
+  | `CAPITAO_AUSENTE` | Capitão não informado | — |
+  | `CAPITAO_FORA_DO_TIME` | Capitão não está entre os escalados | posição e atleta |
+  | `CAPITAO_TECNICO` | Técnico como capitão | `TEC` e atleta |
+  | `ATLETA_INDISPONIVEL` | Contundido, suspenso ou nulo: erro só com `bloquear_indisponivel`; senão vai em `avisos` | posição e atleta |
+
+  Outros: `TIME_INEXISTENTE` (404, o usuário ainda não criou o time), `NOME_EM_USO` (409) e
+  `ESCALACAO_OCULTA` (403). Corpo malformado (sem `esquema` ou `atletas`) é 400.
+- **Resposta da escalação** (`GET` e `PUT`): `temporada`, `rodada`, `statusRodada`, `mercadoAberto`, `time`,
+  `esquema`, `capitaoId`, `copiada`, `patrimonio` (antes da rodada), `custo`, `saldo`, `pontos` (do time, depois
+  da consolidação), `atletas` (posição, clube, status, `precoCompra`, `pontos` na rodada, `capitao`) e `avisos`
+  (atletas indisponíveis). Sem escalação na rodada: `esquema` nulo e `atletas` vazio.
+- **Escalação dos outros** (`GET /api/times/{id}/rodadas/{numero}`): a própria sempre; a de outro time só quando
+  o mercado daquela rodada já fechou (403 `ESCALACAO_OCULTA` antes).
+- **Ciclo da rodada** (`CicloTimesEscalacao`, chamado pelo ciclo da #18; os dois métodos são idempotentes):
+  - `consolidar(rodada)`: depois dos pontos finais em `atleta_rodada.pontos`, grava `time_rodada` de **todos** os
+    times. `pontos` = Σ dos escalados + bônus do capitão (`CalculadoraPontuacao.pontosTime`; atleta sem pontos
+    vale 0). `patrimonio` = patrimônio antes da rodada + Σ (preço na rodada seguinte − preço de compra); atleta
+    sem preço na rodada seguinte não varia, então rode **depois** da valorização (#23), ou rode de novo depois
+    dela. `valor_time` = Σ dos preços depois da valorização. Quem não escalou fica com 0 ponto e o patrimônio de
+    antes. Rodar de novo (ex.: scouts corrigidos) regrava os valores sem acumular a valorização.
+  - `abrirRodada(rodada)`: quem ainda não tem escalação na rodada recebe uma cópia da última escalação da
+    temporada (`copiada = true`), com o preço de compra do mercado da nova rodada (sem preço nela, fica o
+    anterior). Atletas que ficaram indisponíveis, sem clube ou sem preço **são mantidos** (pontuam 0, como em
+    `docs/REGRAS.md` §1); a cópia não é validada e o usuário corrige ao salvar de novo. Quem já escalou não é
+    tocado.
+- **Relógio:** `config/RelogioConfig` expõe o `Clock` do sistema; os testes trocam por um relógio controlado
+  (`RelogioDeTeste`).
 
 ## Segurança e login (#9, #42)
 

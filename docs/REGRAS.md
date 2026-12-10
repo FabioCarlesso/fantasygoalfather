@@ -13,7 +13,9 @@
 | Esquemas permitidos | 3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2, 5-4-1 | ✅ |
 | Posições | GOL, LAT, ZAG, MEI, ATA, TEC | ✅ |
 | Cartoletas iniciais | C$ 100,00 | ✅ |
-| Escalação não alterada | Repete a da rodada anterior | ✅ |
+| Orçamento | O custo da escalação (soma dos preços do mercado da rodada) não pode passar do patrimônio | ✅ |
+| Patrimônio | Começa com as cartoletas iniciais a cada temporada. Na consolidação da rodada, soma a valorização dos atletas escalados: preço na rodada seguinte − preço pago | ✅ |
+| Escalação não alterada | Repete a da rodada anterior (com os mesmos atletas, mesmo que agora indisponíveis ou sem clube) | ✅ |
 | Escalação com atleta inválido (sem preço, fora do clube) | Atleta pontua 0; o restante vale | 🗳️ |
 | Escalar atleta indisponível (contundido, suspenso, nulo) | **Permitido.** Se o atleta não jogar, pontua 0 (sem substituição). O mercado mostra o status e um aviso, mas não bloqueia | ✅ decidido em 09/12/2026 |
 | Suspensão | Informada pela API-Football (`/injuries`, que lista também os suspensos). O sistema **não conta cartões** nem aplica regra própria de suspensão. O ADMIN pode corrigir | ✅ decidido em 09/12/2026 |
@@ -37,6 +39,7 @@
 |---|---|---|
 | Multiplicador do capitão | **×1,5** (igual ao Cartola 2026), parametrizável por temporada (`multiplicador_capitao`) | ✅ decidido em 09/12/2026 |
 | Quem pode ser capitão | Qualquer titular, exceto o técnico | ✅ |
+| Capitão obrigatório | A escalação só é salva com um capitão escolhido | ✅ |
 | Capitão que não jogou | Pontua 0 e não há troca automática (comportamento do Cartola 2026) | 🗳️ |
 
 ## 3. Pontuação dos scouts ✅
