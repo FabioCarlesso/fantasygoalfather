@@ -11,3 +11,12 @@ app:
   google:
     client-id: client-de-teste
     client-secret: segredo-de-teste
+  # Testes nunca chamam a API real: o transporte é trocado por fixtures (ingestao/ApiFootballFalso).
+  api-football:
+    chave: chave-de-teste
+    temporada: 2024
+    cota:
+      intervalo-minimo: 0s
+      espera429: 0s
+    sincronizacao:
+      cron: "-"

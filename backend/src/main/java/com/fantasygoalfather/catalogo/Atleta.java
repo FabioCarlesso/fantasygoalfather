@@ -54,6 +54,15 @@ public class Atleta {
         this.status = status;
     }
 
+    /** Muda o atleta de clube (nulo: sem clube na Série A). O id e o histórico continuam os mesmos. */
+    public void transferirPara(Clube clube) {
+        this.clube = clube;
+    }
+
+    public void definirFoto(String fotoUrl) {
+        this.fotoUrl = fotoUrl;
+    }
+
     public Long getId() {
         return id;
     }

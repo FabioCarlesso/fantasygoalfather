@@ -1,0 +1,18 @@
+{
+ "get": "players/squads",
+ "parameters": {"team": "119"},
+ "errors": [],
+ "results": 1,
+ "paging": {"current": 1, "total": 1},
+ "response": [
+  {
+   "team": {"id": 119, "name": "Internacional", "logo": "https://media.api-sports.io/football/teams/119.png"},
+   "players": [
+    {"id": 2501, "name": "S. Rochet", "age": 31, "number": 1, "position": "Goalkeeper", "photo": "https://media.api-sports.io/football/players/2501.png"},
+    {"id": 10137, "name": "Vitão", "age": 24, "number": 4, "position": "Defender", "photo": "https://media.api-sports.io/football/players/10137.png"},
+    {"id": 9512, "name": "Alan Patrick", "age": 33, "number": 10, "position": "Midfielder", "photo": "https://media.api-sports.io/football/players/9512.png"},
+    {"id": 2283, "name": "E. Valencia", "age": 34, "number": 13, "position": "Attacker", "photo": "https://media.api-sports.io/football/players/2283.png"}
+   ]
+  }
+ ]
+}
