@@ -20,12 +20,17 @@ public class ContaService {
 
     private final UsuarioRepository usuarios;
     private final Senhas senhas;
+    private final LoginLocalService loginLocal;
     private final Set<String> emailsAdmin;
 
     public ContaService(
-            UsuarioRepository usuarios, Senhas senhas, @Value("${app.admin-emails:}") List<String> emailsAdmin) {
+            UsuarioRepository usuarios,
+            Senhas senhas,
+            LoginLocalService loginLocal,
+            @Value("${app.admin-emails:}") List<String> emailsAdmin) {
         this.usuarios = usuarios;
         this.senhas = senhas;
+        this.loginLocal = loginLocal;
         this.emailsAdmin = emailsAdmin.stream()
                 .map(Identificacao::email)
                 .filter(e -> e != null)
@@ -81,5 +86,7 @@ public class ContaService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A senha atual não confere.");
         }
         usuario.definirSenha(senhas.hash(novaSenha));
+        // Um link de troca de senha ainda pendente não vale mais.
+        loginLocal.revogarLinks(usuario);
     }
 }

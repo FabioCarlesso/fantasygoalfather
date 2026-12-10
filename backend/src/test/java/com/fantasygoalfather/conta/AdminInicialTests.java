@@ -50,6 +50,17 @@ class AdminInicialTests {
     }
 
     @Test
+    void renomearOLoginDoAdminNaoFazCriarOutro() {
+        Usuario dono = usuarios.findByLogin("dono").orElseThrow();
+        dono.editar("garela", null, "Garela", Papel.ADMIN);
+        usuarios.flush();
+
+        new AdminInicial(usuarios, senhas, "dono", "senha-inicial-1").run(new DefaultApplicationArguments());
+
+        assertThat(usuarios.findByLogin("dono")).isEmpty();
+    }
+
+    @Test
     void senhaFracaNaoCriaAdmin() {
         new AdminInicial(usuarios, senhas, "fraco", "123").run(new DefaultApplicationArguments());
 

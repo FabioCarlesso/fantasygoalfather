@@ -16,7 +16,7 @@ import {
   type Situacao,
   type UsuarioAdmin,
 } from '../api/usuarios';
-import { useMe } from '../auth/useMe';
+import { ME_QUERY_KEY, useMe } from '../auth/useMe';
 import { Card } from '../components/Card';
 import { Aviso, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, Campo, Selecao } from '../components/Form';
 import { LinkAcessoCard } from '../components/LinkAcessoCard';
@@ -147,9 +147,11 @@ export function UsuariosAdminPage() {
   const editar = useMutation({
     mutationFn: ({ id, dados }: { id: number; dados: DadosUsuario }) => editarUsuario(id, dados),
     onMutate: () => setErro(null),
-    onSuccess: () => {
+    onSuccess: (_, { id }) => {
       setEditandoId(null);
       void atualizarLista();
+      // Editou a si mesmo: o menu do usuário e "Minha conta" mostram os dados novos.
+      if (id === eu?.id) void queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
     },
     onError: aoFalhar,
   });

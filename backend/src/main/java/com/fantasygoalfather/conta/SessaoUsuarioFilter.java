@@ -76,9 +76,9 @@ public class SessaoUsuarioFilter extends OncePerRequestFilter {
         if (principal instanceof UsuarioLogado logado) {
             return usuarios.findById(logado.id());
         }
-        if (principal instanceof OAuth2User google) {
-            String email = Identificacao.email(google.getAttribute("email"));
-            return email == null ? Optional.empty() : usuarios.findByEmail(email);
+        if (principal instanceof OAuth2User google
+                && google.getAttribute(ContaOidcUserService.ATRIBUTO_USUARIO_ID) instanceof Number id) {
+            return usuarios.findById(id.longValue());
         }
         return Optional.empty();
     }

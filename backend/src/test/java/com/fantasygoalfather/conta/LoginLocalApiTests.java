@@ -107,12 +107,15 @@ class LoginLocalApiTests {
 
     @Test
     void cincoSenhasErradasBloqueiamPor15Minutos() throws Exception {
-        for (int i = 1; i < LoginLocalService.LIMITE_FALHAS; i++) {
+        for (int i = 1; i <= LoginLocalService.LIMITE_FALHAS; i++) {
             login("joao", "senha-errada-" + i, new MockHttpSession()).andExpect(status().isUnauthorized());
         }
-        login("joao", "senha-errada-5", new MockHttpSession()).andExpect(status().isTooManyRequests());
 
-        // Bloqueado: nem a senha certa entra.
+        // Bloqueado: senha errada continua com a resposta genérica (não revela que a conta existe)...
+        login("joao", "senha-errada-6", new MockHttpSession())
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Usuário ou senha inválidos."));
+        // ...e a senha certa não entra, mas fica sabendo do bloqueio.
         login("joao", SENHA, new MockHttpSession())
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.detail").value("Muitas tentativas com senha errada. Tente de novo em 15 minutos."));
@@ -184,6 +187,17 @@ class LoginLocalApiTests {
     void linkDeContaDesativadaNaoVale() throws Exception {
         String token = loginLocal.gerarLink(joao, null).token();
         joao.desativar();
+
+        ativar(token, "minha-senha-1").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void desativarEReativarNaoRessuscitaOLinkPendente(@Autowired GestaoUsuariosService gestao) throws Exception {
+        Usuario chefe = usuarios.save(Usuario.cadastrado("chefe", null, "Chefe", Papel.ADMIN));
+        String token = loginLocal.gerarLink(joao, chefe).token();
+
+        gestao.desativar(joao.getId(), chefe.getId());
+        gestao.reativar(joao.getId());
 
         ativar(token, "minha-senha-1").andExpect(status().isNotFound());
     }

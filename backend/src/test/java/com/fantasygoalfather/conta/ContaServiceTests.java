@@ -86,6 +86,8 @@ class ContaServiceTests {
 
         assertThat(principal.getAuthorities()).extracting(GrantedAuthority::getAuthority).containsExactly("ROLE_USER");
         assertThat(principal.getName()).isEqualTo("oidc@goalfather.test");
+        assertThat((Object) principal.getAttribute(ContaOidcUserService.ATRIBUTO_USUARIO_ID))
+                .isEqualTo(usuarios.findByEmail("oidc@goalfather.test").orElseThrow().getId());
     }
 
     @Test

@@ -3,6 +3,7 @@ package com.fantasygoalfather.conta;
 import com.fantasygoalfather.conta.LoginLocalService.LinkAcesso;
 import java.util.List;
 import java.util.Objects;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,7 +40,7 @@ public class GestaoUsuariosService {
         if (d.email() != null && usuarios.existsByEmail(d.email())) {
             throw conflito("Já existe um participante com este e-mail.");
         }
-        Usuario usuario = usuarios.save(Usuario.cadastrado(d.login(), d.email(), d.nome(), d.papel()));
+        Usuario usuario = salvar(Usuario.cadastrado(d.login(), d.email(), d.nome(), d.papel()));
         LinkAcesso link = loginLocal.gerarLink(usuario, usuarios.getReferenceById(adminId));
         return new UsuarioComLink(usuario, link);
     }
@@ -61,7 +62,7 @@ public class GestaoUsuariosService {
             exigirOutroAdminAtivo(usuario);
         }
         usuario.editar(d.login(), d.email(), d.nome(), d.papel());
-        return usuario;
+        return salvar(usuario);
     }
 
     @Transactional
@@ -74,6 +75,8 @@ public class GestaoUsuariosService {
             exigirOutroAdminAtivo(usuario);
         }
         usuario.desativar();
+        // Um link pendente não pode voltar a valer se a conta for reativada.
+        loginLocal.revogarLinks(usuario);
         return usuario;
     }
 
@@ -92,6 +95,15 @@ public class GestaoUsuariosService {
             throw conflito("Reative a conta antes de gerar um link.");
         }
         return new UsuarioComLink(usuario, loginLocal.gerarLink(usuario, usuarios.getReferenceById(adminId)));
+    }
+
+    /** Grava já, para que um cadastro simultâneo com o mesmo usuário ou e-mail vire 409, não 500. */
+    private Usuario salvar(Usuario usuario) {
+        try {
+            return usuarios.saveAndFlush(usuario);
+        } catch (DataIntegrityViolationException e) {
+            throw conflito("Já existe um participante com este usuário ou e-mail.");
+        }
     }
 
     private void exigirOutroAdminAtivo(Usuario admin) {

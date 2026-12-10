@@ -57,7 +57,7 @@ springdoc:
     path: /swagger-ui.html
 
 app:
-  # Primeiro ADMIN, criado na subida se ainda não existir um usuário com esse login (login com senha).
+  # Primeiro ADMIN (login com senha), criado na subida se a liga ainda não tem nenhum ADMIN.
   # Só vale na criação: depois de trocar a senha pelo app, remova APP_ADMIN_SENHA.
   admin-inicial:
     usuario: ${APP_ADMIN_USUARIO:}

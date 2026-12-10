@@ -61,7 +61,8 @@ mesma origem: o nginx do front (Docker/Railway) e o Vite (dev) fazem proxy de `/
 **Primeiro acesso (admin inicial):**
 
 1. No `.env` (ou nas variáveis do serviço `backend` no Railway), defina `APP_ADMIN_USUARIO` e
-   `APP_ADMIN_SENHA` (mínimo de 8 caracteres). Na subida, o backend cria esse ADMIN se ele ainda não existir.
+   `APP_ADMIN_SENHA` (mínimo de 8 caracteres). Na subida, o backend cria esse ADMIN se a liga ainda não
+   tem nenhum ADMIN.
 2. Entre com esse usuário e senha, troque a senha em **Minha conta** (clique no seu nome) e remova
    `APP_ADMIN_SENHA` das variáveis.
 3. Em **Administração → Participantes**, cadastre cada amigo e mande o link pelo botão "Enviar no WhatsApp".

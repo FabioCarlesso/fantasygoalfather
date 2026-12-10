@@ -53,7 +53,7 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `DB_POOL_SIZE`                                             | prod   | `5`                    | Tamanho do pool Hikari                      |
 | `SPRINGDOC_ENABLED`                                        | prod   | `true`                 | Liga/desliga Swagger UI e `/v3/api-docs`    |
 | `APP_CORS_ALLOWED_ORIGINS`                                 | todos  | `http://localhost:5173,http://localhost:4173` | Origens autorizadas a chamar o backend direto (CORS) |
-| `APP_ADMIN_USUARIO`, `APP_ADMIN_SENHA`                     | todos  | vazio                  | Primeiro ADMIN (login com senha), criado na subida se o usuário não existir. Só vale na criação |
+| `APP_ADMIN_USUARIO`, `APP_ADMIN_SENHA`                     | todos  | vazio                  | Primeiro ADMIN (login com senha), criado na subida se a liga ainda não tem nenhum ADMIN. Só vale na criação |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | vazio (Google desligado) | OAuth client do Google. Opcional: sem ele só há login com usuário e senha |
 | `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN pelo Google, mesmo sem cadastro (separados por vírgula) |
 | `APP_URL_PUBLICA`                                          | todos  | vazio (origem da requisição) | Endereço do front usado nos links de ativação |
@@ -97,18 +97,21 @@ valem para os cálculos seguintes, sem deploy.
   Esqueceu a senha: o ADMIN gera um novo link (os anteriores deixam de valer).
 - **Login com usuário e senha** em `POST /api/auth/login` (aceita o usuário ou o e-mail). Senhas em
   BCrypt (mínimo de 8 caracteres). Usuário ou senha errados têm sempre a mesma resposta (401); após
-  5 senhas erradas seguidas o login fica bloqueado por 15 minutos (429). Tokens dos links só ficam no
-  banco como SHA-256.
+  5 senhas erradas seguidas o login com senha fica bloqueado por 15 minutos. Durante o bloqueio, senha
+  errada continua respondendo 401 (não revela que a conta existe) e só a senha certa recebe 429. Um
+  ADMIN desfaz o bloqueio desativando e reativando a conta. Tokens dos links só ficam no banco como
+  SHA-256; desativar a conta, trocar a senha ou usar um link invalida os outros links pendentes.
 - **Admin inicial:** com `APP_ADMIN_USUARIO` e `APP_ADMIN_SENHA` definidos, a subida cria esse ADMIN se
-  o usuário ainda não existir. Nunca altera um usuário existente: depois de trocar a senha pelo app,
-  remova `APP_ADMIN_SENHA`.
+  a liga ainda não tem nenhum ADMIN. Nunca altera um usuário existente: depois de trocar a senha pelo
+  app, remova `APP_ADMIN_SENHA`.
 - **Login com Google (opcional)** (OAuth2/OIDC, `spring-boot-starter-oauth2-client`), habilitado só com
   `GOOGLE_CLIENT_ID`. O fluxo começa em `/oauth2/authorization/google` e volta em
   `/login/oauth2/code/google`. Entra quem tem usuário **ativo** com aquele e-mail ou está em
   `APP_ADMIN_EMAILS` (entra como ADMIN). Sem cadastro volta para `/login?erro=nao-convidado`; conta
   desativada, para `/login?erro=desativado`. O nome é o que o ADMIN cadastrou; do Google vem só a foto.
 - **Conta conferida a cada requisição:** o `SessaoUsuarioFilter` busca o usuário da sessão no banco e
-  põe um `UsuarioLogado` (id e papel) como principal, o mesmo nos dois logins. Conta desativada perde a
+  põe um `UsuarioLogado` (id e papel) como principal, o mesmo nos dois logins. A sessão do Google fica
+  ligada ao id do usuário (não ao e-mail). Conta desativada perde a
   sessão na requisição seguinte, e uma mudança de papel vale na hora. Nos controllers, use
   `@AuthenticationPrincipal UsuarioLogado eu`.
 - **Gestão:** não há exclusão (para preservar times e histórico), só desativação. O ADMIN não desativa

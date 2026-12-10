@@ -34,7 +34,7 @@ services:
       DB_HOST: postgres
       APP_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:4173
       API_FOOTBALL_KEY: ${API_FOOTBALL_KEY:-}
-      # Admin inicial (#42): criado na subida se ainda não existir (login com usuário e senha).
+      # Admin inicial (#42): criado na subida se a liga ainda não tem ADMIN (login com usuário e senha).
       APP_ADMIN_USUARIO: ${APP_ADMIN_USUARIO:-}
       APP_ADMIN_SENHA: ${APP_ADMIN_SENHA:-}
       APP_URL_PUBLICA: ${APP_URL_PUBLICA:-}

@@ -40,22 +40,27 @@ public class LoginLocalService {
     /**
      * Confere usuário (ou e-mail) e senha. Não lança exceção para que a contagem de falhas seja
      * gravada mesmo quando o login é recusado.
+     * <p>
+     * Para não revelar quais usuários existem, toda senha errada responde {@link StatusLogin#INVALIDO},
+     * com o mesmo custo de BCrypt, inclusive durante o bloqueio. O bloqueio só é informado a quem acerta
+     * a senha. O usuário é lido com lock, para que tentativas simultâneas não percam falhas.
      */
     @Transactional
     public ResultadoLogin autenticar(String identificador, String senha) {
-        Optional<Usuario> encontrado = buscarPorIdentificador(identificador);
+        Optional<Usuario> encontrado = travarPorIdentificador(identificador);
         if (encontrado.isEmpty() || !encontrado.get().isAtivo() || !encontrado.get().temSenha()) {
             senhas.simularVerificacao();
             return ResultadoLogin.recusado(StatusLogin.INVALIDO);
         }
         Usuario usuario = encontrado.get();
         OffsetDateTime agora = OffsetDateTime.now();
+        boolean senhaConfere = senhas.confere(senha, usuario.getSenhaHash());
         if (usuario.bloqueadoEm(agora)) {
-            return ResultadoLogin.recusado(StatusLogin.BLOQUEADO);
+            return ResultadoLogin.recusado(senhaConfere ? StatusLogin.BLOQUEADO : StatusLogin.INVALIDO);
         }
-        if (!senhas.confere(senha, usuario.getSenhaHash())) {
+        if (!senhaConfere) {
             usuario.registrarFalha(LIMITE_FALHAS, agora.plus(TEMPO_BLOQUEIO));
-            return ResultadoLogin.recusado(usuario.bloqueadoEm(agora) ? StatusLogin.BLOQUEADO : StatusLogin.INVALIDO);
+            return ResultadoLogin.recusado(StatusLogin.INVALIDO);
         }
         usuario.registrarAcesso();
         return new ResultadoLogin(StatusLogin.OK, usuario);
@@ -80,7 +85,13 @@ public class LoginLocalService {
     /** Dono de um link ainda válido (vazio se o link foi usado, expirou, foi trocado ou a conta está desativada). */
     @Transactional(readOnly = true)
     public Optional<Usuario> consultarLink(String token) {
-        return tokenValido(token).map(TokenAcesso::getUsuario);
+        return tokenValido(token, false).map(TokenAcesso::getUsuario);
+    }
+
+    /** Invalida os links pendentes do usuário (ao desativar a conta ou trocar a senha). */
+    @Transactional
+    public void revogarLinks(Usuario usuario) {
+        tokens.apagarPendentes(usuario);
     }
 
     /**
@@ -90,36 +101,40 @@ public class LoginLocalService {
      */
     @Transactional
     public Optional<Usuario> ativar(String token, String senha) {
-        Optional<TokenAcesso> valido = tokenValido(token);
+        Senhas.validar(senha);
+        Optional<TokenAcesso> valido = tokenValido(token, true);
         if (valido.isEmpty()) {
             return Optional.empty();
         }
-        String senhaHash = senhas.hash(senha);
         TokenAcesso tokenAcesso = valido.get();
         tokenAcesso.usar();
         Usuario usuario = tokenAcesso.getUsuario();
-        usuario.definirSenha(senhaHash);
+        usuario.definirSenha(senhas.hash(senha));
         usuario.registrarAcesso();
+        // Outros links pendentes da conta deixam de valer.
+        tokens.apagarPendentes(usuario);
         return Optional.of(usuario);
     }
 
-    private Optional<TokenAcesso> tokenValido(String token) {
+    /** Link ainda válido; com {@code travar}, lido com lock de escrita (uso único sob concorrência). */
+    private Optional<TokenAcesso> tokenValido(String token, boolean travar) {
         if (token == null || token.isBlank() || token.length() > 100) {
             return Optional.empty();
         }
+        String hashToken = hash(token.strip());
         OffsetDateTime agora = OffsetDateTime.now();
-        return tokens.findByHash(hash(token.strip()))
+        return (travar ? tokens.travarPorHash(hashToken) : tokens.findByHash(hashToken))
                 .filter(t -> t.validoEm(agora))
                 .filter(t -> t.getUsuario().isAtivo());
     }
 
-    private Optional<Usuario> buscarPorIdentificador(String identificador) {
+    private Optional<Usuario> travarPorIdentificador(String identificador) {
         if (identificador == null || identificador.isBlank()) {
             return Optional.empty();
         }
         return identificador.contains("@")
-                ? usuarios.findByEmail(Identificacao.email(identificador))
-                : usuarios.findByLogin(Identificacao.login(identificador));
+                ? usuarios.travarPorEmail(Identificacao.email(identificador))
+                : usuarios.travarPorLogin(Identificacao.login(identificador));
     }
 
     private static String novoToken() {

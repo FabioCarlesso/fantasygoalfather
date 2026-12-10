@@ -11,9 +11,10 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Cria o primeiro ADMIN na subida, a partir de {@code APP_ADMIN_USUARIO} e {@code APP_ADMIN_SENHA}, se
- * ainda não existir um usuário com esse login. As variáveis só valem na criação: depois de trocar a
- * senha pelo app, podem ser removidas. Nunca altera um usuário existente.
+ * Cria o primeiro ADMIN na subida, a partir de {@code APP_ADMIN_USUARIO} e {@code APP_ADMIN_SENHA}, se a
+ * liga ainda não tem nenhum ADMIN (nem um usuário com esse login). As variáveis só valem nessa primeira
+ * vez: depois de trocar a senha pelo app, podem ser removidas. Nunca altera um usuário existente, e
+ * renomear o login do admin não faz a próxima subida criar outro.
  */
 @Component
 class AdminInicial implements ApplicationRunner {
@@ -51,7 +52,7 @@ class AdminInicial implements ApplicationRunner {
             log.error("Admin inicial não criado: APP_ADMIN_USUARIO/APP_ADMIN_SENHA inválidos ({})", e.getReason());
             return;
         }
-        if (usuarios.existsByLogin(loginNormalizado)) {
+        if (usuarios.existsByPapel(Papel.ADMIN) || usuarios.existsByLogin(loginNormalizado)) {
             return;
         }
         Usuario admin = Usuario.cadastrado(loginNormalizado, null, loginNormalizado, Papel.ADMIN);
