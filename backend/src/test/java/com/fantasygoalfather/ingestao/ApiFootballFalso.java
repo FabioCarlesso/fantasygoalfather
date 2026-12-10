@@ -15,7 +15,7 @@ import org.springframework.core.io.ClassPathResource;
 
 /**
  * Transporte falso da API-Football: responde com as fixtures de {@code src/test/resources/api-football/}
- * (respostas reais do spike, enxugadas, e elencos escritos à mão no formato da v3), sem rede. Conta as
+ * (respostas reais do spike, enxugadas ou completas, como as estatísticas de 3 partidas, e elencos escritos à mão no formato da v3), sem rede. Conta as
  * chamadas por endpoint e aceita respostas roteirizadas (erro, 429, dado alterado).
  */
 public class ApiFootballFalso implements ApiFootballHttp {
@@ -33,6 +33,11 @@ public class ApiFootballFalso implements ApiFootballHttp {
 
     private static final String ELENCO_VAZIO = """
             {"get":"players/squads","parameters":{"team":"%s"},"errors":[],"results":0,
+             "paging":{"current":1,"total":1},"response":[]}
+            """;
+
+    private static final String SEM_DADOS = """
+            {"get":"%s","parameters":{"fixture":"%s"},"errors":[],"results":0,
              "paging":{"current":1,"total":1},"response":[]}
             """;
 
@@ -97,6 +102,14 @@ public class ApiFootballFalso implements ApiFootballHttp {
                 yield new ClassPathResource("api-football/" + arquivo).exists()
                         ? fixture(arquivo)
                         : ELENCO_VAZIO.formatted(p.get("team"));
+            }
+            case "fixtures/players", "fixtures/events" -> {
+                // Partidas sem fixture respondem vazio (a API devolve response [] quando não tem o dado).
+                String arquivo = "fixture_" + p.get("fixture") + "_" + endpoint.substring("fixtures/".length())
+                        + ".json";
+                yield new ClassPathResource("api-football/" + arquivo).exists()
+                        ? fixture(arquivo)
+                        : SEM_DADOS.formatted(endpoint, p.get("fixture"));
             }
             default -> throw new IllegalArgumentException("Endpoint sem fixture: " + endpoint);
         };

@@ -62,6 +62,8 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `API_FOOTBALL_LIMITE_DIARIO`, `API_FOOTBALL_RESERVA`       | todos  | `100`, `20`            | Cota diária do plano e requisições guardadas para jobs críticos |
 | `API_FOOTBALL_INTERVALO_MINIMO`                            | todos  | `7s`                   | Espera mínima entre chamadas reais (~10 req/min no Free) |
 | `API_FOOTBALL_SYNC_CRON`                                   | todos  | `0 0 6 * * *`          | Horário da sincronização diária (Brasília); `-` desliga |
+| `API_FOOTBALL_BACKFILL_CRON`                               | todos  | `-` (desligado)        | Horário do backfill de scouts da temporada (Brasília), ex. `0 30 3 * * *` |
+| `API_FOOTBALL_BACKFILL_ORCAMENTO`                          | todos  | `80`                   | Requisições por dia (UTC) que o backfill de scouts pode gastar |
 | `APP_CARTOLA_CSV_DIR`                                      | todos  | `../data/cartola/2026/csv` | Diretório com `clubes.csv` e `atletas_fim_temporada.csv` do Cartola 2026 (relativo a `backend/`) |
 | `APP_ALERTAS_WEBHOOK_URL`                                  | todos  | vazio (só log)         | Webhook do Discord para os alertas |
 | `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | todos | vazio (só log)        | Bot do Telegram para os alertas |
@@ -223,6 +225,56 @@ O catálogo da temporada `API_FOOTBALL_TEMPORADA` (liga 71) é sincronizado pelo
 |---|---|---|
 | `POST /api/admin/sincronizacao` | ADMIN | Inicia a sincronização em segundo plano (202); 409 se já há uma rodando |
 | `GET /api/admin/sincronizacao` | ADMIN | `emAndamento`, resultado da última execução (`ultima`) e cota do dia (`cota`) |
+
+## Scouts por partida (#16)
+
+Pacote `ingestao.scouts`. Busca `fixtures/players` (e `fixtures/events` só quando há gol contra), converte nos
+scouts do Cartola e grava em três tabelas (migration `V9__scouts.sql`):
+
+- **`participacao_partida`** (atleta × partida): `clube_id`, `minutos`, `entrou_em_campo` (`minutes > 0`),
+  `origem`. Separada dos scouts para não repetir os minutos em cada código e para registrar quem entrou sem
+  nenhum scout (e o reserva que levou cartão no banco).
+- **`scout_atleta_partida`** (atleta × partida × código): `quantidade`, `origem` (`API` ou `MANUAL`).
+- **`ingestao_partida`**: buscas feitas, se já é definitiva, última conversão e GC pendente.
+
+Regras:
+
+- **Conversão** (`ConversorScouts`, puro, testado contra o `para_scouts` do spike): tabela de
+  [docs/API-FOOTBALL.md](../docs/API-FOOTBALL.md). FT não existe na API e vira FD/FF. GC vem dos eventos
+  (`type=Goal`, `detail=Own Goal`), atribuído pelo id do jogador. SG é calculado com a posição **do catálogo**
+  (GOL/LAT/ZAG), entrou em campo, minutos ≥ `config_jogo.minutos_minimos_sg` (da temporada da partida, senão da
+  atual) e placar sem gol sofrido. V do técnico fica para a pontuação da rodada (#18): técnicos não vêm na API.
+- **No máximo 2 buscas por partida encerrada:** a primeira a partir de 4 h do início (~2 h após o fim) e a
+  confirmação depois de 24 h do início; uma busca feita após 24 h já é definitiva (backfill de jogos antigos:
+  1 busca). Depois, só o cache. `fixtures/events` só quando o placar do time é maior que a soma de
+  `goals.total` dos jogadores dele.
+- **Idempotente:** cada ingestão substitui as linhas `API` da partida; linhas `MANUAL` (scouts e participação)
+  nunca são sobrescritas nem apagadas. Reprocessar não duplica.
+- **Reprocessar** lê só o cache bruto (`api_resposta`): zero requisições.
+- **Atletas fora do catálogo** que aparecem na partida são criados (posição provisória da API, clube da
+  partida) e mapeados em `mapeamento_externo`, como na sincronização. Os existentes não mudam.
+- **Cota:** ingestão sob demanda usa a prioridade `SINCRONIZACAO`, o backfill usa `BACKFILL`. Na reserva, adia
+  (`ADIADA`) sem falhar. Se a cota acabar entre jogadores e eventos, grava sem o GC (`PARCIAL`) e a próxima
+  ingestão busca só os eventos.
+- **Backfill** (`backfill-scouts`, desligado por padrão): partidas encerradas da temporada
+  `API_FOOTBALL_TEMPORADA` ainda não ingeridas (ou com confirmação ou GC pendente), da mais antiga para a mais
+  nova, até `API_FOOTBALL_BACKFILL_ORCAMENTO` requisições no dia. Roda no `MonitorJobs`, com agenda de 26h
+  quando ligado.
+- **Para a pontuação (#18):** `ScoutsRepositorio.daPartida(partidaId)` devolve `ScoutsNaPartida` por atleta
+  (clube, posição, minutos, scouts e códigos manuais); `paraCalculo()` dá o `ScoutsAtleta` da
+  `CalculadoraPontuacao`.
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `GET /api/admin/scouts` | ADMIN | Ingestão em andamento, último lote (rodada, reprocessamento ou backfill) e cota do dia |
+| `POST /api/admin/scouts/partidas/{partidaId}/ingestao` | ADMIN | Ingere uma partida (respeita as 2 buscas); 409 se outra ingestão está rodando |
+| `POST /api/admin/scouts/rodadas/{rodada}/ingestao?temporada=` | ADMIN | Ingere a rodada em segundo plano (202); 409 se outra ingestão está rodando |
+| `POST /api/admin/scouts/rodadas/{rodada}/reprocessamento?temporada=` | ADMIN | Reconverte a rodada a partir do cache, sem requisições |
+| `GET /api/admin/scouts/partidas/{partidaId}` | ADMIN | Scouts gravados da partida, por atleta |
+| `PUT /api/admin/scouts/partidas/{partidaId}/atletas/{atletaId}` | ADMIN | Correção manual: `{"scouts": {"G": 1, "CA": 0}, "entrouEmCampo": true, "minutos": 90}` (todos opcionais; 0 zera o valor da API) |
+
+`temporada` omitida vale `API_FOOTBALL_TEMPORADA`.
+
 ## Observabilidade (#12)
 
 Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
@@ -238,7 +290,8 @@ Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
   máximo um por tipo por hora.
 - **Cota da API-Football:** o `QuotaGuard` (#13) implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
   A cada 5 min, ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
-- A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h.
+- A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h; o backfill de
+  scouts (`backfill-scouts`) também, quando ligado.
 - `@EnableScheduling` fica em `config.AgendamentoConfig`; o perfil `test` desliga as verificações agendadas.
 
 | Endpoint | Acesso | Descrição |

@@ -41,6 +41,9 @@ monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));   // alerta 
   alerta), `ADIADA` (cota na reserva) não é falha, mas manda **um** alerta por dia.
 - A execução sob demanda (`POST /api/admin/sincronizacao`) não passa pelo monitor: quem dispara acompanha
   em `GET /api/admin/sincronizacao`.
+- O backfill de scouts (`backfill-scouts`, #16) segue o mesmo padrão, com agenda de 26h só quando
+  `API_FOOTBALL_BACKFILL_CRON` está ligado. Parar no orçamento do dia ou na reserva da cota (`ADIADA`) é o
+  esperado e não gera alerta; `FALHOU` vira falha do job.
 - Cada execução vira uma linha em `execucao_job` (`EXECUTANDO` → `SUCESSO` ou `FALHA`, com início, fim,
   duração e erro), gravada em transação própria.
 - **Falha:** o erro é registrado, o alerta sai **na hora** (envio síncrono, timeout de 5 s) e a exceção é

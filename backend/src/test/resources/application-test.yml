@@ -23,6 +23,10 @@ app:
       espera429: 0s
     sincronizacao:
       cron: "-"
+    # Backfill de scouts desligado: os testes chamam o serviço direto.
+    scouts:
+      backfill:
+        cron: "-"
   # Sem verificações agendadas nos testes: os testes chamam os verificadores direto.
   observabilidade:
     verificacoes-habilitadas: false
