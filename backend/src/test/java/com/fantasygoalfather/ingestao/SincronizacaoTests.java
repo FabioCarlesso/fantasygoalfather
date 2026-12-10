@@ -189,6 +189,23 @@ class SincronizacaoTests {
     }
 
     @Test
+    void elencoVazioNoProvedorNaoTiraOsAtletasDoClube() throws Exception {
+        sincronizacao.sincronizar();
+        assertThat(atleta("10314")).containsEntry("clube", "Bahia");
+
+        ObjectNode bahia = (ObjectNode) json.readTree(ApiFootballFalso.fixture("squads_118.json"));
+        bahia.putArray("response");
+        bahia.put("results", 0);
+        api.responder("players/squads", Map.of("team", "118"), json.writeValueAsString(bahia));
+        vencerCache("players/squads");
+
+        assertThat(sincronizacao.sincronizar().situacao()).isEqualTo(Situacao.CONCLUIDA);
+
+        assertThat(atleta("10314")).containsEntry("clube", "Bahia");
+        assertThat(atleta("10088")).containsEntry("clube", "Bahia");
+    }
+
+    @Test
     void naReservaDaCotaOJobAdiaSemFalharEContinuaNoDiaSeguinte() {
         // Faltam 2 requisições para a reserva (100 - 20): dá para clubes e tabela, não para os elencos.
         jdbc.update("INSERT INTO api_cota (dia, requisicoes) VALUES (?, ?)", LocalDate.now(ZoneOffset.UTC),

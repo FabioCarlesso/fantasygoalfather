@@ -39,7 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>Partida remarcada: atualiza data, rodada, status e placar.</li>
  *   <li>Atleta transferido: muda de clube mantendo o mesmo registro (e o histórico ligado a ele).</li>
- *   <li>Atleta que saiu do elenco e não está em outro clube sincronizado: fica sem clube.</li>
+ *   <li>Atleta que saiu do elenco e não está em outro clube sincronizado: fica sem clube. Um elenco vazio
+ *   é tratado como falha do provedor e não tira ninguém do clube.</li>
  *   <li>Nome e posição de quem já existe não são sobrescritos (podem ter sido corrigidos pelo Cartola/ADMIN).</li>
  * </ul>
  */
@@ -104,6 +105,12 @@ class GravacaoCatalogo {
     @Transactional
     public int gravarElenco(Provedor provedor, ClubeExterno clubeExterno, List<AtletaExterno> elenco) {
         Clube clube = garantirClube(provedor, clubeExterno);
+        if (elenco.isEmpty()) {
+            // Elenco vazio é falha do provedor (entressafra, dado ainda não publicado), não um clube sem
+            // jogadores: não tira ninguém do clube.
+            log.warn("Elenco vazio para {} no provedor {}: atletas mantidos no clube", clube.getNome(), provedor);
+            return 0;
+        }
         Map<String, Posicao> posicoesPorCodigo = new HashMap<>();
         Set<Long> noElenco = new HashSet<>();
         for (AtletaExterno externo : elenco) {
