@@ -18,8 +18,8 @@
 | Escalação não alterada | Repete a da rodada anterior (com os mesmos atletas, mesmo que agora indisponíveis ou sem clube) | ✅ |
 | Escalação com atleta inválido (sem preço, fora do clube) | Atleta pontua 0; o restante vale | 🗳️ |
 | Escalar atleta indisponível (contundido, suspenso, nulo) | **Permitido.** Se o atleta não jogar, pontua 0 (sem substituição). O mercado mostra o status e um aviso, mas não bloqueia | ✅ decidido em 09/12/2026 |
-| Suspensão | Informada pela API-Football (`/injuries`, que lista também os suspensos). O sistema **não conta cartões** nem aplica regra própria de suspensão. O ADMIN pode corrigir | ✅ decidido em 09/12/2026 |
-| Status do atleta | Contundido e suspenso: automático via API-Football (`/injuries`). Provável/dúvida: manual (ADMIN), padrão "provável" | ✅ técnico |
+| Suspensão | **Calculada pelo sistema na consolidação, contando os cartões** (scouts CA/CV, incluindo correções do ADMIN). Vermelho: suspenso na rodada seguinte (os amarelos do jogo da expulsão não contam). Amarelos: ao atingir `amarelos_para_suspensao` (padrão **3**, como na Série A; configurável por temporada) desde a última suspensão por amarelos, suspenso na rodada seguinte, e a contagem recomeça do zero. O atleta aparece SUSPENSO no mercado da rodada seguinte e volta a provável depois de cumpri-la. O ADMIN pode corrigir (status manual prevalece) | ✅ decidido em 10/12/2026 |
+| Status do atleta | Contundido: automático via API-Football (`/injuries`, na abertura de cada rodada). Suspenso: automático, pela contagem de cartões na consolidação. Provável/dúvida: manual (ADMIN), padrão "provável". Status manual do ADMIN prevalece sobre o automático | ✅ técnico, revisto em 10/12/2026 |
 
 ### Esquemas (nº de atletas por posição)
 
@@ -121,4 +121,4 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 - [ ] Mata-mata: sim ou não, e formato
 - [ ] Critérios de desempate
 - [x] Atleta indisponível: pode escalar; se não jogar, pontua 0
-- [x] Suspensão: vem da API-Football, sem contagem de cartões no sistema
+- [x] Suspensão: contada pelo sistema pelos cartões (vermelho ou 3 amarelos), decidido em 10/12/2026 (substitui a decisão de 09/12/2026 de usar a API-Football)

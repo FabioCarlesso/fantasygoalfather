@@ -5,6 +5,7 @@ import com.fantasygoalfather.catalogo.StatusPartida;
 import com.fantasygoalfather.ingestao.QuotaGuard.Prioridade;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.text.Normalizer;
+import java.time.Duration;
 import java.time.MonthDay;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -78,6 +79,22 @@ public class ApiFootballProvider implements ProvedorDados {
     public List<PartidaExterna> partidas(int temporada) {
         JsonNode corpo = api.get("fixtures", Map.of("league", liga(), "season", String.valueOf(temporada)),
                 props.validade().tabela(), Prioridade.SINCRONIZACAO);
+        return partidas(corpo);
+    }
+
+    /**
+     * Partidas de uma rodada: {@code /fixtures?league=L&season=S&round=Regular Season - N}, uma requisição para
+     * as 10 partidas (status, data e placar), servida do cache enquanto tiver menos que {@code validade}. Usada
+     * pelo ciclo da rodada (#18) para saber quais partidas já terminaram sem esperar a sincronização diária.
+     */
+    public List<PartidaExterna> partidasDaRodada(int temporada, int rodada, Duration validade,
+            Prioridade prioridade) {
+        JsonNode corpo = api.get("fixtures", Map.of("league", liga(), "season", String.valueOf(temporada),
+                "round", "Regular Season - " + rodada), validade, prioridade);
+        return partidas(corpo).stream().filter(p -> p.rodada() == rodada).toList();
+    }
+
+    private List<PartidaExterna> partidas(JsonNode corpo) {
         List<PartidaExterna> partidas = new ArrayList<>();
         for (JsonNode item : corpo.path("response")) {
             JsonNode fixture = item.path("fixture");

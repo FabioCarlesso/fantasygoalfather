@@ -110,6 +110,8 @@ class RegrasSeedContraDocumentoTests {
         assertThat(atuais.config().minutosFechamentoMercado()).isEqualTo(1);
         assertThat(atuais.config().partidaForaDaJanela()).isEqualTo(PartidaForaDaJanela.INVALIDA);
         assertThat(atuais.config().bloquearIndisponivel()).isFalse();
+        // Suspensão por cartões (decidido em 10/12/2026): 3 amarelos, como na Série A.
+        assertThat(atuais.config().amarelosParaSuspensao()).isEqualTo(3);
     }
 
     /** Linhas de dados da primeira tabela Markdown depois do título, sem cabeçalho e separador. */

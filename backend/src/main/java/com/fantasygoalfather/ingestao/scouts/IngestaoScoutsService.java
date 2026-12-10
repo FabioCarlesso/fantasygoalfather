@@ -187,11 +187,19 @@ public class IngestaoScoutsService {
      * @throws RecursoNaoEncontradoException se a partida não existe
      */
     public ResultadoPartida ingerirPartida(long partidaId) {
+        return ingerirPartida(partidaId, Prioridade.SINCRONIZACAO);
+    }
+
+    /**
+     * Igual a {@link #ingerirPartida(long)}, com a prioridade da cota escolhida. O ciclo da rodada (#18) usa
+     * {@link Prioridade#CONSOLIDACAO}, que pode gastar a reserva.
+     */
+    public ResultadoPartida ingerirPartida(long partidaId, Prioridade prioridade) {
         if (!emExecucao.tryLock()) {
             return ResultadoPartida.de(partidaId, Situacao.IGNORADA, "Já existe uma ingestão de scouts em andamento");
         }
         try {
-            return processar(partidaId, Modo.INGERIR, Prioridade.SINCRONIZACAO, Orcamento.ilimitado());
+            return processar(partidaId, Modo.INGERIR, prioridade, Orcamento.ilimitado());
         } finally {
             emExecucao.unlock();
         }

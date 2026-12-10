@@ -119,6 +119,29 @@ app:
         cron: ${API_FOOTBALL_BACKFILL_CRON:-}
         # Requisições por dia (UTC) que o backfill pode gastar (a reserva da cota é respeitada à parte).
         orcamento-diario: ${API_FOOTBALL_BACKFILL_ORCAMENTO:80}
+  # Ciclo da rodada (#18): fechamento, apuração, consolidação e abertura da rodada seguinte. Ver backend/README.md.
+  ciclo:
+    # Liga os jobs agendados (os dois rodam sob a trava "ciclo-rodada" do ShedLock).
+    jobs-habilitados: ${APP_CICLO_JOBS:true}
+    # Job leve: fecha o mercado e inicia a apuração no horário (só consulta o banco).
+    intervalo-fechamento: ${APP_CICLO_INTERVALO_FECHAMENTO:1m}
+    # Job de apuração: status das partidas, scouts, parciais, consolidação e abertura da seguinte.
+    intervalo-apuracao: ${APP_CICLO_INTERVALO_APURACAO:15m}
+    atraso-inicial: 1m
+    # Ano da temporada do ciclo; vazio: a temporada marcada como atual (o replay de 2024, #26, usa 2024).
+    temporada: ${APP_CICLO_TEMPORADA:}
+    # Após o início de uma partida, quando conferir se ela terminou (1 requisição para a rodada inteira).
+    conferir-status-apos: 4h
+    # Validade do cache dessa consulta: no máximo 1 requisição por intervalo enquanto houver partida atrasada.
+    validade-status: ${APP_CICLO_VALIDADE_STATUS:1h}
+    # true: consolida só depois da confirmação dos scouts (~24 h após o início de cada partida).
+    aguardar-confirmacao: ${APP_CICLO_AGUARDAR_CONFIRMACAO:false}
+    # Alerta se a rodada não consolidar até esse tempo depois do início do último jogo válido.
+    alerta-atraso: 12h
+    # Sem rodada seguinte, a janela da rodada termina esse tempo depois do fechamento do mercado.
+    janela-maxima: 7d
+    # Trava presa no máximo isso se a instância morrer no meio do job.
+    trava-maxima: 30m
   # Alertas de falha de job, job atrasado, cota da API-Football e erro 500 (#12). Todos opcionais:
   # sem nenhum canal, os alertas só vão para o log (nível ERROR). Ver docs/OPERACAO.md.
   alertas:

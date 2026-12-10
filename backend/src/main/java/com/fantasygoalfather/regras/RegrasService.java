@@ -59,6 +59,9 @@ public class RegrasService {
         ConfigJogo config = config(catalogo.temporada(ano));
         config.atualizar(req.multiplicadorCapitao(), req.cartoletasIniciais(), req.minutosMinimosSg(),
                 req.minutosFechamentoMercado(), req.partidaForaDaJanela(), req.bloquearIndisponivel());
+        if (req.amarelosParaSuspensao() != null) {
+            config.definirAmarelosParaSuspensao(req.amarelosParaSuspensao());
+        }
         return ConfigDto.de(config);
     }
 
