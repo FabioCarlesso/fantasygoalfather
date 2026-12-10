@@ -67,6 +67,21 @@ public class ApiFootballCliente {
         return buscarNaApi(endpoint, parametros, chave, prioridade);
     }
 
+    /** Resposta guardada no cache bruto e quando foi buscada. */
+    public record Guardada(JsonNode corpo, Instant buscadoEm) {
+    }
+
+    /** Lê só do cache bruto, sem nunca chamar a API (ex.: reprocessar a conversão de scouts). */
+    public Optional<Guardada> doCache(String endpoint, Map<String, String> parametros) {
+        return cache.buscar(endpoint, canonico(parametros))
+                .map(e -> new Guardada(ler(e.corpo()), e.buscadoEm()));
+    }
+
+    /** Se há chave da API configurada (sem ela, nenhuma chamada real é feita). */
+    public boolean temChave() {
+        return props.temChave();
+    }
+
     private JsonNode buscarNaApi(String endpoint, Map<String, String> parametros, String chave, Prioridade prioridade) {
         ApiFootballProperties.Cota cota = props.cota();
         int tentativas = Math.max(1, cota.tentativas429());

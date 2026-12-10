@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
  * </ul>
  */
 @Service
-class GravacaoCatalogo {
+public class GravacaoCatalogo {
 
     private static final Logger log = LoggerFactory.getLogger(GravacaoCatalogo.class);
 
@@ -150,6 +150,45 @@ class GravacaoCatalogo {
             }
         }
         return noElenco.size();
+    }
+
+    /**
+     * Garante no catálogo os atletas que aparecem numa partida (ex.: estatísticas de {@code fixtures/players}),
+     * sem mexer nos que já existem: nem clube, nem nome, nem posição (a partida pode ser antiga e o atleta já
+     * ter se transferido). Os novos são criados no clube {@code idClubeExterno} (se mapeado), com a posição
+     * provisória informada, e mapeados como em {@link #gravarElenco}.
+     *
+     * @return id interno por id externo; quem não pôde ser criado (posição desconhecida) fica de fora
+     */
+    @Transactional
+    public Map<String, Long> garantirAtletas(Provedor provedor, String idClubeExterno, List<AtletaExterno> externos) {
+        Clube clube = idClubeExterno == null ? null
+                : mapeado(Entidade.CLUBE, provedor, idClubeExterno).flatMap(clubes::findById).orElse(null);
+        Map<String, Posicao> posicoesPorCodigo = new HashMap<>();
+        Map<String, Long> ids = new HashMap<>();
+        for (AtletaExterno externo : externos) {
+            Optional<Long> existente = mapeado(Entidade.ATLETA, provedor, externo.id())
+                    .filter(atletas::existsById);
+            if (existente.isPresent()) {
+                ids.put(externo.id(), existente.get());
+                continue;
+            }
+            Posicao posicao = externo.posicao() == null ? null
+                    : posicoesPorCodigo.computeIfAbsent(externo.posicao(), c -> posicoes.findByCodigo(c).orElse(null));
+            if (posicao == null) {
+                log.warn("Atleta {} ({}) não criado: posição desconhecida", externo.id(), externo.nome());
+                continue;
+            }
+            String nome = externo.nome() == null || externo.nome().isBlank()
+                    ? "Atleta " + externo.id() : externo.nome();
+            Atleta atleta = new Atleta(limitar(nome, 150), limitar(nome, 100), posicao, clube, StatusAtleta.PROVAVEL);
+            atleta.definirFoto(limitar(externo.fotoUrl(), 500));
+            atleta = atletas.save(atleta);
+            mapear(Entidade.ATLETA, atleta.getId(), provedor, externo.id());
+            log.info("Atleta {} ({}) criado a partir das estatísticas da partida", nome, externo.id());
+            ids.put(externo.id(), atleta.getId());
+        }
+        return ids;
     }
 
     private Clube garantirClube(Provedor provedor, ClubeExterno externo) {
