@@ -5,9 +5,16 @@ spring:
     username: ${PGUSER}
     password: ${PGPASSWORD}
     hikari:
-      maximum-pool-size: ${DB_POOL_SIZE:5}
+      # Pool pequeno (#47): poucos usuários simultâneos. Mantém 1 conexão ociosa.
+      maximum-pool-size: ${DB_POOL_SIZE:3}
+      minimum-idle: ${DB_POOL_MIN_IDLE:1}
 
 server:
+  tomcat:
+    threads:
+      # Menos threads, menos memória de pilha (#47); o padrão do Tomcat é 200.
+      max: ${TOMCAT_THREADS_MAX:20}
+      min-spare: ${TOMCAT_THREADS_MIN:2}
   servlet:
     session:
       cookie:

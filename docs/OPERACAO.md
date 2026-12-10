@@ -240,3 +240,45 @@ Use o [UptimeRobot](https://uptimerobot.com) (plano grátis, checagem a cada 5 m
 - [ ] Primeiro backup conferido no bucket e restauração ensaiada num banco descartável
 - [ ] Monitor de uptime em `/actuator/health` com alerta
 - [ ] Falha simulada de job em staging gerou alerta em menos de 5 min
+
+## 8. Memória da JVM
+
+No Railway a RAM é cobrada pelo uso, e sem limite a JVM cresce até perto do limite da réplica. Por
+isso a imagem do backend (`backend/Dockerfile`) e o perfil `prod` fixam limites explícitos (#47). Meta:
+até ~512 MB de RSS em regime normal.
+
+| Onde | Valor padrão | Para quê |
+|---|---|---|
+| `JAVA_OPTS` (imagem) | `-Xms64m -Xmx256m` | Heap mínimo e máximo |
+| | `-XX:+UseSerialGC` | Coletor simples; devolve memória ao SO mais fácil que o G1 |
+| | `-XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -Xss512k` | Metaspace, código JIT e pilha por thread |
+| | `-XX:+ExitOnOutOfMemoryError` | Sem memória, o processo cai e o Restart Policy sobe de novo |
+| `TOMCAT_THREADS_MAX` / `TOMCAT_THREADS_MIN` | `20` / `2` | Threads do Tomcat (o padrão do Tomcat é 200) |
+| `DB_POOL_SIZE` / `DB_POOL_MIN_IDLE` | `3` / `1` | Pool do Hikari. Fica ao menos 1 conexão ociosa |
+
+Medição local (`docker compose` com o backend em `mem_limit: 512m`, sincronização pelo cache,
+importação do Cartola e 300 requisições com 30 simultâneas): subida em ~20 s, RSS ~295 MB parado e
+~356 MB depois da carga, sem `OutOfMemoryError`. Com o `JAVA_OPTS` antigo
+(`-XX:MaxRAMPercentage=75`, réplica de 8 GB) foram ~374 MB parado e ~476 MB depois da mesma carga.
+
+### Como medir
+
+- **Railway → serviço `backend` → Metrics**: memória (RSS do container), média e pico das últimas 24 h.
+- **Heap e GC**: a JRE da imagem não traz `jcmd`. Acrescente `-Xlog:gc:stdout` ao `JAVA_OPTS`
+  temporariamente; cada coleta sai no log com o heap antes/depois (ex.: `Pause Young (Allocation Failure) 90M->40M(120M)`).
+  Tire a opção depois de medir.
+- **Falta de memória**: procure `OutOfMemoryError` nos logs (`@log.level:ERROR`) e reinícios do serviço.
+
+### Como ajustar sem novo build
+
+Todos os valores vêm de variáveis de ambiente do serviço `backend` no Railway; mudar a variável faz
+só um redeploy, sem rebuild da imagem.
+
+- **`JAVA_OPTS`** substitui **todas** as opções da JVM do `Dockerfile`. Copie a linha inteira e mude só o
+  que precisa, por exemplo `-Xmx384m` se a importação do Cartola ou a ingestão de scouts der
+  `OutOfMemoryError`.
+- **`TOMCAT_THREADS_MAX`**, **`TOMCAT_THREADS_MIN`**, **`DB_POOL_SIZE`** e **`DB_POOL_MIN_IDLE`** ajustam o
+  Tomcat e o Hikari (perfil `prod`). Não zere `DB_POOL_MIN_IDLE`: com o Serverless ligado no Railway o
+  backend precisa ficar acordado para os jobs `@Scheduled`.
+- **Replica Limit** (**Passo manual**): nas configurações do serviço `backend` (limites de recursos da réplica), limite a memória do
+  backend (ex.: 1 GB) como teto de segurança, acima do RSS esperado.

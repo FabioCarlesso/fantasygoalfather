@@ -50,7 +50,10 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `SPRING_PROFILES_ACTIVE`                                   | todos  | `local`                | Perfil ativo                                |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`  | local  | `localhost`, `5432`, `fantasy`... | Conexão com o Postgres local     |
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`   | prod   | — (`PGPORT`=5432)      | Injetadas pelo Postgres do Railway          |
-| `DB_POOL_SIZE`                                             | prod   | `5`                    | Tamanho do pool Hikari                      |
+| `DB_POOL_SIZE`                                             | prod   | `3`                    | Tamanho máximo do pool Hikari               |
+| `DB_POOL_MIN_IDLE`                                         | prod   | `1`                    | Conexões ociosas mantidas no pool Hikari    |
+| `TOMCAT_THREADS_MAX`, `TOMCAT_THREADS_MIN`                 | prod   | `20`, `2`              | Threads máximas e mínimas ociosas do Tomcat |
+| `JAVA_OPTS`                                                | imagem | ver `Dockerfile`       | Opções da JVM na imagem Docker (heap, GC...). Ver `docs/OPERACAO.md`, seção 8 |
 | `SPRINGDOC_ENABLED`                                        | prod   | `true`                 | Liga/desliga Swagger UI e `/v3/api-docs`    |
 | `APP_CORS_ALLOWED_ORIGINS`                                 | todos  | `http://localhost:5173,http://localhost:4173` | Origens autorizadas a chamar o backend direto (CORS) |
 | `APP_ADMIN_USUARIO`, `APP_ADMIN_SENHA`                     | todos  | vazio                  | Primeiro ADMIN (login com senha), criado na subida se a liga ainda não tem nenhum ADMIN. Só vale na criação |
