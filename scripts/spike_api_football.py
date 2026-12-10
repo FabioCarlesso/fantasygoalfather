@@ -102,8 +102,15 @@ class Cliente:
         return dados
 
 
-def para_scouts(est, gols_sofridos_time, posicao):
-    """Converte as estatísticas de um jogador (fixtures/players) nos scouts do Cartola. Ver docs/API-FOOTBALL.md."""
+POSICAO_DA_LETRA = {"G": "GOL", "D": "ZAG", "M": "MEI", "F": "ATA"}  # igual a ApiFootballProvider.posicao
+
+
+def para_scouts(est, gols_sofridos_time, posicao, posicao_catalogo=None, minutos_minimos_sg=1):
+    """Converte as estatísticas de um jogador (fixtures/players) nos scouts do Cartola. Ver docs/API-FOOTBALL.md.
+
+    `posicao` é a letra da API (G/D/M/F). `posicao_catalogo` (GOL/LAT/ZAG/MEI/ATA), quando conhecida, decide o SG
+    e o goleiro, como no ConversorScouts do backend. GC não sai daqui: vem de fixtures/events.
+    """
     g = lambda *ks: _dig(est, ks) or 0
     gols = g("goals", "total")
     chutes, no_gol = g("shots", "total"), g("shots", "on")
@@ -114,10 +121,11 @@ def para_scouts(est, gols_sofridos_time, posicao):
         "CA": g("cards", "yellow"), "CV": g("cards", "red"), "I": g("offsides"),
         "PS": g("penalty", "won"), "PC": g("penalty", "commited"), "PP": g("penalty", "missed"),
     }
-    if posicao == "G":
+    pos = posicao_catalogo or POSICAO_DA_LETRA.get((posicao or "").upper())
+    if pos == "GOL" or posicao == "G":
         sc.update({"DE": g("goals", "saves"), "GS": g("goals", "conceded"), "DP": g("penalty", "saved")})
     minutos = g("games", "minutes")
-    if posicao in ("G", "D") and minutos and gols_sofridos_time == 0:
+    if pos in ("GOL", "LAT", "ZAG") and minutos >= max(1, minutos_minimos_sg) and gols_sofridos_time == 0:
         sc["SG"] = 1
     return {k: v for k, v in sc.items() if v}
 
