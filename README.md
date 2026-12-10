@@ -12,6 +12,7 @@ A Globo anunciou o fim do Cartola em 09/12/2026. Estreia prevista: **rodada 1 do
 | [docs/REGRAS.md](docs/REGRAS.md) | Regras do jogo (pontuação, capitão, mercado, premiações) |
 | [docs/API-FOOTBALL.md](docs/API-FOOTBALL.md) | Fonte de dados e mapeamento de scouts |
 | [docs/design/](docs/design/README.md) | Identidade visual, tokens, componentes e fluxos |
+| [docs/OPERACAO.md](docs/OPERACAO.md) | Operação em produção: logs, alertas, backup/restauração e uptime |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Fluxo de branches, commits, PRs e padrões |
 | [scripts/README.md](scripts/README.md) | Arquivo da API do Cartola |
 
@@ -21,6 +22,7 @@ A Globo anunciou o fim do Cartola em 09/12/2026. Estreia prevista: **rodada 1 do
 backend/    Spring Boot 3.5 (Java 21) + PostgreSQL + Flyway
 frontend/   React 19 + Vite + TypeScript + Tailwind v4 (PWA)
 docs/       plano, roteiro, regras, design
+infra/      serviço cron de backup do Postgres (Railway)
 scripts/    arquivo do Cartola e spike da API-Football
 data/       dados baixados (fora do git)
 ```

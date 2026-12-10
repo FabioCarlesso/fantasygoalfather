@@ -23,3 +23,6 @@ app:
       espera429: 0s
     sincronizacao:
       cron: "-"
+  # Sem verificações agendadas nos testes: os testes chamam os verificadores direto.
+  observabilidade:
+    verificacoes-habilitadas: false

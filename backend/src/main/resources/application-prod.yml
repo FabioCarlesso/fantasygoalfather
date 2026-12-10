@@ -20,3 +20,13 @@ springdoc:
     enabled: ${SPRINGDOC_ENABLED:true}
   swagger-ui:
     enabled: ${SPRINGDOC_ENABLED:true}
+
+# Logs em JSON (formato ECS), um evento por linha, com os campos do MDC (job, execucao, rodada,
+# duracao_ms) no topo do JSON. Filtre no Railway por @job:sync-api-football, por exemplo.
+logging:
+  structured:
+    format:
+      console: ecs
+    ecs:
+      service:
+        environment: ${APP_ALERTAS_PREFIXO:producao}
