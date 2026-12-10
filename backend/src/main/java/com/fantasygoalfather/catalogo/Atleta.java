@@ -81,4 +81,9 @@ public class Atleta {
     public String getFotoUrl() {
         return fotoUrl;
     }
+
+    /** Corrige a posição (ex.: LAT ou ZAG a partir do arquivo do Cartola, onde a API só diz "Defender"). */
+    public void definirPosicao(Posicao posicao) {
+        this.posicao = posicao;
+    }
 }

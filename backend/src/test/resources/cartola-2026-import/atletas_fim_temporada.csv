@@ -1,0 +1,11 @@
+atleta_id,apelido,nome,clube_id,posicao_id,status_id,preco,media,variacao,pontos_ultima_rodada,jogos,total_G,total_A,total_FT,total_FD,total_FF,total_FS,total_PS,total_DS,total_SG,total_DE,total_DP,total_GS,total_CA,total_CV,total_GC,total_PP,total_PC,total_FC,total_I,total_V
+1001,Pedro,Pedro Guilherme Abreu dos Santos,262,5,7,18.5,7.12,0.84,11.2,30,18,4,10,15,12,20,1,5,0,0,0,0,3,0,0,1,0,12,15,0
+1002,Ayrton Lucas,Ayrton Lucas Dantas de Medeiros,262,2,7,9.1,4.3,-0.2,2.1,28,1,5,1,3,4,9,0,40,10,0,0,0,6,0,0,0,0,20,1,0
+1003,Léo Ortiz,Leonardo Rech Ortiz,262,3,7,8,4.05,0.1,5,32,2,0,0,2,3,6,0,35,12,0,0,0,7,1,0,0,1,25,0,0
+1004,Rossi,Agustín Federico Rossi,262,1,7,12.3,5.4,0.3,8,36,0,0,0,0,0,0,0,0,14,80,1,30,2,0,0,0,0,1,0,0
+1005,Filipe Luís,Filipe Luís Kasmirski,262,6,7,15,6.1,0.5,7,38,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,22
+2001,Flaco López,José Manuel López,275,5,7,13.2,5.8,1.1,9.4,31,12,3,6,9,10,14,0,6,0,0,0,0,4,0,0,0,0,18,9,0
+2002,Vitor,Vitor Reis Teixeira,275,4,6,3,1.2,0,0,4,0,0,0,0,1,0,0,2,0,0,0,0,0,0,0,0,0,1,0,0
+3001,Mycael,Mycael Pontes Moreira,293,1,7,6.5,3.9,-0.4,1,20,0,0,0,0,0,0,0,0,5,40,0,25,1,0,0,0,0,0,0,0
+4001,Lucas Barbosa,Lucas Barbosa Oliveira,280,5,7,7.7,3.6,0.2,4.5,25,5,2,3,6,7,10,0,3,0,0,0,0,2,0,0,0,0,9,4,0
+5001,Cano,Germán Ezequiel Cano,266,5,7,9.9,4.4,-0.8,0,22,7,1,3,5,6,8,0,1,0,0,0,0,3,0,0,1,0,10,12,0

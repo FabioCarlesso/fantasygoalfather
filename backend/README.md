@@ -57,6 +57,7 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | vazio (Google desligado) | OAuth client do Google. Opcional: sem ele só há login com usuário e senha |
 | `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN pelo Google, mesmo sem cadastro (separados por vírgula) |
 | `APP_URL_PUBLICA`                                          | todos  | vazio (origem da requisição) | Endereço do front usado nos links de ativação |
+| `APP_CARTOLA_CSV_DIR`                                      | todos  | `../data/cartola/2026/csv` | Diretório com `clubes.csv` e `atletas_fim_temporada.csv` do Cartola 2026 (relativo a `backend/`) |
 
 Veja também o `.env.example` na raiz.
 
@@ -81,6 +82,11 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
 | PUT | `/api/admin/regras/scouts/{codigo}` | ADMIN: altera descrição, peso e posições de um scout |
+| POST | `/api/admin/cartola-2026/importacao` | ADMIN: importa o arquivo do Cartola 2026 e roda o vínculo automático (ver abaixo) |
+| POST | `/api/admin/cartola-2026/vinculos/automatico` | ADMIN: roda o vínculo automático de novo, sem reler os CSVs |
+| GET | `/api/admin/cartola-2026/vinculos` | ADMIN: relatório do vínculo (números, clubes e pendentes) |
+| PUT/DELETE | `/api/admin/cartola-2026/atletas/{cartolaId}/vinculo` | ADMIN: vincula (`{"atletaId": 123}`) ou desvincula um atleta do Cartola |
+| PUT | `/api/admin/cartola-2026/clubes/{clubeCartolaId}/vinculo` | ADMIN: vincula um clube do Cartola a um clube do catálogo (`{"clubeId": 7}`) |
 
 **Paginação:** `?page=0&size=20&sort=campo,asc` (máximo de 200 por página). Resposta:
 `{"content": [...], "page": {"size", "number", "totalElements", "totalPages"}}`.
@@ -88,6 +94,36 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 **Regras:** os seeds da `V3__regras.sql` seguem `docs/REGRAS.md`, e o teste
 `RegrasSeedContraDocumentoTests` lê o documento e falha se os dois divergirem. Alterações feitas pelo ADMIN
 valem para os cálculos seguintes, sem deploy.
+
+## Arquivo do Cartola 2026 (#15)
+
+Os preços, médias, jogos e scouts acumulados do fim de 2026 (`atletas_fim_temporada.csv`) vão para a tabela
+`atleta_cartola_2026`, base dos preços iniciais de 2027. Cada atleta do Cartola é vinculado a um atleta do
+catálogo (o que a sincronização da API-Football criou).
+
+Como rodar (logado como ADMIN, por exemplo pelo Swagger em `/swagger-ui.html`):
+
+1. Restaure o arquivo em `data/cartola/2026` (ver [scripts/README.md](../scripts/README.md)) e suba o backend a
+   partir de `backend/` (ou aponte `APP_CARTOLA_CSV_DIR` para o diretório `csv/`).
+2. Sincronize clubes e elencos da API-Football, para haver atletas no catálogo a vincular.
+3. `POST /api/admin/cartola-2026/importacao` sem corpo lê os CSVs do diretório. Sem o arquivo no servidor
+   (ex.: produção), envie os dois arquivos em `multipart/form-data`, nas partes `clubes` e `atletas`.
+4. Confira `GET /api/admin/cartola-2026/vinculos` e resolva os pendentes.
+
+- **Idempotente:** rodar de novo atualiza as linhas pelo `atleta_id` do Cartola e preserva os vínculos
+  (automáticos e manuais). Só os pendentes passam de novo pelo vínculo automático.
+- **Vínculo automático:** primeiro o clube (nome por extenso conhecido da Série A 2026, nome do
+  `clubes.csv` ou sigla), gravado em `mapeamento_externo` (`CLUBE`, `CARTOLA`). Depois, dentro do clube, o
+  atleta pelo apelido ou nome normalizados (minúsculas, sem acentos); se não houver igualdade, aceita nomes
+  com pelo menos duas palavras na mesma ordem, com iniciais ("E. Brítez" ↔ "Emanuel Fermín Brítez"). Só
+  vincula quando o par é único nos dois sentidos; havendo mais de um candidato, desempata pela posição
+  (G/D/M/F). O vínculo fica em `atleta_cartola_2026.atleta_id` e em `mapeamento_externo` (`ATLETA`, `CARTOLA`).
+- **Posição:** ao vincular, a posição do atleta do catálogo passa a ser a do Cartola (corrige LAT × ZAG, que a
+  API-Football chama de "Defender").
+- **Pendentes:** `GET /api/admin/cartola-2026/vinculos` traz o percentual vinculado dos dois lados (do arquivo
+  e dos atletas do catálogo com clube, que é o critério de aceite de 90%), os atletas do Cartola pendentes com
+  o motivo (`CLUBE_SEM_VINCULO` ou `SEM_CORRESPONDENTE`) e os atletas do catálogo sem vínculo. Resolva com os
+  endpoints de vínculo manual de clube e de atleta e rode `POST .../vinculos/automatico`.
 
 ## Segurança e login (#9, #42)
 
