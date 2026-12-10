@@ -100,6 +100,8 @@ app:
       tabela: 20h
       elencos: 7d
       elencos-na-janela: 20h
+      # Desfalques (/injuries) da liga: 1 requisição por rodada, na abertura do mercado (#17).
+      lesoes: 20h
       # Janelas de transferência (MM-dd/MM-dd): elencos são buscados todo dia nesses períodos.
       janelas-transferencia: 01-01/03-31,07-01/08-31
     sincronizacao:

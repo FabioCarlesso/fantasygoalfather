@@ -42,6 +42,7 @@ A cota é **por conta**: dev, testes e produção dividem os mesmos 100 req/dia 
    | Liga e clubes | 1× por temporada |
    | Tabela da temporada (1 chamada) | 1× por dia (datas e status de jogos mudam) |
    | Elencos (`players/squads`, 1 por clube) | 1× por semana; diário só em janela de transferência |
+   | Desfalques (`injuries`, 1 para a liga) | 1× por rodada, na abertura do mercado (validade de 20 h) |
    | Estatísticas de partida **encerrada** | Uma vez ~2 h após o fim e uma confirmação no dia seguinte; depois é **imutável** |
    | Estatísticas de partida **em andamento** (parciais, #25) | A cada 15 min, só para jogos em andamento; só em produção, com plano pago |
 3. **Economia nos eventos.** `fixtures/events` só é necessário para gol contra (GC). Só se busca eventos quando `placar do time > soma de goals.total dos jogadores do time`, o que indica gol contra a favor. Isso corta ~90% das chamadas de eventos.
@@ -75,6 +76,7 @@ Recomendação: começar o backfill em segundo plano assim que #13 e #16 estiver
 | `GET /teams?league=71&season=S` | Clubes | #13 |
 | `GET /players/squads?team=T` | Elencos | #13 |
 | `GET /fixtures?league=71&season=S` | Tabela, datas, status e placar (`round=Regular Season - N`) | #13 |
+| `GET /injuries?league=71&season=S` | Desfalques da liga (lesão e suspensão) por partida: contundidos do mercado, 1× por rodada na abertura (cache de 20 h) | #17 |
 | `GET /fixtures/players?fixture=F` | Estatísticas por jogador na partida | #16 |
 | `GET /fixtures/events?fixture=F` | Gols (incluindo contra), cartões e substituições | #16 |
 

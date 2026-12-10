@@ -40,6 +40,10 @@ public class Atleta {
     @Column(nullable = false, length = 20)
     private StatusAtleta status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status_origem", nullable = false, length = 20)
+    private OrigemStatus statusOrigem = OrigemStatus.AUTOMATICO;
+
     @Column(name = "foto_url", length = 500)
     private String fotoUrl;
 
@@ -85,6 +89,22 @@ public class Atleta {
 
     public StatusAtleta getStatus() {
         return status;
+    }
+
+    public OrigemStatus getStatusOrigem() {
+        return statusOrigem;
+    }
+
+    /** Status definido pelo ADMIN: prevalece sobre o automático. */
+    public void definirStatusManual(StatusAtleta status) {
+        this.status = status;
+        this.statusOrigem = OrigemStatus.MANUAL;
+    }
+
+    /** Devolve o atleta ao status automático, a partir do padrão "provável". */
+    public void voltarAoStatusAutomatico() {
+        this.status = StatusAtleta.PROVAVEL;
+        this.statusOrigem = OrigemStatus.AUTOMATICO;
     }
 
     public String getFotoUrl() {
