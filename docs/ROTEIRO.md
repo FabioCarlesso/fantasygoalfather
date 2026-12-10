@@ -1,6 +1,6 @@
 # Roteiro de execução em ondas
 
-Roteiro do [plano](PLANO.md) quebrado em **34 issues**, agrupadas em **ondas** pelas dependências entre elas.
+Roteiro do [plano](PLANO.md) quebrado em **36 issues**, agrupadas em **ondas** pelas dependências entre elas.
 
 ## Como funciona o modelo de ondas
 
@@ -16,7 +16,7 @@ Roteiro do [plano](PLANO.md) quebrado em **34 issues**, agrupadas em **ondas** p
 | Onda | Data-alvo | Foco | Issues | Paralelismo máx. |
 |---|---|---|---|---|
 | **Onda 0 – Fundação** | 13/12/2026 | Bases independentes: esqueletos, design, backup urgente, spike de dados e regras do grupo | #1 #2 #3 #4 #5 #6 #35 | 7 |
-| **Onda 1 – Plataforma** | 19/12/2026 | CI, deploy, login, catálogo, regras configuráveis e layout responsivo | #7 #8 #9 #10 #11 #37 | 6 |
+| **Onda 1 – Plataforma** | 19/12/2026 | CI, deploy, login, catálogo, regras configuráveis, layout responsivo e gestão de usuários | #7 #8 #9 #10 #11 #37 #42 | 7 |
 | **Onda 2 – Integrações e motor** | 27/12/2026 | Sincronização com a API-Football, motor de pontuação, importação do Cartola e observabilidade | #12 #13 #14 #15 | 4 |
 | **Onda 3 – Scouts e mercado** | 03/01/2027 | Ingestão de scouts e API de mercado | #16 #17 | 2 |
 | **Onda 4 – Ciclo da rodada e escalação** | 10/01/2027 | Automação da rodada, escalação e validação da pontuação | #18 #19 #20 | 3 |
@@ -48,6 +48,7 @@ Roteiro do [plano](PLANO.md) quebrado em **34 issues**, agrupadas em **ondas** p
 | [#11](https://github.com/FabioCarlesso/fantasygoalfather/issues/11) | Criar tabela de regras de pontuação e configuração da liga | #1, #5 | 🟠 lançamento (folga 1) |
 | [#7](https://github.com/FabioCarlesso/fantasygoalfather/issues/7) | Configurar CI no GitHub Actions para backend e frontend | #1, #2 | ⚪ |
 | [#37](https://github.com/FabioCarlesso/fantasygoalfather/issues/37) | Criar o layout responsivo do app (celular e web) | #2, #35 | 🟠 lançamento (folga 3) |
+| [#42](https://github.com/FabioCarlesso/fantasygoalfather/issues/42) | Implementar login com usuário e senha, admin inicial e gestão de usuários | #9, #37 | 🟠 lançamento (folga 2) |
 
 ## Onda 2 – Integrações e motor (até 27/12/2026)
 
@@ -70,7 +71,7 @@ Roteiro do [plano](PLANO.md) quebrado em **34 issues**, agrupadas em **ondas** p
 | # | Issue | Depende de | Prioridade |
 |---|---|---|---|
 | [#18](https://github.com/FabioCarlesso/fantasygoalfather/issues/18) | Implementar o ciclo da rodada e os jobs agendados | #16, #14 | 🔴 caminho crítico |
-| [#19](https://github.com/FabioCarlesso/fantasygoalfather/issues/19) | Criar API de times e escalação com orçamento e capitão | #17, #9 | 🔴 caminho crítico |
+| [#19](https://github.com/FabioCarlesso/fantasygoalfather/issues/19) | Criar API de times e escalação com orçamento e capitão | #17, #9, #42 | 🔴 caminho crítico |
 | [#20](https://github.com/FabioCarlesso/fantasygoalfather/issues/20) | Validar a pontuação da API-Football contra o Cartola em temporada passada | #16, #14 | ⚪ |
 
 ## Onda 5 – Experiência do jogo (até 18/01/2027)
@@ -78,7 +79,7 @@ Roteiro do [plano](PLANO.md) quebrado em **34 issues**, agrupadas em **ondas** p
 | # | Issue | Depende de | Prioridade |
 |---|---|---|---|
 | [#21](https://github.com/FabioCarlesso/fantasygoalfather/issues/21) | Criar telas de mercado e escalação | #19, #35, #37 | 🔴 caminho crítico |
-| [#22](https://github.com/FabioCarlesso/fantasygoalfather/issues/22) | Criar painel administrativo da rodada e de scouts | #18, #9, #35 | 🔴 caminho crítico |
+| [#22](https://github.com/FabioCarlesso/fantasygoalfather/issues/22) | Criar painel administrativo da rodada e de scouts | #18, #9, #35, #42 | 🔴 caminho crítico |
 | [#23](https://github.com/FabioCarlesso/fantasygoalfather/issues/23) | Implementar a valorização de preços após cada rodada | #18, #17 | 🔴 caminho crítico |
 | [#24](https://github.com/FabioCarlesso/fantasygoalfather/issues/24) | Criar liga de pontos corridos com ranking da rodada e geral | #19, #18, #35, #37 | 🔴 caminho crítico |
 | [#25](https://github.com/FabioCarlesso/fantasygoalfather/issues/25) | Exibir parciais ao vivo durante a rodada | #18, #19, #35, #37 | 🔴 caminho crítico |
@@ -131,6 +132,7 @@ flowchart LR
     I10["#10 catalogo"]
     I11["#11 regras-config"]
     I37["#37 layout-responsivo"]
+    I42["#42 login-local"]
   end
   subgraph O2["Onda 2 – Integrações e motor"]
     I12["#12 observabilidade"]
@@ -179,6 +181,8 @@ flowchart LR
   I1 --> I9
   I2 --> I9
   I35 --> I9
+  I9 --> I42
+  I37 --> I42
   I1 --> I10
   I1 --> I11
   I5 --> I11
@@ -195,6 +199,7 @@ flowchart LR
   I14 --> I18
   I17 --> I19
   I9 --> I19
+  I42 --> I19
   I16 --> I20
   I14 --> I20
   I19 --> I21
@@ -202,6 +207,7 @@ flowchart LR
   I37 --> I21
   I18 --> I22
   I9 --> I22
+  I42 --> I22
   I35 --> I22
   I18 --> I23
   I17 --> I23
@@ -246,9 +252,11 @@ As issues #1 (esqueleto do backend) e #10 (catálogo) são o gargalo inicial: tu
 
 - **Trilha backend/dados:** #1 → #10 → #13 → #16 → #18
 - **Trilha regras/mercado:** #5 → #11 → #14 → #15 → #17 → #19
-- **Trilha design/front/infra:** #35 → #2 → #37 → #8 → #7 → #9 → #12 → #21
+- **Trilha design/front/infra:** #35 → #2 → #37 → #8 → #7 → #9 → #42 → #12 → #21
 - **Onda 5** é a mais larga (5 issues em paralelo): todas as trilhas convergem para liga, admin, valorização, parciais e telas.
 
 > **09/12/2026, após o protótipo da #35:** entrou a #37 (layout responsivo, onda 1, folga 3), que passa a ser dependência de #21, #24 e #25. Os escopos de #5, #7, #8, #11, #17, #18, #19, #21, #22, #24 e #25 foram atualizados. As ondas e o caminho crítico não mudaram.
+
+> **10/12/2026, após o deploy no Railway:** entrou a #42 (login com usuário e senha, admin inicial e gestão de usuários, onda 1, folga 2), porque nem todos do grupo têm Gmail e o login só pelo Google travava o acesso em produção. Ela depende de #9 e #37 e passa a ser dependência de #19 e #22. Fica na onda 1, e não na 2, por urgência: as duas dependências já estão fechadas. As ondas e o caminho crítico não mudaram.
 
 > Gerado a partir das dependências das issues. Se uma dependência mudar, atualize a issue e este documento.
