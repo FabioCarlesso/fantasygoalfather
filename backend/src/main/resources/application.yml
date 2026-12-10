@@ -131,8 +131,14 @@ app:
       token: ${APP_ALERTAS_TELEGRAM_TOKEN:}
       chat-id: ${APP_ALERTAS_TELEGRAM_CHAT_ID:}
   observabilidade:
-    # Verificação a cada 5 min dos jobs atrasados e da cota (desligada nos testes).
+    # Verificação periódica dos jobs atrasados e da cota (desligada nos testes).
     verificacoes-habilitadas: ${APP_OBSERVABILIDADE_VERIFICACOES:true}
+    # Intervalo entre as verificações (do fim de uma ao início da próxima), ex. 5m, 30m, 2h ou PT5M.
+    # Precisa ser positivo. Intervalo longo atrasa o alerta de cota e pode deixar o backend dormir no
+    # Serverless do Railway (e aí os @Scheduled não rodam). Ver docs/OPERACAO.md, seção 4.
+    intervalo-verificacoes: ${APP_OBSERVABILIDADE_INTERVALO:5m}
+    # Espera entre a subida do app e a primeira verificação (0s ou mais).
+    atraso-inicial-verificacoes: ${APP_OBSERVABILIDADE_ATRASO_INICIAL:1m}
     # Alerta (uma vez por dia) ao atingir este percentual da cota diária da API-Football.
     cota-alerta-percentual: ${APP_ALERTAS_COTA_PERCENTUAL:80}
     # Intervalo máximo entre duas execuções de cada job; passou disso sem iniciar, sai um alerta.

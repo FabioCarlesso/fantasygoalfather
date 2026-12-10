@@ -48,7 +48,7 @@ monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));   // alerta 
   duração e erro), gravada em transação própria.
 - **Falha:** o erro é registrado, o alerta sai **na hora** (envio síncrono, timeout de 5 s) e a exceção é
   relançada.
-- **Não rodou no horário:** a cada 5 min o backend confere os jobs com agenda registrada (no código, como
+- **Não rodou no horário:** a cada 5 min (configurável, ver seção 4) o backend confere os jobs com agenda registrada (no código, como
   acima, ou em `app.observabilidade.jobs.<job>: 26h`). Se o último início é mais antigo que o intervalo
   máximo, sai um alerta, uma vez por atraso. Um job que nunca rodou conta a partir da subida do app.
 - **Erro 500 na API:** exceção não tratada gera alerta, no máximo um por tipo de exceção por hora.
@@ -68,7 +68,9 @@ mensagem `ALERTA: ...`):
 | `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | Bot do Telegram |
 | `APP_ALERTAS_PREFIXO` | Texto no início do alerta, para saber o ambiente (padrão `goalfather`) |
 | `APP_ALERTAS_COTA_PERCENTUAL` | Percentual da cota da API-Football que dispara o alerta (padrão `80`) |
-| `APP_OBSERVABILIDADE_VERIFICACOES` | `false` desliga as verificações a cada 5 min (padrão `true`) |
+| `APP_OBSERVABILIDADE_VERIFICACOES` | `false` desliga as verificações periódicas, qualquer que seja o intervalo (padrão `true`) |
+| `APP_OBSERVABILIDADE_INTERVALO` | Intervalo entre as verificações (padrão `5m`). Ver seção 4 |
+| `APP_OBSERVABILIDADE_ATRASO_INICIAL` | Espera entre a subida e a primeira verificação (padrão `1m`; `0s` é permitido) |
 
 **Passo manual (Discord):** no servidor do grupo, crie um canal (ex.: `#goalfather-alertas`) →
 *Editar canal* → *Integrações* → *Webhooks* → *Novo webhook* → *Copiar URL do webhook*. Cole em
@@ -93,6 +95,40 @@ com o contador diário da tabela `api_cota`. Sem implementação no contexto, a 
   `percentual`).
 - A cada 5 min o backend confere: ao atingir 80% sai **um** alerta por dia (o dia da cota vira à
   meia-noite UTC). O controle fica na tabela `alerta_enviado`, então não se repete após um redeploy.
+
+### Intervalo das verificações
+
+As verificações de cota e de jobs atrasados (seção 2) rodam juntas, por padrão a cada 5 min, começando 1 min
+após a subida. Para mudar sem novo build, defina no serviço `backend`:
+
+- `APP_OBSERVABILIDADE_INTERVALO` (`app.observabilidade.intervalo-verificacoes`, padrão `5m`): tempo entre o fim
+  de uma verificação e o início da próxima. Aceita `30s`, `15m`, `2h` ou ISO-8601 (`PT15M`).
+- `APP_OBSERVABILIDADE_ATRASO_INICIAL` (`app.observabilidade.atraso-inicial-verificacoes`, padrão `1m`): espera
+  até a primeira verificação.
+
+Intervalo zero ou negativo (ou atraso inicial negativo) impede a subida, com a mensagem indicando a variável.
+Com `APP_OBSERVABILIDADE_VERIFICACOES=false` nada é verificado, qualquer que seja o intervalo.
+
+Orientação de valores (Serverless ligado em todos os serviços, ver #48):
+
+| Fase | Intervalo | Por quê |
+|---|---|---|
+| Antes do lançamento, sem uso real | até `2h` | Aceitável se o atraso do alerta de cota for tolerável |
+| Uso normal | `30m` no máximo | Limite recomendado para produção |
+| Mercado aberto e rodadas | `5m` (padrão) | Alerta de cota a tempo de agir |
+
+Efeito do valor escolhido:
+
+- **Alerta de cota:** pode chegar até um intervalo depois de a cota passar de 80%. No plano grátis, uma
+  sincronização ou um backfill pode gastar o resto da cota nesse tempo.
+- **Alerta de job atrasado:** perde pouco, porque a sincronização diária só é considerada atrasada após 26 h.
+- **Serverless do Railway:** a verificação a cada 5 min provavelmente é o que mantém o backend acordado. Com
+  um intervalo longo (horas), ele tende a dormir, e enquanto dorme os jobs `@Scheduled` (sincronização das 6h,
+  ingestão de scouts) **não rodam**. O Postgres também dorme mais, e cada verificação o acorda com as conexões
+  do pool mortas (`Failed to validate connection` no log).
+- **Ao aumentar o intervalo:** no dia seguinte, confira se o `backend` aparece como *Sleeping* no painel e se a
+  sincronização das 6h rodou (`GET /api/admin/observabilidade`). Se dormiu e o job não rodou, volte para `30m`
+  ou menos.
 
 ## 5. Backup diário do Postgres
 
@@ -204,3 +240,100 @@ Use o [UptimeRobot](https://uptimerobot.com) (plano grátis, checagem a cada 5 m
 - [ ] Primeiro backup conferido no bucket e restauração ensaiada num banco descartável
 - [ ] Monitor de uptime em `/actuator/health` com alerta
 - [ ] Falha simulada de job em staging gerou alerta em menos de 5 min
+- [ ] Limite de gasto do workspace e tetos de memória dos serviços conferidos (seção 9)
+
+## 8. Memória da JVM
+
+No Railway a RAM é cobrada pelo uso, e sem limite a JVM cresce até perto do limite da réplica. Por
+isso a imagem do backend (`backend/Dockerfile`) e o perfil `prod` fixam limites explícitos (#47). Meta:
+até ~512 MB de RSS em regime normal.
+
+| Onde | Valor padrão | Para quê |
+|---|---|---|
+| `JAVA_OPTS` (imagem) | `-Xms64m -Xmx256m` | Heap mínimo e máximo |
+| | `-XX:+UseSerialGC` | Coletor simples; devolve memória ao SO mais fácil que o G1 |
+| | `-XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -Xss512k` | Metaspace, código JIT e pilha por thread |
+| | `-XX:+ExitOnOutOfMemoryError` | Sem memória, o processo cai e o Restart Policy sobe de novo |
+| `TOMCAT_THREADS_MAX` / `TOMCAT_THREADS_MIN` | `20` / `2` | Threads do Tomcat (o padrão do Tomcat é 200) |
+| `DB_POOL_SIZE` / `DB_POOL_MIN_IDLE` | `3` / `1` | Pool do Hikari. Fica ao menos 1 conexão ociosa |
+
+Medição local (`docker compose` com o backend em `mem_limit: 512m`, sincronização pelo cache,
+importação do Cartola e 300 requisições com 30 simultâneas): subida em ~20 s, RSS ~295 MB parado e
+~356 MB depois da carga, sem `OutOfMemoryError`. Com o `JAVA_OPTS` antigo
+(`-XX:MaxRAMPercentage=75`, réplica de 8 GB) foram ~374 MB parado e ~476 MB depois da mesma carga.
+
+### Como medir
+
+- **Railway → serviço `backend` → Metrics**: memória (RSS do container), média e pico das últimas 24 h.
+- **Heap e GC**: a JRE da imagem não traz `jcmd`. Acrescente `-Xlog:gc:stdout` ao `JAVA_OPTS`
+  temporariamente; cada coleta sai no log com o heap antes/depois (ex.: `Pause Young (Allocation Failure) 90M->40M(120M)`).
+  Tire a opção depois de medir.
+- **Falta de memória**: procure `OutOfMemoryError` nos logs (`@log.level:ERROR`) e reinícios do serviço.
+- **Code cache cheio**: se aparecer `CodeCache is full. Compiler has been disabled` no log, o JIT para de
+  compilar e o backend fica lento. Suba `-XX:ReservedCodeCacheSize` (ex.: `96m`) pelo `JAVA_OPTS`.
+
+### Como ajustar sem novo build
+
+Todos os valores vêm de variáveis de ambiente do serviço `backend` no Railway; mudar a variável faz
+só um redeploy, sem rebuild da imagem.
+
+- **`JAVA_OPTS`** substitui **todas** as opções da JVM do `Dockerfile`. Copie a linha inteira e mude só o
+  que precisa, por exemplo `-Xmx384m` se a importação do Cartola ou a ingestão de scouts der
+  `OutOfMemoryError`.
+- **`TOMCAT_THREADS_MAX`**, **`TOMCAT_THREADS_MIN`**, **`DB_POOL_SIZE`** e **`DB_POOL_MIN_IDLE`** ajustam o
+  Tomcat e o Hikari (perfil `prod`). Não zere `DB_POOL_MIN_IDLE`: com o Serverless ligado no Railway o
+  backend precisa ficar acordado para os jobs `@Scheduled`.
+- **Replica Limit** (**Passo manual**): em *backend → Settings → Scale → Replica Limits*, limite a memória
+  do backend a 1 GB como teto de segurança, acima do RSS esperado (ver seção 9).
+
+## 9. Custos no Railway
+
+Plano **Hobby**: US$ 5/mês com US$ 5 de uso incluso. RAM, CPU, volume e egress são cobrados pelo uso
+real, por minuto (em 10/12/2026: RAM US$ 0,000231 por GB·min, ~US$ 10 por GB/mês; CPU US$ 0,000463 por
+vCPU·min). O teto de memória de um serviço **não** é cobrado: ele só limita até onde o uso pode ir. Quem
+pesa na conta é a RAM do backend (~85% do custo do projeto antes da seção 8).
+
+### Limite de gasto (**Passo manual**)
+
+Em *Workspace → Usage → Update limits*:
+
+| Limite | Valor | Efeito |
+|---|---|---|
+| Hard limit (compute) | US$ 10 | **Para todos os recursos do workspace**, inclusive os outros projetos da conta |
+| Email alert (compute) | US$ 5 | E-mail ao passar do uso incluso no Hobby |
+
+### Tetos de memória por serviço (**Passo manual**)
+
+Em *serviço → Settings → Scale → Replica Limits* (o mínimo é 0,5 GB; cada mudança faz um redeploy):
+
+| Serviço | Teto | Uso típico |
+|---|---|---|
+| `backend` | 1 GB (depois do deploy da seção 8) | ~300–360 MB com os limites da seção 8 |
+| `Postgres` | 1 GB | ~65 MB |
+| `frontend` | 0,5 GB | ~10 MB (nginx) |
+
+Não aplique o teto de 1 GB no backend antes dos limites da seção 8: com o `JAVA_OPTS` antigo ele chegava
+perto de 1 GB e seria morto por falta de memória.
+
+### Serverless
+
+Decisão de 10/12/2026: **Serverless ligado nos três serviços** enquanto não há uso real (ver #48).
+
+- **frontend**: dorme quando ninguém acessa; a primeira visita demora um pouco mais.
+- **backend**: na prática não dorme. A verificação da seção 4 a cada 5 min gera tráfego de saída e,
+  provavelmente, é o que o mantém acordado (o pool do Hikari sozinho talvez não baste: o Postgres dormiu
+  mesmo com o pool conectado). Se passar a dormir (intervalo longo, `DB_POOL_MIN_IDLE=0`), os jobs
+  `@Scheduled` (sincronização das 6h, scouts) não rodam.
+- **Postgres**: dorme sem tráfego e derruba as conexões do backend
+  (`HikariPool-1 - Failed to validate connection ... This connection has been closed`). O Hikari
+  recupera sozinho, mas uma requisição ou job em andamento nesse momento pode falhar. Se isso acontecer,
+  desligue o Serverless só no Postgres.
+- Um monitor de uptime (seção 6) acessando o app a cada 5 min mantém frontend e backend acordados.
+
+Rever essa decisão na abertura do mercado e das rodadas.
+
+### Como acompanhar
+
+*Workspace → Usage → fantasygoalfather → View Cost by Service* mostra RAM, CPU, egress e volume
+acumulados por serviço. Compare o custo diário antes e depois de cada ajuste; a meta é o projeto ficar
+abaixo de US$ 5/mês.

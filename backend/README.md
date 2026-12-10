@@ -50,7 +50,10 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `SPRING_PROFILES_ACTIVE`                                   | todos  | `local`                | Perfil ativo                                |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`  | local  | `localhost`, `5432`, `fantasy`... | Conexão com o Postgres local     |
 | `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`   | prod   | — (`PGPORT`=5432)      | Injetadas pelo Postgres do Railway          |
-| `DB_POOL_SIZE`                                             | prod   | `5`                    | Tamanho do pool Hikari                      |
+| `DB_POOL_SIZE`                                             | prod   | `3`                    | Tamanho máximo do pool Hikari               |
+| `DB_POOL_MIN_IDLE`                                         | prod   | `1`                    | Conexões ociosas mantidas no pool Hikari    |
+| `TOMCAT_THREADS_MAX`, `TOMCAT_THREADS_MIN`                 | prod   | `20`, `2`              | Threads máximas e mínimas ociosas do Tomcat |
+| `JAVA_OPTS`                                                | imagem | ver `Dockerfile`       | Opções da JVM na imagem Docker (heap, GC...). Ver `docs/OPERACAO.md`, seção 8 |
 | `SPRINGDOC_ENABLED`                                        | prod   | `true`                 | Liga/desliga Swagger UI e `/v3/api-docs`    |
 | `APP_CORS_ALLOWED_ORIGINS`                                 | todos  | `http://localhost:5173,http://localhost:4173` | Origens autorizadas a chamar o backend direto (CORS) |
 | `APP_ADMIN_USUARIO`, `APP_ADMIN_SENHA`                     | todos  | vazio                  | Primeiro ADMIN (login com senha), criado na subida se a liga ainda não tem nenhum ADMIN. Só vale na criação |
@@ -69,7 +72,9 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | todos | vazio (só log)        | Bot do Telegram para os alertas |
 | `APP_ALERTAS_PREFIXO`                                      | todos  | `goalfather`           | Prefixo dos alertas (identifica o ambiente) |
 | `APP_ALERTAS_COTA_PERCENTUAL`                              | todos  | `80`                   | Percentual da cota diária da API-Football que dispara o alerta |
-| `APP_OBSERVABILIDADE_VERIFICACOES`                         | todos  | `true`                 | Verificação a cada 5 min de jobs atrasados e da cota |
+| `APP_OBSERVABILIDADE_VERIFICACOES`                         | todos  | `true`                 | Verificação periódica de jobs atrasados e da cota |
+| `APP_OBSERVABILIDADE_INTERVALO`                            | todos  | `5m`                   | Intervalo entre as verificações (`15m`, `2h` ou `PT15M`; precisa ser positivo). Ver `docs/OPERACAO.md`, seção 4 |
+| `APP_OBSERVABILIDADE_ATRASO_INICIAL`                       | todos  | `1m`                   | Espera entre a subida e a primeira verificação (`0s` ou mais) |
 
 Veja também o `.env.example` na raiz.
 
@@ -343,7 +348,7 @@ Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
   canal configurado o app sobe normalmente. Exceções não tratadas na API (500) também geram alerta, no
   máximo um por tipo por hora.
 - **Cota da API-Football:** o `QuotaGuard` (#13) implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
-  A cada 5 min, ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
+  A cada verificação (padrão 5 min, `app.observabilidade.intervalo-verificacoes`), ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
 - A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h; o backfill de
   scouts (`backfill-scouts`) também, quando ligado.
 - `@EnableScheduling` fica em `config.AgendamentoConfig`; o perfil `test` desliga as verificações agendadas.
