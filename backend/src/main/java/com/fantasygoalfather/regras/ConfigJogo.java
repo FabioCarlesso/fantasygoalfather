@@ -36,6 +36,10 @@ public class ConfigJogo {
     @Column(name = "bloquear_indisponivel", nullable = false)
     private boolean bloquearIndisponivel;
 
+    /** Amarelos acumulados que suspendem o atleta para a rodada seguinte (CV sempre suspende). */
+    @Column(name = "amarelos_para_suspensao", nullable = false)
+    private Integer amarelosParaSuspensao = 3;
+
     protected ConfigJogo() {
     }
 
@@ -48,6 +52,10 @@ public class ConfigJogo {
         this.minutosFechamentoMercado = minutosFechamentoMercado;
         this.partidaForaDaJanela = partidaForaDaJanela;
         this.bloquearIndisponivel = bloquearIndisponivel;
+    }
+
+    public void definirAmarelosParaSuspensao(Integer amarelosParaSuspensao) {
+        this.amarelosParaSuspensao = amarelosParaSuspensao;
     }
 
     public Long getTemporadaId() {
@@ -76,5 +84,9 @@ public class ConfigJogo {
 
     public boolean isBloquearIndisponivel() {
         return bloquearIndisponivel;
+    }
+
+    public Integer getAmarelosParaSuspensao() {
+        return amarelosParaSuspensao;
     }
 }

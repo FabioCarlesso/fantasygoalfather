@@ -25,12 +25,13 @@ public final class RegrasDtos {
 
     public record ConfigDto(BigDecimal multiplicadorCapitao, BigDecimal cartoletasIniciais, Integer minutosMinimosSg,
             Integer minutosFechamentoMercado, PartidaForaDaJanela partidaForaDaJanela,
-            boolean bloquearIndisponivel) {
+            boolean bloquearIndisponivel, Integer amarelosParaSuspensao) {
 
         static ConfigDto de(ConfigJogo config) {
             return new ConfigDto(config.getMultiplicadorCapitao(), config.getCartoletasIniciais(),
                     config.getMinutosMinimosSg(), config.getMinutosFechamentoMercado(),
-                    config.getPartidaForaDaJanela(), config.isBloquearIndisponivel());
+                    config.getPartidaForaDaJanela(), config.isBloquearIndisponivel(),
+                    config.getAmarelosParaSuspensao());
         }
     }
 
@@ -56,7 +57,9 @@ public final class RegrasDtos {
             @NotNull @Min(0) @Max(120) Integer minutosMinimosSg,
             @NotNull @Min(0) @Max(1440) Integer minutosFechamentoMercado,
             @NotNull PartidaForaDaJanela partidaForaDaJanela,
-            @NotNull Boolean bloquearIndisponivel) {
+            @NotNull Boolean bloquearIndisponivel,
+            // Opcional: omitido mantém o valor atual.
+            @Min(1) @Max(10) Integer amarelosParaSuspensao) {
     }
 
     public record AtualizarScoutRequest(
