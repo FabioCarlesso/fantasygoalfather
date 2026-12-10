@@ -88,7 +88,9 @@ Entram na soma todos os jogadores do clube que pontuaram na partida, inclusive q
 | Fórmula | `variação = k × (pontos − limiar × preço)`, limitada a ±X, com preço mínimo | 🗳️ |
 | Capitão na valorização | Não conta (só os pontos do atleta) | ✅ |
 | Atleta que não jogou | Preço não muda | ✅ |
-| Preço inicial | Preço final de 2026 para quem continua; faixa por posição para os novos | 🗳️ |
+| Preço inicial | Preço final de 2026 (com média e jogos) para quem continua; para os novos, a faixa da posição: GOL C$ 5,11 · LAT C$ 4,35 · ZAG C$ 4,27 · MEI C$ 3,27 · ATA C$ 3,12 · TEC C$ 8,72, com média 0. A faixa é o percentil 25 do preço final de 2026 da posição entre os atletas que jogaram; configurável por temporada | 🗳️ |
+
+Com os preços finais de 2026, um time de atletas de preço mediano custa de C$ 57,60 a C$ 61,14 conforme o esquema (todos os atletas do arquivo), até C$ 68,00 entre os que jogaram e até C$ 80,66 entre os prováveis: sempre dentro das C$ 100,00. Um time do top 10% custa de C$ 104 a C$ 119, então não dá para escalar só os mais caros.
 
 `k`, `limiar` e `X` serão calibrados com dados históricos (#23) e trazidos ao grupo antes da rodada 1.
 

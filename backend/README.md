@@ -89,6 +89,8 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET | `/api/rodadas/{numero}/partidas` | Partidas da rodada (paginado) |
 | GET | `/api/clubes` | Clubes (paginado) |
 | GET | `/api/atletas?clube=&posicao=&status=` | Atletas com filtros opcionais (paginado) |
+| GET | `/api/mercado?posicao=&clube=&status=&precoMin=&precoMax=&rodada=` | Atletas com preço da rodada (paginado; padrão `sort=preco,desc`). Ver "Mercado" abaixo |
+| GET | `/api/mercado/status` | Rodada atual, status, se está aberto e horário de fechamento do mercado |
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
 | PUT | `/api/admin/regras/scouts/{codigo}` | ADMIN: altera descrição, peso e posições de um scout |
@@ -134,6 +136,58 @@ Como rodar (logado como ADMIN, por exemplo pelo Swagger em `/swagger-ui.html`):
   e dos atletas do catálogo com clube, que é o critério de aceite de 90%), os atletas do Cartola pendentes com
   o motivo (`CLUBE_SEM_VINCULO` ou `SEM_CORRESPONDENTE`) e os atletas do catálogo sem vínculo. Resolva com os
   endpoints de vínculo manual de clube e de atleta e rode `POST .../vinculos/automatico`.
+
+## Mercado (#17)
+
+Pacote `mercado`. Preço, variação, média, jogos e pontos de cada atleta por rodada ficam em `atleta_rodada`
+(única por atleta × rodada): a linha da rodada N tem o preço para comprar na rodada N, a variação em relação à
+anterior, a média e os jogos acumulados até a rodada anterior e, depois da consolidação (#18), os pontos feitos
+na rodada N. A valorização (#23) cria a linha da rodada seguinte.
+
+- **`GET /api/mercado`** (logado): atletas **com clube** e preço, numa única consulta com joins (sem N+1) e o
+  total pela mesma consulta (`COUNT(*) OVER ()`). Filtros combináveis: `posicao` (código), `clube` (ID), `status`,
+  `precoMin` e `precoMax`. Ordenação `?sort=campo,dir` (pode repetir): `preco`, `variacao`, `media`, `jogos`,
+  `pontos` (última pontuação), `nome`, `clube`, `posicao`, `status`; desempata por apelido. Campo desconhecido: 400.
+  Paginação como no catálogo (máximo de 200 por página). Cada item traz `preco`, `variacao`, `media`, `jogos`,
+  `ultimaPontuacao` (pontos na rodada anterior), `status` + `statusOrigem`, o clube e o `confronto` da rodada
+  (`adversario`, `mandante`, `dataHora`). Padrão: rodada atual (a primeira não consolidada); `?rodada=N` escolhe
+  outra. Se a rodada ainda não tem preços (valorização pendente), valem os da última rodada anterior que tem.
+- **`GET /api/mercado/status`** (logado): `temporada`, `rodada`, `status` da rodada, `aberto` (ABERTO e antes do
+  fechamento), `fechamentoMercado` e `agora` (relógio do servidor, para a contagem regressiva). Sem horário
+  gravado na rodada, o fechamento é calculado (`fechamentoCalculado: true`): `minutos_fechamento_mercado` (config
+  do jogo) antes do 1º jogo válido da rodada (adiados e cancelados não contam), como em `docs/REGRAS.md` §4.
+- **Preços iniciais** (`POST /api/admin/mercado/precos-iniciais`): preço da rodada 1 para todos os atletas com
+  clube. Quem está vinculado ao arquivo do Cartola 2026 (#15) entra com o preço final, a média e os jogos de lá;
+  os novos, com o preço da **faixa da posição** (`faixa_preco_inicial`, por temporada), média 0 e 0 jogos.
+  Idempotente (um `INSERT ... ON CONFLICT`): rodar de novo atualiza as mesmas linhas e dá preço a quem foi
+  vinculado ou ganhou clube depois. Só com o mercado da rodada 1 aberto (409 depois). A resposta traz o custo de
+  um time de medianos em cada esquema (`timeMediano`) e se cabe nas cartoletas iniciais.
+- **Faixa padrão** (seed da `V10__mercado.sql`): percentil 25 do preço final de 2026 da posição entre os atletas
+  com pelo menos 1 jogo (`atletas_fim_temporada.csv`): GOL 5,11 · LAT 4,35 · ZAG 4,27 · MEI 3,27 · ATA 3,12 ·
+  TEC 8,72. O novato entra barato, mas acima do piso de C$ 1 de quem não jogou. Com o arquivo real, um time de
+  medianos custa C$ 57,60–61,14 (todos os atletas), até C$ 68,00 (quem jogou) e até C$ 80,66 (só prováveis),
+  sempre abaixo das C$ 100; o top 10% custa C$ 104–119. Editável pelo ADMIN.
+- **Status** (`atleta.status` + `atleta.status_origem`): o status vale para o mercado aberto (só há um por vez),
+  por isso fica no atleta e não por rodada. `AUTOMATICO` é o padrão ("provável") e o que vem da API-Football;
+  `MANUAL` é a edição do ADMIN, que prevalece até ele devolver o atleta ao automático (`DELETE .../status`, que
+  volta a "provável"; uma nova atualização dos contundidos, servida do cache, reaplica a lista).
+- **Contundidos** (`StatusAtletaService.atualizarContundidos(rodada)`, job `contundidos-api-football` no
+  `MonitorJobs`): `GET /injuries?league=71&season=S` (uma requisição para a liga inteira, pelo `ApiFootballCliente`,
+  cache de 20 h em `app.api-football.validade.lesoes` e `QuotaGuard` com prioridade de sincronização). Só contam
+  os desfalques das partidas da rodada (via `mapeamento_externo` `PARTIDA`/`API_FOOTBALL`), com o jogador mapeado
+  (`ATLETA`/`API_FOOTBALL`): viram `CONTUNDIDO` (origem automática), salvo status manual; contundidos automáticos
+  que saíram da lista voltam a `PROVAVEL`. Desfalques por suspensão ("Suspended", cartões) são ignorados: o
+  suspenso é da consolidação (#18). Sem cota, responde `ADIADA` sem mudar nada. O ciclo da rodada (#18) deve
+  chamar o método na abertura do mercado; até lá, o ADMIN dispara pelo endpoint.
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `POST /api/admin/mercado/precos-iniciais?temporada=` | ADMIN | Define os preços da rodada 1 (Cartola 2026 + faixa) |
+| `GET /api/admin/mercado/faixas-preco-inicial?temporada=` | ADMIN | Preço inicial dos novos por posição |
+| `PUT /api/admin/mercado/faixas-preco-inicial/{posicao}` | ADMIN | Altera a faixa de uma posição (`{"preco": 4.5}`) |
+| `PUT /api/admin/mercado/atletas/{id}/status` | ADMIN | Status manual (`{"status": "DUVIDA"}`), que prevalece sobre o automático |
+| `DELETE /api/admin/mercado/atletas/{id}/status` | ADMIN | Devolve o atleta ao automático ("provável") |
+| `POST /api/admin/mercado/contundidos?temporada=&rodada=` | ADMIN | Atualiza os contundidos pela API-Football (padrão: rodada atual) |
 
 ## Segurança e login (#9, #42)
 
