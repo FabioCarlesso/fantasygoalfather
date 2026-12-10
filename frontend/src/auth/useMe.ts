@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getMe, logout } from '../api/conta';
+import { ativar, getMe, getOpcoesLogin, login, logout } from '../api/conta';
 
 export const ME_QUERY_KEY = ['me'] as const;
 
@@ -10,6 +10,33 @@ export function useMe() {
     queryFn: ({ signal }) => getMe(signal),
     retry: false,
     staleTime: 5 * 60_000,
+  });
+}
+
+/** Formas de login disponíveis (o botão do Google só aparece se o backend tiver o Google). */
+export function useOpcoesLogin() {
+  return useQuery({
+    queryKey: ['auth', 'opcoes'],
+    queryFn: ({ signal }) => getOpcoesLogin(signal),
+    staleTime: Infinity,
+  });
+}
+
+/** Entra com usuário e senha e guarda o usuário logado no cache. */
+export function useLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ usuario, senha }: { usuario: string; senha: string }) => login(usuario, senha),
+    onSuccess: (usuario) => queryClient.setQueryData(ME_QUERY_KEY, usuario),
+  });
+}
+
+/** Define a senha pelo link de ativação e já entra. */
+export function useAtivar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ token, senha }: { token: string; senha: string }) => ativar(token, senha),
+    onSuccess: (usuario) => queryClient.setQueryData(ME_QUERY_KEY, usuario),
   });
 }
 

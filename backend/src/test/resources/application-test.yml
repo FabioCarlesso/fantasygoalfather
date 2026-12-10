@@ -7,3 +7,7 @@ management:
 app:
   # Admin fixo dos testes de conta (ver conta/*Tests).
   admin-emails: chefe@goalfather.test
+  # Client fictício: habilita o login com Google nos testes (sem falar com o Google).
+  google:
+    client-id: client-de-teste
+    client-secret: segredo-de-teste

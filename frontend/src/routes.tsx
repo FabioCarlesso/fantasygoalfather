@@ -5,6 +5,8 @@ import { AppShell } from './components/AppShell';
 import { PublicLayout } from './components/PublicLayout';
 import { UserMenu } from './components/UserMenu';
 import { AdminPage } from './pages/AdminPage';
+import { AtivarPage } from './pages/AtivarPage';
+import { ContaPage } from './pages/ContaPage';
 import { EscalacaoPage } from './pages/EscalacaoPage';
 import { HomePage } from './pages/HomePage';
 import { LigaPage } from './pages/LigaPage';
@@ -12,12 +14,17 @@ import { LoginPage } from './pages/LoginPage';
 import { MercadoPage } from './pages/MercadoPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ParciaisPage } from './pages/ParciaisPage';
+import { UsuariosAdminPage } from './pages/UsuariosAdminPage';
 
 export const routes: RouteObject[] = [
   {
     // Página cheia, fora do shell e sem exigir login.
     element: <PublicLayout />,
-    children: [{ path: 'login', element: <LoginPage /> }],
+    children: [
+      { path: 'login', element: <LoginPage /> },
+      // Link de ativação mandado pelo ADMIN: cria a senha e entra.
+      { path: 'ativar', element: <AtivarPage /> },
+    ],
   },
   {
     // Telas do jogo: exigem login; /admin exige também o papel ADMIN.
@@ -31,7 +38,14 @@ export const routes: RouteObject[] = [
           { path: 'escalacao', element: <EscalacaoPage /> },
           { path: 'parciais', element: <ParciaisPage /> },
           { path: 'liga', element: <LigaPage /> },
-          { element: <RequireAdmin />, children: [{ path: 'admin', element: <AdminPage /> }] },
+          { path: 'conta', element: <ContaPage /> },
+          {
+            element: <RequireAdmin />,
+            children: [
+              { path: 'admin', element: <AdminPage /> },
+              { path: 'admin/usuarios', element: <UsuariosAdminPage /> },
+            ],
+          },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

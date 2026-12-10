@@ -53,8 +53,10 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `DB_POOL_SIZE`                                             | prod   | `5`                    | Tamanho do pool Hikari                      |
 | `SPRINGDOC_ENABLED`                                        | prod   | `true`                 | Liga/desliga Swagger UI e `/v3/api-docs`    |
 | `APP_CORS_ALLOWED_ORIGINS`                                 | todos  | `http://localhost:5173,http://localhost:4173` | Origens autorizadas a chamar o backend direto (CORS) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | `nao-configurado` (obrigatórias em prod) | OAuth client do Google (login) |
-| `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN (separados por vírgula); valem como convite |
+| `APP_ADMIN_USUARIO`, `APP_ADMIN_SENHA`                     | todos  | vazio                  | Primeiro ADMIN (login com senha), criado na subida se a liga ainda não tem nenhum ADMIN. Só vale na criação |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`                 | todos  | vazio (Google desligado) | OAuth client do Google. Opcional: sem ele só há login com usuário e senha |
+| `APP_ADMIN_EMAILS`                                         | todos  | vazio                  | E-mails que entram como ADMIN pelo Google, mesmo sem cadastro (separados por vírgula) |
+| `APP_URL_PUBLICA`                                          | todos  | vazio (origem da requisição) | Endereço do front usado nos links de ativação |
 
 Veja também o `.env.example` na raiz.
 
@@ -87,29 +89,58 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 `RegrasSeedContraDocumentoTests` lê o documento e falha se os dois divergirem. Alterações feitas pelo ADMIN
 valem para os cálculos seguintes, sem deploy.
 
-## Segurança e login (#9)
+## Segurança e login (#9, #42)
 
-- **Login com Google** (OAuth2/OIDC, `spring-boot-starter-oauth2-client`). O fluxo começa em
-  `/oauth2/authorization/google` e volta em `/login/oauth2/code/google`.
-- **Acesso restrito ao grupo:** só entra quem tem conta, foi convidado (tabela `convite`) ou está em
-  `APP_ADMIN_EMAILS` (entra como ADMIN). E-mail não convidado volta para `/login?erro=nao-convidado`
-  sem criar conta. Remover um convite não remove a conta de quem já entrou.
+- **Acesso restrito ao grupo:** não há auto-cadastro. O ADMIN cadastra cada participante (nome, usuário,
+  e-mail opcional e papel) e recebe um **link de ativação** de uso único (7 dias), que manda pelo
+  WhatsApp. Com o link, a pessoa define a própria senha (`/ativar?token=...` no front) e já entra.
+  Esqueceu a senha: o ADMIN gera um novo link (os anteriores deixam de valer).
+- **Login com usuário e senha** em `POST /api/auth/login` (aceita o usuário ou o e-mail). Senhas em
+  BCrypt (mínimo de 8 caracteres). Usuário ou senha errados têm sempre a mesma resposta (401); após
+  5 senhas erradas seguidas o login com senha fica bloqueado por 15 minutos. Durante o bloqueio, senha
+  errada continua respondendo 401 (não revela que a conta existe) e só a senha certa recebe 429. Um
+  ADMIN desfaz o bloqueio desativando e reativando a conta. Tokens dos links só ficam no banco como
+  SHA-256; desativar a conta, trocar a senha ou usar um link invalida os outros links pendentes.
+- **Admin inicial:** com `APP_ADMIN_USUARIO` e `APP_ADMIN_SENHA` definidos, a subida cria esse ADMIN se
+  a liga ainda não tem nenhum ADMIN. Nunca altera um usuário existente: depois de trocar a senha pelo
+  app, remova `APP_ADMIN_SENHA`.
+- **Login com Google (opcional)** (OAuth2/OIDC, `spring-boot-starter-oauth2-client`), habilitado só com
+  `GOOGLE_CLIENT_ID`. O fluxo começa em `/oauth2/authorization/google` e volta em
+  `/login/oauth2/code/google`. Entra quem tem usuário **ativo** com aquele e-mail ou está em
+  `APP_ADMIN_EMAILS` (entra como ADMIN). Sem cadastro volta para `/login?erro=nao-convidado`; conta
+  desativada, para `/login?erro=desativado`. O nome é o que o ADMIN cadastrou; do Google vem só a foto.
+- **Conta conferida a cada requisição:** o `SessaoUsuarioFilter` busca o usuário da sessão no banco e
+  põe um `UsuarioLogado` (id e papel) como principal, o mesmo nos dois logins. A sessão do Google fica
+  ligada ao id do usuário (não ao e-mail). Conta desativada perde a
+  sessão na requisição seguinte, e uma mudança de papel vale na hora. Nos controllers, use
+  `@AuthenticationPrincipal UsuarioLogado eu`.
+- **Gestão:** não há exclusão (para preservar times e histórico), só desativação. O ADMIN não desativa
+  nem rebaixa a si mesmo, e a liga nunca fica sem um ADMIN ativo.
 - **Sessão** em cookie `JSESSIONID` HttpOnly, `SameSite=Lax` (`Secure` em prod), 7 dias. O front chama
   o backend **pela mesma origem**: o nginx do front (prod) e o Vite (dev) fazem proxy de `/api`,
   `/actuator`, `/oauth2`, `/login/oauth2` e `/logout`. Por isso o backend usa
-  `server.forward-headers-strategy=framework`: o `redirect_uri` do Google sai com o domínio do front.
+  `server.forward-headers-strategy=framework`: o `redirect_uri` do Google e os links de ativação saem
+  com o domínio do front. O login com senha troca o id da sessão e renova o token CSRF.
   As sessões ficam em memória: um redeploy desloga todo mundo (basta entrar de novo).
 - **CSRF** ligado: o token vai no cookie `XSRF-TOKEN` e volta no cabeçalho `X-XSRF-TOKEN` (o
   `apiFetch` do front faz isso).
-- **Rotas:** `/actuator/health`, Swagger e `/v3/api-docs` são públicos; `/api/admin/**` exige ADMIN;
-  o resto exige login. Sem sessão a API responde **401** (nunca redireciona).
+- **Rotas:** `/actuator/health`, Swagger, `/v3/api-docs` e `/api/auth/**` são públicos; `/api/admin/**`
+  exige ADMIN; o resto exige login. Sem sessão a API responde **401** (nunca redireciona).
 
 | Endpoint | Acesso | Descrição |
 |---|---|---|
-| `GET /api/me` | logado | Usuário logado (`id`, `nome`, `email`, `foto`, `papel`) |
-| `GET /api/admin/convites` | ADMIN | Lista os convites |
-| `POST /api/admin/convites` | ADMIN | Convida `{"email": "..."}` (409 se já convidado) |
-| `DELETE /api/admin/convites/{id}` | ADMIN | Remove um convite |
+| `GET /api/auth/opcoes` | público | Formas de login: `{"google": true/false}` |
+| `POST /api/auth/login` | público | `{"usuario", "senha"}` → usuário logado; 401 inválidos, 429 bloqueado |
+| `GET /api/auth/ativacao?token=` | público | Dono do link (`nome`, `login`, `email`, `temSenha`); 404 se não vale mais |
+| `POST /api/auth/ativar` | público | `{"token", "senha"}`: define a senha e entra; 404 se o link não vale mais |
+| `GET /api/me` | logado | Usuário logado (`id`, `nome`, `login`, `email`, `foto`, `papel`, `temSenha`) |
+| `POST /api/me/senha` | logado | `{"senhaAtual", "novaSenha"}` (a atual só para quem já tem senha) |
+| `GET /api/admin/usuarios` | ADMIN | Participantes com papel, situação e último acesso |
+| `POST /api/admin/usuarios` | ADMIN | Cadastra `{"nome", "login", "email", "papel"}` e devolve o link (409 se já existe) |
+| `PUT /api/admin/usuarios/{id}` | ADMIN | Edita nome, usuário, e-mail e papel |
+| `POST /api/admin/usuarios/{id}/desativar` | ADMIN | Desativa (a sessão cai na hora) |
+| `POST /api/admin/usuarios/{id}/reativar` | ADMIN | Reativa e desfaz o bloqueio por tentativas |
+| `POST /api/admin/usuarios/{id}/link` | ADMIN | Novo link de ativação ou troca de senha |
 | `POST /logout` | logado | Invalida a sessão (204) |
 
 ## Erros

@@ -50,14 +50,27 @@ docker compose up -d postgres             # só o banco no Docker
 
 As mesmas imagens (`backend/Dockerfile`, `frontend/Dockerfile`) servem para o deploy no Railway, que injeta a variável `PORT`.
 
-### Login com Google
+### Login
 
-O app é fechado para o grupo: só entra quem foi convidado (ou está em `APP_ADMIN_EMAILS`). O front chama
-o backend pela mesma origem: o nginx do front (Docker/Railway) e o Vite (dev) fazem proxy de `/api`,
-`/actuator`, `/oauth2`, `/login/oauth2` e `/logout`. Por isso abra sempre o **endereço do front**
-(`:3000` no Docker, `:5173` em dev), nunca o `:8080`, para entrar.
+O app é fechado para o grupo: não há auto-cadastro. O ADMIN cadastra cada participante e manda pelo
+WhatsApp um link de uso único, com o qual a pessoa cria a própria senha. O front chama o backend pela
+mesma origem: o nginx do front (Docker/Railway) e o Vite (dev) fazem proxy de `/api`, `/actuator`,
+`/oauth2`, `/login/oauth2` e `/logout`. Por isso abra sempre o **endereço do front** (`:3000` no Docker,
+`:5173` em dev), nunca o `:8080`, para entrar.
 
-Sem credenciais o app sobe normalmente, mas o botão "Entrar com Google" não funciona. Para testar de verdade:
+**Primeiro acesso (admin inicial):**
+
+1. No `.env` (ou nas variáveis do serviço `backend` no Railway), defina `APP_ADMIN_USUARIO` e
+   `APP_ADMIN_SENHA` (mínimo de 8 caracteres). Na subida, o backend cria esse ADMIN se a liga ainda não
+   tem nenhum ADMIN.
+2. Entre com esse usuário e senha, troque a senha em **Minha conta** (clique no seu nome) e remova
+   `APP_ADMIN_SENHA` das variáveis.
+3. Em **Administração → Participantes**, cadastre cada amigo e mande o link pelo botão "Enviar no WhatsApp".
+
+#### Login com Google (opcional)
+
+Sem `GOOGLE_CLIENT_ID` o app sobe normalmente (inclusive em produção) e o botão "Entrar com Google" não
+aparece. Quem tem Gmail cadastrado pelo ADMIN pode entrar também pelo Google. Para habilitar:
 
 1. No [Google Cloud Console](https://console.cloud.google.com/apis/credentials), crie um **ID do cliente OAuth** do tipo
    *Aplicativo da Web* (a tela de consentimento pode ficar em modo *Teste*, com os e-mails do grupo como usuários de teste).
@@ -65,8 +78,8 @@ Sem credenciais o app sobe normalmente, mas o botão "Entrar com Google" não fu
    - `http://localhost:5173/login/oauth2/code/google` (dev com Vite)
    - `http://localhost:3000/login/oauth2/code/google` (Docker)
    - `https://<dominio-do-front>/login/oauth2/code/google` (Railway)
-3. No `.env`, preencha `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` e `APP_ADMIN_EMAILS` (seu e-mail).
-4. Entre como ADMIN e convide os amigos por `POST /api/admin/convites` (o painel vem na #22).
+3. No `.env`, preencha `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`. Opcionalmente, `APP_ADMIN_EMAILS`
+   com o seu Gmail, para entrar como ADMIN pelo Google sem cadastro.
 
 Detalhes em [backend/README.md](backend/README.md) e [frontend/README.md](frontend/README.md).
 

@@ -16,9 +16,9 @@ npm run dev                  # http://localhost:5173
 
 O Vite faz proxy de `/api`, `/actuator`, `/oauth2`, `/login/oauth2` e `/logout` para o backend
 (`BACKEND_URL`, padrão `http://localhost:8080`), então front e API ficam na mesma origem e o cookie de
-sessão funciona. Todas as telas exigem login (exceto `/login`): sem backend, o app mostra
+sessão funciona. Todas as telas exigem login (exceto `/login` e `/ativar`): sem backend, o app mostra
 "Não foi possível falar com o servidor" com o botão "Tentar de novo". Para entrar, veja
-"Login com Google" no README da raiz.
+"Login" no README da raiz (admin inicial com `APP_ADMIN_USUARIO` e `APP_ADMIN_SENHA`).
 
 ## Scripts
 
@@ -44,10 +44,18 @@ As variáveis `VITE_*` são embutidas no bundle no momento do build. Não coloqu
 
 ### Autenticação
 
-- `src/api/conta.ts`: `getMe` (`/api/me`, `null` se 401), `logout` e a URL do login com Google.
-- `src/auth/useMe.ts`: hooks `useMe` e `useLogout` (react-query, chave `['me']`).
+- `src/api/conta.ts`: `getMe` (`/api/me`, `null` se 401), login com usuário e senha, ativação por
+  link, troca de senha, `logout` e a URL do login com Google.
+- `src/api/usuarios.ts`: gestão de participantes pelo ADMIN (`/api/admin/usuarios`).
+- `src/auth/useMe.ts`: hooks `useMe`, `useOpcoesLogin`, `useLogin`, `useAtivar` e `useLogout`
+  (react-query, chave `['me']`).
 - `src/auth/RequireAuth.tsx` e `RequireAdmin.tsx`: guardas de rota usados em `routes.tsx`.
-- `src/components/UserMenu.tsx`: foto/iniciais, nome e botão Sair.
+- Telas: `/login` (usuário e senha; Google só se o backend tiver), `/ativar?token=` (criar senha pelo
+  link do ADMIN), `/conta` (dados e troca de senha) e `/admin/usuarios` (participantes, com "copiar
+  link" e "enviar no WhatsApp").
+- `src/components/UserMenu.tsx`: foto/iniciais e nome (link para `/conta`) e botão Sair.
+- O `apiFetch` aceita `json` (corpo JSON) e o `ApiError` traz o `detail` do Problem Details em
+  `detalhe`; `mensagemDeErro(erro, padrao)` escolhe a mensagem para o usuário.
 - O `apiFetch` manda o cookie de sessão e, em métodos que alteram estado, o cabeçalho `X-XSRF-TOKEN`
   com o token do cookie `XSRF-TOKEN`.
 
@@ -62,11 +70,11 @@ frontend/
 └── src/
     ├── main.tsx            # fontes (@fontsource), CSS global e render
     ├── App.tsx             # QueryClientProvider + RouterProvider
-    ├── routes.tsx          # rotas: /login (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /admin e 404
+    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /conta, /admin, /admin/usuarios e 404
     ├── index.css           # Tailwind + mapeamento dos tokens (@theme)
     ├── styles/tokens.css   # GERADO, não edite (veja abaixo)
-    ├── api/                # cliente HTTP (apiFetch, getHealth, conta) e QueryClient
-    ├── auth/               # useMe, RequireAuth, RequireAdmin
+    ├── api/                # cliente HTTP (apiFetch, getHealth, conta, usuarios) e QueryClient
+    ├── auth/               # useMe, RequireAuth, RequireAdmin, regra de senha
     ├── components/         # AppShell, TopBar, BottomNav, Sidebar, Card, SplitView, UserMenu, ThemeToggle...
     ├── layout/             # breakpoint web (900 px), useIsWeb/useMediaQuery e itens da navegação
     ├── mocks/              # dados provisórios (patrimônio/saldo até a #19)

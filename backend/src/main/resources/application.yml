@@ -20,21 +20,11 @@ spring:
       pageable:
         # Limite por página nas listagens (?size=); o elenco inteiro da Série A cabe em ~5 páginas.
         max-page-size: 200
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            # Credenciais do OAuth client do Google Cloud. Fora de produção há valores fictícios
-            # para o app subir sem elas (o botão "Entrar com Google" só funciona com as reais).
-            client-id: ${GOOGLE_CLIENT_ID:nao-configurado}
-            client-secret: ${GOOGLE_CLIENT_SECRET:nao-configurado}
-            scope: openid,profile,email
 
 server:
   port: ${PORT:8080}
   # O front faz proxy de /api, /oauth2, /login/oauth2 e /logout: usa X-Forwarded-* para montar
-  # o redirect_uri do Google e os redirects com o domínio do front.
+  # o redirect_uri do Google, os redirects e os links de ativação com o domínio do front.
   forward-headers-strategy: framework
   servlet:
     session:
@@ -67,8 +57,19 @@ springdoc:
     path: /swagger-ui.html
 
 app:
-  # E-mails que entram como ADMIN (separados por vírgula). Também valem como convite.
+  # Primeiro ADMIN (login com senha), criado na subida se a liga ainda não tem nenhum ADMIN.
+  # Só vale na criação: depois de trocar a senha pelo app, remova APP_ADMIN_SENHA.
+  admin-inicial:
+    usuario: ${APP_ADMIN_USUARIO:}
+    senha: ${APP_ADMIN_SENHA:}
+  # E-mails que entram como ADMIN pelo Google, mesmo sem cadastro (separados por vírgula).
   admin-emails: ${APP_ADMIN_EMAILS:}
+  # Login com Google (opcional): sem GOOGLE_CLIENT_ID o app sobe só com usuário e senha.
+  google:
+    client-id: ${GOOGLE_CLIENT_ID:}
+    client-secret: ${GOOGLE_CLIENT_SECRET:}
+  # Endereço público do front, para montar os links de ativação. Vazio: usa a origem da requisição.
+  url-publica: ${APP_URL_PUBLICA:}
   cors:
     # Origens do frontend autorizadas a chamar a API (separadas por vírgula).
     # Em produção defina APP_CORS_ALLOWED_ORIGINS com o domínio do frontend no Railway.

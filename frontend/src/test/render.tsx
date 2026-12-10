@@ -34,13 +34,15 @@ export function mockBackendOffline() {
 type RespostaMock = { status?: number; body?: unknown };
 
 /**
- * Simula a API respondendo por caminho (ex.: `{ '/api/me': { body: usuario } }`).
+ * Simula a API respondendo por caminho (ex.: `{ '/api/me': { body: usuario } }`) ou por método e
+ * caminho (ex.: `{ 'POST /api/admin/usuarios': { status: 201, body } }`, que tem precedência).
  * Caminhos não listados respondem 404.
  */
 export function mockApi(rotas: Record<string, RespostaMock>) {
   const fetchMock = vi.fn((...args: Parameters<typeof fetch>) => {
     const url = new URL(String(args[0]), 'http://localhost');
-    const rota = rotas[url.pathname];
+    const metodo = (args[1]?.method ?? 'GET').toUpperCase();
+    const rota = rotas[`${metodo} ${url.pathname}`] ?? rotas[url.pathname];
     const status = rota ? (rota.status ?? 200) : 404;
     const corpo = status === 204 ? null : JSON.stringify(rota?.body ?? {});
     return Promise.resolve(
@@ -54,9 +56,11 @@ export function mockApi(rotas: Record<string, RespostaMock>) {
 export const USUARIO_TESTE: Usuario = {
   id: 1,
   nome: 'Jogador da Silva',
+  login: 'jogador',
   email: 'jogador@goalfather.test',
   foto: null,
   papel: 'USER',
+  temSenha: true,
 };
 
 /** Simula um usuário logado (`/api/me`) com o backend respondendo o resto como `rotas`. */

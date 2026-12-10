@@ -7,11 +7,28 @@ export const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 
 export class ApiError extends Error {
   readonly status: number;
+  /** Mensagem amigável do backend (campo `detail` do Problem Details), quando houver. */
+  readonly detalhe?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, detalhe?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.detalhe = detalhe;
+  }
+}
+
+/** Mensagem para mostrar ao usuário: o `detail` do backend ou `padrao`. */
+export function mensagemDeErro(erro: unknown, padrao: string): string {
+  return erro instanceof ApiError && erro.detalhe ? erro.detalhe : padrao;
+}
+
+async function lerDetalhe(response: Response): Promise<string | undefined> {
+  try {
+    const corpo = (await response.json()) as { detail?: unknown };
+    return typeof corpo.detail === 'string' ? corpo.detail : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -26,21 +43,32 @@ export function csrfToken(): string | undefined {
 /**
  * Faz uma requisição à API (com o cookie de sessão) e devolve o corpo JSON tipado.
  * Requisições que alteram estado levam o cabeçalho X-XSRF-TOKEN. Lança ApiError em respostas não-2xx.
+ * Use `json` para mandar um corpo JSON.
  */
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const metodo = (init?.method ?? 'GET').toUpperCase();
+export async function apiFetch<T>(
+  path: string,
+  init?: RequestInit & { json?: unknown },
+): Promise<T> {
+  const { json, ...resto } = init ?? {};
+  const metodo = (resto.method ?? 'GET').toUpperCase();
   const token = METODOS_SEGUROS.has(metodo) ? undefined : csrfToken();
   const response = await fetch(`${API_URL}${path}`, {
     credentials: 'same-origin',
-    ...init,
+    ...resto,
+    ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
     headers: {
       Accept: 'application/json',
+      ...(json !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-      ...init?.headers,
+      ...resto.headers,
     },
   });
   if (!response.ok) {
-    throw new ApiError(response.status, `Erro ${response.status} em ${path}`);
+    throw new ApiError(
+      response.status,
+      `Erro ${response.status} em ${path}`,
+      await lerDetalhe(response),
+    );
   }
   if (response.status === 204) {
     return undefined as T;

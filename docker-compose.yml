@@ -34,9 +34,13 @@ services:
       DB_HOST: postgres
       APP_CORS_ALLOWED_ORIGINS: http://localhost:3000,http://localhost:5173,http://localhost:4173
       API_FOOTBALL_KEY: ${API_FOOTBALL_KEY:-}
-      # Login com Google (#9): sem credenciais reais o app sobe, mas o botão "Entrar" não funciona.
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-nao-configurado}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-nao-configurado}
+      # Admin inicial (#42): criado na subida se a liga ainda não tem ADMIN (login com usuário e senha).
+      APP_ADMIN_USUARIO: ${APP_ADMIN_USUARIO:-}
+      APP_ADMIN_SENHA: ${APP_ADMIN_SENHA:-}
+      APP_URL_PUBLICA: ${APP_URL_PUBLICA:-}
+      # Login com Google (opcional): sem GOOGLE_CLIENT_ID o botão do Google não aparece.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       APP_ADMIN_EMAILS: ${APP_ADMIN_EMAILS:-}
     ports:
       - "8080:8080"
