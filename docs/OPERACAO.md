@@ -269,6 +269,8 @@ importação do Cartola e 300 requisições com 30 simultâneas): subida em ~20 
   temporariamente; cada coleta sai no log com o heap antes/depois (ex.: `Pause Young (Allocation Failure) 90M->40M(120M)`).
   Tire a opção depois de medir.
 - **Falta de memória**: procure `OutOfMemoryError` nos logs (`@log.level:ERROR`) e reinícios do serviço.
+- **Code cache cheio**: se aparecer `CodeCache is full. Compiler has been disabled` no log, o JIT para de
+  compilar e o backend fica lento. Suba `-XX:ReservedCodeCacheSize` (ex.: `96m`) pelo `JAVA_OPTS`.
 
 ### Como ajustar sem novo build
 
@@ -318,8 +320,9 @@ perto de 1 GB e seria morto por falta de memória.
 Decisão de 10/12/2026: **Serverless ligado nos três serviços** enquanto não há uso real (ver #48).
 
 - **frontend**: dorme quando ninguém acessa; a primeira visita demora um pouco mais.
-- **backend**: na prática não dorme, porque a verificação da seção 4 a cada 5 min (e o pool do Hikari)
-  geram tráfego de saída. Se passar a dormir (intervalo longo, `DB_POOL_MIN_IDLE=0`), os jobs
+- **backend**: na prática não dorme. A verificação da seção 4 a cada 5 min gera tráfego de saída e,
+  provavelmente, é o que o mantém acordado (o pool do Hikari sozinho talvez não baste: o Postgres dormiu
+  mesmo com o pool conectado). Se passar a dormir (intervalo longo, `DB_POOL_MIN_IDLE=0`), os jobs
   `@Scheduled` (sincronização das 6h, scouts) não rodam.
 - **Postgres**: dorme sem tráfego e derruba as conexões do backend
   (`HikariPool-1 - Failed to validate connection ... This connection has been closed`). O Hikari
