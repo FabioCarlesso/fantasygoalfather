@@ -128,7 +128,7 @@ public class ApiFootballProvider implements ProvedorDados {
      * ({@code players/squads} traz o nome; {@code fixtures/players}, a letra). Defensor vira ZAG: a
      * distinção LAT x ZAG vem da importação do Cartola (#15) ou da classificação manual.
      */
-    static String posicao(String posicaoApi) {
+    public static String posicao(String posicaoApi) {
         if (posicaoApi == null) {
             return null;
         }

@@ -1,0 +1,45 @@
+{
+  "get": "injuries",
+  "parameters": {"league": "71", "season": "2024"},
+  "errors": [],
+  "results": 6,
+  "paging": {"current": 1, "total": 1},
+  "response": [
+    {
+      "player": {"id": 7001, "name": "J. Lesionado", "photo": "https://media.api-sports.io/football/players/7001.png", "type": "Missing Fixture", "reason": "Knee Injury"},
+      "team": {"id": 127, "name": "Flamengo", "logo": "https://media.api-sports.io/football/teams/127.png"},
+      "fixture": {"id": 900001, "timezone": "UTC", "date": "2024-04-13T21:30:00+00:00", "timestamp": 1713043800},
+      "league": {"id": 71, "season": 2024, "name": "Serie A", "country": "Brazil", "logo": "https://media.api-sports.io/football/leagues/71.png", "flag": "https://media.api-sports.io/flags/br.svg"}
+    },
+    {
+      "player": {"id": 7002, "name": "M. Manual", "photo": "https://media.api-sports.io/football/players/7002.png", "type": "Missing Fixture", "reason": "Muscle Injury"},
+      "team": {"id": 127, "name": "Flamengo", "logo": "https://media.api-sports.io/football/teams/127.png"},
+      "fixture": {"id": 900001, "timezone": "UTC", "date": "2024-04-13T21:30:00+00:00", "timestamp": 1713043800},
+      "league": {"id": 71, "season": 2024, "name": "Serie A", "country": "Brazil", "logo": "https://media.api-sports.io/football/leagues/71.png", "flag": "https://media.api-sports.io/flags/br.svg"}
+    },
+    {
+      "player": {"id": 7003, "name": "S. Suspenso", "photo": "https://media.api-sports.io/football/players/7003.png", "type": "Missing Fixture", "reason": "Suspended"},
+      "team": {"id": 121, "name": "Palmeiras", "logo": "https://media.api-sports.io/football/teams/121.png"},
+      "fixture": {"id": 900001, "timezone": "UTC", "date": "2024-04-13T21:30:00+00:00", "timestamp": 1713043800},
+      "league": {"id": 71, "season": 2024, "name": "Serie A", "country": "Brazil", "logo": "https://media.api-sports.io/football/leagues/71.png", "flag": "https://media.api-sports.io/flags/br.svg"}
+    },
+    {
+      "player": {"id": 7004, "name": "A. Antigo", "photo": "https://media.api-sports.io/football/players/7004.png", "type": "Missing Fixture", "reason": "Hamstring Injury"},
+      "team": {"id": 121, "name": "Palmeiras", "logo": "https://media.api-sports.io/football/teams/121.png"},
+      "fixture": {"id": 899999, "timezone": "UTC", "date": "2024-04-06T19:00:00+00:00", "timestamp": 1712430000},
+      "league": {"id": 71, "season": 2024, "name": "Serie A", "country": "Brazil", "logo": "https://media.api-sports.io/football/leagues/71.png", "flag": "https://media.api-sports.io/flags/br.svg"}
+    },
+    {
+      "player": {"id": 7005, "name": "D. Duvida", "photo": "https://media.api-sports.io/football/players/7005.png", "type": "Questionable", "reason": "Ankle Injury"},
+      "team": {"id": 121, "name": "Palmeiras", "logo": "https://media.api-sports.io/football/teams/121.png"},
+      "fixture": {"id": 900001, "timezone": "UTC", "date": "2024-04-13T21:30:00+00:00", "timestamp": 1713043800},
+      "league": {"id": 71, "season": 2024, "name": "Serie A", "country": "Brazil", "logo": "https://media.api-sports.io/football/leagues/71.png", "flag": "https://media.api-sports.io/flags/br.svg"}
+    },
+    {
+      "player": {"id": 7999, "name": "F. Fantasma", "photo": "https://media.api-sports.io/football/players/7999.png", "type": "Missing Fixture", "reason": "Illness"},
+      "team": {"id": 127, "name": "Flamengo", "logo": "https://media.api-sports.io/football/teams/127.png"},
+      "fixture": {"id": 900001, "timezone": "UTC", "date": "2024-04-13T21:30:00+00:00", "timestamp": 1713043800},
+      "league": {"id": 71, "season": 2024, "name": "Serie A", "country": "Brazil", "logo": "https://media.api-sports.io/football/leagues/71.png", "flag": "https://media.api-sports.io/flags/br.svg"}
+    }
+  ]
+}

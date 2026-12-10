@@ -100,11 +100,25 @@ app:
       tabela: 20h
       elencos: 7d
       elencos-na-janela: 20h
+      # Desfalques (/injuries) da liga: 1 requisição por rodada, na abertura do mercado (#17).
+      lesoes: 20h
       # Janelas de transferência (MM-dd/MM-dd): elencos são buscados todo dia nesses períodos.
       janelas-transferencia: 01-01/03-31,07-01/08-31
     sincronizacao:
       # Diário às 6h (Brasília). "-" desliga.
       cron: ${API_FOOTBALL_SYNC_CRON:0 0 6 * * *}
+    # Scouts por partida (#16): fixtures/players e, só com gol contra, fixtures/events.
+    scouts:
+      # Partida encerrada: 1ª busca a partir de 4 h do início (~2 h após o fim) e a confirmação depois de 24 h
+      # do início (dia seguinte). No máximo 2 buscas; depois os dados são imutáveis (só cache).
+      primeira-busca-apos: 4h
+      confirmacao-apos: 24h
+      backfill:
+        # Backfill da temporada em segundo plano (cron do Spring, Brasília). "-" (padrão) desliga.
+        # Sugestão: 1× por dia, ex. "0 30 3 * * *".
+        cron: ${API_FOOTBALL_BACKFILL_CRON:-}
+        # Requisições por dia (UTC) que o backfill pode gastar (a reserva da cota é respeitada à parte).
+        orcamento-diario: ${API_FOOTBALL_BACKFILL_ORCAMENTO:80}
   # Alertas de falha de job, job atrasado, cota da API-Football e erro 500 (#12). Todos opcionais:
   # sem nenhum canal, os alertas só vão para o log (nível ERROR). Ver docs/OPERACAO.md.
   alertas:

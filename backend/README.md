@@ -62,6 +62,8 @@ estar rodando (o banco do docker-compose **não** é usado). A configuração co
 | `API_FOOTBALL_LIMITE_DIARIO`, `API_FOOTBALL_RESERVA`       | todos  | `100`, `20`            | Cota diária do plano e requisições guardadas para jobs críticos |
 | `API_FOOTBALL_INTERVALO_MINIMO`                            | todos  | `7s`                   | Espera mínima entre chamadas reais (~10 req/min no Free) |
 | `API_FOOTBALL_SYNC_CRON`                                   | todos  | `0 0 6 * * *`          | Horário da sincronização diária (Brasília); `-` desliga |
+| `API_FOOTBALL_BACKFILL_CRON`                               | todos  | `-` (desligado)        | Horário do backfill de scouts da temporada (Brasília), ex. `0 30 3 * * *` |
+| `API_FOOTBALL_BACKFILL_ORCAMENTO`                          | todos  | `80`                   | Requisições por dia (UTC) que o backfill de scouts pode gastar |
 | `APP_CARTOLA_CSV_DIR`                                      | todos  | `../data/cartola/2026/csv` | Diretório com `clubes.csv` e `atletas_fim_temporada.csv` do Cartola 2026 (relativo a `backend/`) |
 | `APP_ALERTAS_WEBHOOK_URL`                                  | todos  | vazio (só log)         | Webhook do Discord para os alertas |
 | `APP_ALERTAS_TELEGRAM_TOKEN`, `APP_ALERTAS_TELEGRAM_CHAT_ID` | todos | vazio (só log)        | Bot do Telegram para os alertas |
@@ -89,6 +91,8 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET | `/api/rodadas/{numero}/partidas` | Partidas da rodada (paginado) |
 | GET | `/api/clubes` | Clubes (paginado) |
 | GET | `/api/atletas?clube=&posicao=&status=` | Atletas com filtros opcionais (paginado) |
+| GET | `/api/mercado?posicao=&clube=&status=&precoMin=&precoMax=&rodada=` | Atletas com preço da rodada (paginado; padrão `sort=preco,desc`). Ver "Mercado" abaixo |
+| GET | `/api/mercado/status` | Rodada atual, status, se está aberto e horário de fechamento do mercado |
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
 | PUT | `/api/admin/regras/scouts/{codigo}` | ADMIN: altera descrição, peso e posições de um scout |
@@ -134,6 +138,58 @@ Como rodar (logado como ADMIN, por exemplo pelo Swagger em `/swagger-ui.html`):
   e dos atletas do catálogo com clube, que é o critério de aceite de 90%), os atletas do Cartola pendentes com
   o motivo (`CLUBE_SEM_VINCULO` ou `SEM_CORRESPONDENTE`) e os atletas do catálogo sem vínculo. Resolva com os
   endpoints de vínculo manual de clube e de atleta e rode `POST .../vinculos/automatico`.
+
+## Mercado (#17)
+
+Pacote `mercado`. Preço, variação, média, jogos e pontos de cada atleta por rodada ficam em `atleta_rodada`
+(única por atleta × rodada): a linha da rodada N tem o preço para comprar na rodada N, a variação em relação à
+anterior, a média e os jogos acumulados até a rodada anterior e, depois da consolidação (#18), os pontos feitos
+na rodada N. A valorização (#23) cria a linha da rodada seguinte.
+
+- **`GET /api/mercado`** (logado): atletas **com clube** e preço, numa única consulta com joins (sem N+1) e o
+  total pela mesma consulta (`COUNT(*) OVER ()`). Filtros combináveis: `posicao` (código), `clube` (ID), `status`,
+  `precoMin` e `precoMax`. Ordenação `?sort=campo,dir` (pode repetir): `preco`, `variacao`, `media`, `jogos`,
+  `pontos` (última pontuação), `nome`, `clube`, `posicao`, `status`; desempata por apelido. Campo desconhecido: 400.
+  Paginação como no catálogo (máximo de 200 por página). Cada item traz `preco`, `variacao`, `media`, `jogos`,
+  `ultimaPontuacao` (pontos na rodada anterior), `status` + `statusOrigem`, o clube e o `confronto` da rodada
+  (`adversario`, `mandante`, `dataHora`). Padrão: rodada atual (a primeira não consolidada); `?rodada=N` escolhe
+  outra. Se a rodada ainda não tem preços (valorização pendente), valem os da última rodada anterior que tem.
+- **`GET /api/mercado/status`** (logado): `temporada`, `rodada`, `status` da rodada, `aberto` (ABERTO e antes do
+  fechamento), `fechamentoMercado` e `agora` (relógio do servidor, para a contagem regressiva). Sem horário
+  gravado na rodada, o fechamento é calculado (`fechamentoCalculado: true`): `minutos_fechamento_mercado` (config
+  do jogo) antes do 1º jogo válido da rodada (adiados e cancelados não contam), como em `docs/REGRAS.md` §4.
+- **Preços iniciais** (`POST /api/admin/mercado/precos-iniciais`): preço da rodada 1 para todos os atletas com
+  clube. Quem está vinculado ao arquivo do Cartola 2026 (#15) entra com o preço final, a média e os jogos de lá;
+  os novos, com o preço da **faixa da posição** (`faixa_preco_inicial`, por temporada), média 0 e 0 jogos.
+  Idempotente (um `INSERT ... ON CONFLICT`): rodar de novo atualiza as mesmas linhas e dá preço a quem foi
+  vinculado ou ganhou clube depois. Só com o mercado da rodada 1 aberto (409 depois). A resposta traz o custo de
+  um time de medianos em cada esquema (`timeMediano`) e se cabe nas cartoletas iniciais.
+- **Faixa padrão** (seed da `V10__mercado.sql`): percentil 25 do preço final de 2026 da posição entre os atletas
+  com pelo menos 1 jogo (`atletas_fim_temporada.csv`): GOL 5,11 · LAT 4,35 · ZAG 4,27 · MEI 3,27 · ATA 3,12 ·
+  TEC 8,72. O novato entra barato, mas acima do piso de C$ 1 de quem não jogou. Com o arquivo real, um time de
+  medianos custa C$ 57,60–61,14 (todos os atletas), até C$ 68,00 (quem jogou) e até C$ 80,66 (só prováveis),
+  sempre abaixo das C$ 100; o top 10% custa C$ 104–119. Editável pelo ADMIN.
+- **Status** (`atleta.status` + `atleta.status_origem`): o status vale para o mercado aberto (só há um por vez),
+  por isso fica no atleta e não por rodada. `AUTOMATICO` é o padrão ("provável") e o que vem da API-Football;
+  `MANUAL` é a edição do ADMIN, que prevalece até ele devolver o atleta ao automático (`DELETE .../status`, que
+  volta a "provável"; uma nova atualização dos contundidos, servida do cache, reaplica a lista).
+- **Contundidos** (`StatusAtletaService.atualizarContundidos(rodada)`, job `contundidos-api-football` no
+  `MonitorJobs`): `GET /injuries?league=71&season=S` (uma requisição para a liga inteira, pelo `ApiFootballCliente`,
+  cache de 20 h em `app.api-football.validade.lesoes` e `QuotaGuard` com prioridade de sincronização). Só contam
+  os desfalques das partidas da rodada (via `mapeamento_externo` `PARTIDA`/`API_FOOTBALL`), com o jogador mapeado
+  (`ATLETA`/`API_FOOTBALL`): viram `CONTUNDIDO` (origem automática), salvo status manual; contundidos automáticos
+  que saíram da lista voltam a `PROVAVEL`. Desfalques por suspensão ("Suspended", cartões) são ignorados: o
+  suspenso é da consolidação (#18). Sem cota, responde `ADIADA` sem mudar nada. O ciclo da rodada (#18) deve
+  chamar o método na abertura do mercado; até lá, o ADMIN dispara pelo endpoint.
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `POST /api/admin/mercado/precos-iniciais?temporada=` | ADMIN | Define os preços da rodada 1 (Cartola 2026 + faixa) |
+| `GET /api/admin/mercado/faixas-preco-inicial?temporada=` | ADMIN | Preço inicial dos novos por posição |
+| `PUT /api/admin/mercado/faixas-preco-inicial/{posicao}` | ADMIN | Altera a faixa de uma posição (`{"preco": 4.5}`) |
+| `PUT /api/admin/mercado/atletas/{id}/status` | ADMIN | Status manual (`{"status": "DUVIDA"}`), que prevalece sobre o automático |
+| `DELETE /api/admin/mercado/atletas/{id}/status` | ADMIN | Devolve o atleta ao automático ("provável") |
+| `POST /api/admin/mercado/contundidos?temporada=&rodada=` | ADMIN | Atualiza os contundidos pela API-Football (padrão: rodada atual) |
 
 ## Segurança e login (#9, #42)
 
@@ -223,6 +279,56 @@ O catálogo da temporada `API_FOOTBALL_TEMPORADA` (liga 71) é sincronizado pelo
 |---|---|---|
 | `POST /api/admin/sincronizacao` | ADMIN | Inicia a sincronização em segundo plano (202); 409 se já há uma rodando |
 | `GET /api/admin/sincronizacao` | ADMIN | `emAndamento`, resultado da última execução (`ultima`) e cota do dia (`cota`) |
+
+## Scouts por partida (#16)
+
+Pacote `ingestao.scouts`. Busca `fixtures/players` (e `fixtures/events` só quando há gol contra), converte nos
+scouts do Cartola e grava em três tabelas (migration `V9__scouts.sql`):
+
+- **`participacao_partida`** (atleta × partida): `clube_id`, `minutos`, `entrou_em_campo` (`minutes > 0`),
+  `origem`. Separada dos scouts para não repetir os minutos em cada código e para registrar quem entrou sem
+  nenhum scout (e o reserva que levou cartão no banco).
+- **`scout_atleta_partida`** (atleta × partida × código): `quantidade`, `origem` (`API` ou `MANUAL`).
+- **`ingestao_partida`**: buscas feitas, se já é definitiva, última conversão e GC pendente.
+
+Regras:
+
+- **Conversão** (`ConversorScouts`, puro, testado contra o `para_scouts` do spike): tabela de
+  [docs/API-FOOTBALL.md](../docs/API-FOOTBALL.md). FT não existe na API e vira FD/FF. GC vem dos eventos
+  (`type=Goal`, `detail=Own Goal`), atribuído pelo id do jogador. SG é calculado com a posição **do catálogo**
+  (GOL/LAT/ZAG), entrou em campo, minutos ≥ `config_jogo.minutos_minimos_sg` (da temporada da partida, senão da
+  atual) e placar sem gol sofrido. V do técnico fica para a pontuação da rodada (#18): técnicos não vêm na API.
+- **No máximo 2 buscas por partida encerrada:** a primeira a partir de 4 h do início (~2 h após o fim) e a
+  confirmação depois de 24 h do início; uma busca feita após 24 h já é definitiva (backfill de jogos antigos:
+  1 busca). Depois, só o cache. `fixtures/events` só quando o placar do time é maior que a soma de
+  `goals.total` dos jogadores dele.
+- **Idempotente:** cada ingestão substitui as linhas `API` da partida; linhas `MANUAL` (scouts e participação)
+  nunca são sobrescritas nem apagadas. Reprocessar não duplica.
+- **Reprocessar** lê só o cache bruto (`api_resposta`): zero requisições.
+- **Atletas fora do catálogo** que aparecem na partida são criados (posição provisória da API, clube da
+  partida) e mapeados em `mapeamento_externo`, como na sincronização. Os existentes não mudam.
+- **Cota:** ingestão sob demanda usa a prioridade `SINCRONIZACAO`, o backfill usa `BACKFILL`. Na reserva, adia
+  (`ADIADA`) sem falhar. Se a cota acabar entre jogadores e eventos, grava sem o GC (`PARCIAL`) e a próxima
+  ingestão busca só os eventos.
+- **Backfill** (`backfill-scouts`, desligado por padrão): partidas encerradas da temporada
+  `API_FOOTBALL_TEMPORADA` ainda não ingeridas (ou com confirmação ou GC pendente), da mais antiga para a mais
+  nova, até `API_FOOTBALL_BACKFILL_ORCAMENTO` requisições no dia. Roda no `MonitorJobs`, com agenda de 26h
+  quando ligado.
+- **Para a pontuação (#18):** `ScoutsRepositorio.daPartida(partidaId)` devolve `ScoutsNaPartida` por atleta
+  (clube, posição, minutos, scouts e códigos manuais); `paraCalculo()` dá o `ScoutsAtleta` da
+  `CalculadoraPontuacao`.
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `GET /api/admin/scouts` | ADMIN | Ingestão em andamento, último lote (rodada, reprocessamento ou backfill) e cota do dia |
+| `POST /api/admin/scouts/partidas/{partidaId}/ingestao` | ADMIN | Ingere uma partida (respeita as 2 buscas); 409 se outra ingestão está rodando |
+| `POST /api/admin/scouts/rodadas/{rodada}/ingestao?temporada=` | ADMIN | Ingere a rodada em segundo plano (202); 409 se outra ingestão está rodando |
+| `POST /api/admin/scouts/rodadas/{rodada}/reprocessamento?temporada=` | ADMIN | Reconverte a rodada a partir do cache, sem requisições |
+| `GET /api/admin/scouts/partidas/{partidaId}` | ADMIN | Scouts gravados da partida, por atleta |
+| `PUT /api/admin/scouts/partidas/{partidaId}/atletas/{atletaId}` | ADMIN | Correção manual: `{"scouts": {"G": 1, "CA": 0}, "entrouEmCampo": true, "minutos": 90}` (todos opcionais; 0 zera o valor da API) |
+
+`temporada` omitida vale `API_FOOTBALL_TEMPORADA`.
+
 ## Observabilidade (#12)
 
 Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
@@ -238,7 +344,8 @@ Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
   máximo um por tipo por hora.
 - **Cota da API-Football:** o `QuotaGuard` (#13) implementa `ConsumoCota` (`consumoHoje()`, `limiteDiario()`).
   A cada 5 min, ao atingir 80% do limite, sai um alerta por dia (UTC). Sem implementação, nada acontece.
-- A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h.
+- A sincronização diária (`sync-api-football`) já roda no `MonitorJobs`, com agenda de 26h; o backfill de
+  scouts (`backfill-scouts`) também, quando ligado.
 - `@EnableScheduling` fica em `config.AgendamentoConfig`; o perfil `test` desliga as verificações agendadas.
 
 | Endpoint | Acesso | Descrição |
