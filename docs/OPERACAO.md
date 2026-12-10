@@ -44,6 +44,7 @@ monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));   // alerta 
 - O backfill de scouts (`backfill-scouts`, #16) segue o mesmo padrão, com agenda de 26h só quando
   `API_FOOTBALL_BACKFILL_CRON` está ligado. Parar no orçamento do dia ou na reserva da cota (`ADIADA`) é o
   esperado e não gera alerta; `FALHOU` vira falha do job.
+- O ciclo da rodada (#18) tem dois jobs, descritos na seção "Jobs do ciclo da rodada" abaixo.
 - Cada execução vira uma linha em `execucao_job` (`EXECUTANDO` → `SUCESSO` ou `FALHA`, com início, fim,
   duração e erro), gravada em transação própria.
 - **Falha:** o erro é registrado, o alerta sai **na hora** (envio síncrono, timeout de 5 s) e a exceção é
@@ -56,6 +57,36 @@ monitor.registrarAgenda("sync-api-football", Duration.ofHours(26));   // alerta 
 Painel do ADMIN: `GET /api/admin/observabilidade` devolve cada job (intervalo máximo, última execução,
 se está atrasado), as 20 últimas execuções, o consumo da cota da API-Football e quais canais de alerta
 estão configurados.
+
+### Jobs do ciclo da rodada (#18)
+
+Detalhes do ciclo em [backend/README.md](../backend/README.md), seção "Ciclo da rodada". Os dois jobs rodam sob a
+trava `ciclo-rodada` do ShedLock (tabela `shedlock`): com mais de uma réplica do backend, só uma executa por vez.
+
+| Job | Intervalo (variável) | O que faz |
+|---|---|---|
+| `ciclo-fechamento` | 1 min (`APP_CICLO_INTERVALO_FECHAMENTO`) | Fecha o mercado no horário e inicia a apuração no 1º jogo. Só consulta o banco; vira execução registrada só quando há uma transição vencida |
+| `ciclo-apuracao` | 15 min (`APP_CICLO_INTERVALO_APURACAO`) | Status das partidas atrasadas, scouts, parciais, consolidação e abertura da rodada seguinte. Roda sempre (fora das rodadas, não faz nada); agenda de 1 h no monitor |
+
+- `APP_CICLO_JOBS=false` desliga os dois (o ADMIN ainda pode rodar o ciclo pelos endpoints).
+- O mercado fecha com no máximo 1 min de atraso. O status `aberto` de `GET /api/mercado/status` já é calculado
+  pelo horário, então a escalação não fica aberta depois do fechamento mesmo que o job atrase.
+- **Serverless:** os jobs só rodam com o backend acordado (seção 9). Em dia de rodada, mantenha o backend
+  acordado (verificações a cada 5 min ou um monitor de uptime).
+- **Falha no meio:** a execução seguinte retoma o passo sem duplicar pontos. Uma falha (ex.: um gancho de times
+  lançando exceção) gera o alerta `Falha no job ciclo-apuracao`; a rodada continua `EM_APURACAO` até o problema
+  ser resolvido.
+- **Rodada que não consolida:** 12 h depois do início do último jogo válido sai **um** alerta (`Rodada N ... ainda
+  não consolidou`) com as partidas pendentes. Confira em `GET /api/admin/rodadas/ciclo` (campo `pendencias` e a
+  `situacao` de cada partida) e:
+  - `AGUARDANDO_SCOUTS` sem estatísticas na API: lance os scouts com
+    `PUT /api/admin/scouts/partidas/{id}/atletas/{atletaId}` e rode `POST /api/admin/rodadas/{n}/apuracao`;
+  - `NAO_ENCERRADA` (jogo suspenso, status preso): force com `POST /api/admin/rodadas/{n}/status` e
+    `{"status": "CONSOLIDADA"}` (consolida com o que houver e abre a rodada seguinte).
+- **Mercado fechado por engano:** `POST /api/admin/rodadas/{n}/status` com
+  `{"status": "ABERTO", "fechamentoMercado": "<horário futuro, ISO-8601>"}`.
+- **Cota:** cerca de 20 a 30 requisições por rodada (status 1× por horário de jogo, scouts e `/injuries`), com
+  prioridade de consolidação (pode usar a reserva de `API_FOOTBALL_RESERVA`).
 
 ## 3. Alertas
 

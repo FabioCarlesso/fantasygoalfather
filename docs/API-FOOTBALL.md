@@ -77,6 +77,7 @@ Recomendação: começar o backfill em segundo plano assim que #13 e #16 estiver
 | `GET /players/squads?team=T` | Elencos | #13 |
 | `GET /fixtures?league=71&season=S` | Tabela, datas, status e placar (`round=Regular Season - N`) | #13 |
 | `GET /injuries?league=71&season=S` | Desfalques da liga (lesão e suspensão) por partida: contundidos do mercado, 1× por rodada na abertura (cache de 20 h) | #17 |
+| `GET /fixtures?league=71&season=S&round=Regular Season - N` | Status, data e placar das partidas de uma rodada durante a apuração, só quando alguma já devia ter terminado (cache de 1 h) | #18 |
 | `GET /fixtures/players?fixture=F` | Estatísticas por jogador na partida | #16 |
 | `GET /fixtures/events?fixture=F` | Gols (incluindo contra), cartões e substituições | #16 |
 
