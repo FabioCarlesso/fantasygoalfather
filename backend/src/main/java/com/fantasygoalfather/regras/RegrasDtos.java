@@ -1,6 +1,8 @@
 package com.fantasygoalfather.regras;
 
 import com.fantasygoalfather.catalogo.Esquema;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
@@ -12,6 +14,7 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /** Representações das regras expostas pela API e corpos das edições do ADMIN. */
 public final class RegrasDtos {
@@ -25,13 +28,23 @@ public final class RegrasDtos {
 
     public record ConfigDto(BigDecimal multiplicadorCapitao, BigDecimal cartoletasIniciais, Integer minutosMinimosSg,
             Integer minutosFechamentoMercado, PartidaForaDaJanela partidaForaDaJanela,
-            boolean bloquearIndisponivel, Integer amarelosParaSuspensao) {
+            boolean bloquearIndisponivel, Integer amarelosParaSuspensao, ValorizacaoDto valorizacao) {
 
         static ConfigDto de(ConfigJogo config) {
             return new ConfigDto(config.getMultiplicadorCapitao(), config.getCartoletasIniciais(),
                     config.getMinutosMinimosSg(), config.getMinutosFechamentoMercado(),
                     config.getPartidaForaDaJanela(), config.isBloquearIndisponivel(),
-                    config.getAmarelosParaSuspensao());
+                    config.getAmarelosParaSuspensao(), ValorizacaoDto.de(config.getValorizacao()));
+        }
+    }
+
+    /** Parâmetros da valorização de preços (docs/REGRAS.md §5). */
+    public record ValorizacaoDto(BigDecimal k, BigDecimal limiar, Integer rodadasIniciais, Integer janelaMedia,
+            BigDecimal pesoMedia, BigDecimal variacaoMaxima, BigDecimal precoMinimo) {
+
+        static ValorizacaoDto de(ParametrosValorizacao p) {
+            return new ValorizacaoDto(p.k(), p.limiar(), p.rodadasIniciais(), p.janelaMedia(), p.pesoMedia(),
+                    p.variacaoMaxima(), p.precoMinimo());
         }
     }
 
@@ -59,7 +72,30 @@ public final class RegrasDtos {
             @NotNull PartidaForaDaJanela partidaForaDaJanela,
             @NotNull Boolean bloquearIndisponivel,
             // Opcional: omitido mantém o valor atual.
-            @Min(1) @Max(10) Integer amarelosParaSuspensao) {
+            @Min(1) @Max(10) Integer amarelosParaSuspensao,
+            // Opcional, e cada campo dela também: omitido mantém o valor atual.
+            @Valid AtualizarValorizacaoRequest valorizacao) {
+    }
+
+    public record AtualizarValorizacaoRequest(
+            @DecimalMin("0") @DecimalMax("10") @Digits(integer = 2, fraction = 4) BigDecimal k,
+            @DecimalMin("0") @DecimalMax("10") @Digits(integer = 2, fraction = 4) BigDecimal limiar,
+            @Min(0) @Max(38) Integer rodadasIniciais,
+            @Min(1) @Max(38) Integer janelaMedia,
+            @DecimalMin("0") @DecimalMax("1") @Digits(integer = 1, fraction = 2) BigDecimal pesoMedia,
+            @DecimalMin("0") @Digits(integer = 4, fraction = 2) BigDecimal variacaoMaxima,
+            @DecimalMin("0") @Digits(integer = 4, fraction = 2) BigDecimal precoMinimo) {
+
+        ParametrosValorizacao aplicarA(ParametrosValorizacao atual) {
+            return new ParametrosValorizacao(
+                    Objects.requireNonNullElse(k, atual.k()),
+                    Objects.requireNonNullElse(limiar, atual.limiar()),
+                    Objects.requireNonNullElse(rodadasIniciais, atual.rodadasIniciais()),
+                    Objects.requireNonNullElse(janelaMedia, atual.janelaMedia()),
+                    Objects.requireNonNullElse(pesoMedia, atual.pesoMedia()),
+                    Objects.requireNonNullElse(variacaoMaxima, atual.variacaoMaxima()),
+                    Objects.requireNonNullElse(precoMinimo, atual.precoMinimo()));
+        }
     }
 
     public record AtualizarScoutRequest(
