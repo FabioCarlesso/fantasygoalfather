@@ -42,6 +42,8 @@ export interface ReservaEscalada {
   preco: number | null;
   pontos: number | null;
   substituiu: number | null;
+  /** Reserva de luxo (#33). */
+  luxo: boolean;
 }
 
 /** Escalação de um time numa rodada. Sem escalação: `esquema` nulo e `atletas` vazio. */
@@ -103,6 +105,8 @@ export interface EscalacaoPedido {
   capitao: number | null;
   /** Até um reserva por posição de jogador. */
   reservas: number[];
+  /** Reserva de luxo: um dos reservas, ou nulo. */
+  reservaLuxo: number | null;
 }
 
 /** Salva a escalação da rodada atual (422 com `erros` se viola regras; 423 com o mercado fechado). */

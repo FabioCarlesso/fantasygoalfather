@@ -71,11 +71,17 @@ public class Escalacao {
         definir(esquema, capitaoId, atletas, List.of(), copiada, quando);
     }
 
-    /** Troca esquema, capitão, atletas e reservas. */
+    /** Troca esquema, capitão, atletas e reservas, sem reserva de luxo. */
     public void definir(Esquema esquema, Long capitaoId, List<EscalacaoAtleta> atletas, List<Long> reservas,
             boolean copiada, OffsetDateTime quando) {
+        definir(esquema, capitaoId, atletas, reservas, null, copiada, quando);
+    }
+
+    /** Troca esquema, capitão, atletas, reservas e o reserva de luxo (um dos reservas, ou nulo). */
+    public void definir(Esquema esquema, Long capitaoId, List<EscalacaoAtleta> atletas, List<Long> reservas,
+            Long reservaLuxo, boolean copiada, OffsetDateTime quando) {
         this.reservas.clear();
-        reservas.forEach(id -> this.reservas.add(new EscalacaoReserva(id)));
+        reservas.forEach(id -> this.reservas.add(new EscalacaoReserva(id, id.equals(reservaLuxo))));
         this.esquema = esquema;
         this.capitaoId = capitaoId;
         this.atletas.clear();
@@ -118,5 +124,11 @@ public class Escalacao {
 
     public List<EscalacaoReserva> getReservas() {
         return reservas;
+    }
+
+    /** O reserva de luxo, ou nulo. */
+    public Long getReservaLuxoId() {
+        return reservas.stream().filter(EscalacaoReserva::isLuxo).map(EscalacaoReserva::getAtletaId).findFirst()
+                .orElse(null);
     }
 }

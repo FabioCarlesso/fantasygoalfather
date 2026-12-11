@@ -31,6 +31,8 @@ export interface Regras {
     amarelosParaSuspensao: number;
     /** Reservas por posição ligadas na temporada (#55). */
     reservas: boolean;
+    /** Reserva de luxo ligada na temporada (#33); só vale com as reservas ligadas. */
+    reservaLuxo: boolean;
     valorizacao: {
       k: number;
       limiar: number;

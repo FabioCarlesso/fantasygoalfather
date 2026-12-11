@@ -147,18 +147,30 @@ public class ParciaisService {
         List<AtletaParcialDto> atletas = new ArrayList<>();
         List<AtletaParcialDto> reservas = new ArrayList<>();
         for (Escalado e : escalados) {
-            AtletaParcialDto parcial = retrato.parcial(e.atleta(),
-                    !e.reserva() && Long.valueOf(e.atleta().id()).equals(e.capitaoId()));
-            (e.reserva() ? reservas : atletas).add(parcial);
+            (e.reserva() ? reservas : atletas).add(retrato.parcial(e.atleta(), false));
         }
         Substituicoes.Resultado efetivo = efetivo(retrato, escalados, atletas, reservas);
+        // A braçadeira fica com quem conta para o time: o capitão ou o reserva que entrou no lugar dele.
+        if (efetivo.capitao() != null) {
+            atletas.replaceAll(a -> comCapitao(retrato, escalados, a, efetivo.capitao()));
+            reservas.replaceAll(a -> comCapitao(retrato, escalados, a, efetivo.capitao()));
+        }
         BigDecimal pontos = emAndamento(rodada)
                 ? retrato.calculadora().pontosTime(efetivo.pontuam(), efetivo.capitao())
                 : consultas.pontosFinais(time.getId(), rodada.getId()).orElse(BigDecimal.ZERO);
         int jogaram = (int) atletas.stream().filter(a -> TERMINOU.contains(a.situacao())).count();
         return new TimeParcialDto(time.getId(), time.getNome(),
                 escalados.isEmpty() ? null : escalados.getFirst().esquema(), pontos, jogaram, atletas, reservas,
-                efetivo.trocas().stream().map(t -> new SubstituicaoDto(t.saiu(), t.entrou())).toList());
+                efetivo.trocas().stream().map(t -> new SubstituicaoDto(t.saiu(), t.entrou(), t.luxo())).toList());
+    }
+
+    private static AtletaParcialDto comCapitao(Retrato retrato, List<Escalado> escalados, AtletaParcialDto parcial,
+            Long capitao) {
+        if (!capitao.equals(parcial.id())) {
+            return parcial;
+        }
+        return escalados.stream().filter(e -> e.atleta().id() == parcial.id()).findFirst()
+                .map(e -> retrato.parcial(e.atleta(), true)).orElse(parcial);
     }
 
     private static BigDecimal pontos(Retrato retrato, List<Escalado> escalados) {
@@ -180,10 +192,16 @@ public class ParciaisService {
         Map<Long, Escalado> porId = new HashMap<>();
         escalados.forEach(e -> porId.put(e.atleta().id(), e));
         Long capitao = escalados.isEmpty() ? null : escalados.getFirst().capitaoId();
+        // Reserva de luxo (#33): só depois que todos os titulares da posição terminaram o jogo; antes disso o
+        // titular que ainda vai jogar não pode ser comparado.
+        Long luxo = reservas.stream().filter(r -> porId.get(r.id()).luxo())
+                .filter(r -> atletas.stream().filter(a -> a.posicao().equals(r.posicao()))
+                        .allMatch(a -> TERMINOU.contains(a.situacao())))
+                .map(AtletaParcialDto::id).findFirst().orElse(null);
         return Substituicoes.aplicar(
                 atletas.stream().map(a -> escalado(retrato, porId.get(a.id()), a)).toList(),
                 reservas.stream().map(a -> escalado(retrato, porId.get(a.id()), a)).toList(),
-                capitao);
+                capitao, luxo);
     }
 
     private static Substituicoes.Escalado escalado(Retrato retrato, Escalado e, AtletaParcialDto parcial) {

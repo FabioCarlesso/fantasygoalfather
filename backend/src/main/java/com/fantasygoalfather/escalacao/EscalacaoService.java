@@ -88,6 +88,9 @@ public class EscalacaoService {
                 .findFirst().orElse(null);
         Set<Long> ids = new LinkedHashSet<>(request.atletas());
         ids.addAll(request.reservasOuVazio());
+        if (request.reservaLuxo() != null) {
+            ids.add(request.reservaLuxo());
+        }
         if (request.capitao() != null) {
             ids.add(request.capitao());
         }
@@ -99,9 +102,10 @@ public class EscalacaoService {
         }
         Resultado resultado = ValidadorEscalacao.validar(
                 new Pedido(codigoEsquema, esquema == null ? null : esquema.vagas(), request.atletas(),
-                        request.capitao(), request.reservasOuVazio()),
+                        request.capitao(), request.reservasOuVazio(), request.reservaLuxo()),
                 candidatos, timeService.patrimonioAntes(time, rodada),
-                timeService.config(temporada).isBloquearIndisponivel(), timeService.config(temporada).isReservas());
+                timeService.config(temporada).isBloquearIndisponivel(), timeService.config(temporada).isReservas(),
+                timeService.config(temporada).isReservaLuxo());
         if (!resultado.valido()) {
             throw EscalacaoException.invalida(resultado.erros());
         }
@@ -112,7 +116,7 @@ public class EscalacaoService {
         }
         Escalacao escalacao = escalacoes.findByTimeIdAndRodadaId(time.getId(), rodada.getId())
                 .orElseGet(() -> new Escalacao(time, rodada));
-        escalacao.definir(esquema, request.capitao(), atletas, request.reservasOuVazio(), false,
+        escalacao.definir(esquema, request.capitao(), atletas, request.reservasOuVazio(), request.reservaLuxo(), false,
                 OffsetDateTime.now(relogio));
         escalacoes.saveAndFlush(escalacao);
         return dto(time, rodada);

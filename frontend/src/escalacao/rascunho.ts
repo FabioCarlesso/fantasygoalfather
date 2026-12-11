@@ -25,6 +25,8 @@ export interface Rascunho {
   capitaoId: number | null;
   /** Reservas por posição (#55), no máximo um por posição de jogador. */
   reservas: AtletaRascunho[];
+  /** Reserva de luxo (#33): um dos reservas. Ausente em rascunhos salvos antes dele. */
+  reservaLuxo?: number | null;
   /** Erros do backend na última tentativa de salvar; somem na próxima alteração. */
   errosServidor: ErroEscalacao[];
 }
@@ -63,6 +65,7 @@ export function rascunhoDaEscalacao(escalacao: Escalacao, esquemaPadrao: string)
       preco: r.preco,
       pontos: r.pontos,
     })),
+    reservaLuxo: (escalacao.reservas ?? []).find((r) => r.luxo)?.id ?? null,
     errosServidor: [],
   };
 }
@@ -103,33 +106,52 @@ export function candidato(atleta: AtletaRascunho): Candidato {
 
 // Alterações: sempre devolvem um rascunho novo, sem os erros do último salvamento.
 
-export function adicionar(rascunho: Rascunho, atleta: AtletaRascunho): Rascunho {
-  if (rascunho.atletas.some((a) => a.id === atleta.id)) return rascunho;
+/** O reserva de luxo, se ainda está no banco. */
+function luxoNoBanco(reservas: AtletaRascunho[], luxo: number | null | undefined): number | null {
+  return reservas.some((r) => r.id === luxo) ? (luxo ?? null) : null;
+}
+
+function comReservas(rascunho: Rascunho, reservas: AtletaRascunho[]): Rascunho {
   return {
     ...rascunho,
-    atletas: [...rascunho.atletas, atleta],
-    // Quem vira titular sai do banco.
-    reservas: rascunho.reservas.filter((r) => r.id !== atleta.id),
+    reservas,
+    reservaLuxo: luxoNoBanco(reservas, rascunho.reservaLuxo),
     errosServidor: [],
+  };
+}
+
+export function adicionar(rascunho: Rascunho, atleta: AtletaRascunho): Rascunho {
+  if (rascunho.atletas.some((a) => a.id === atleta.id)) return rascunho;
+  // Quem vira titular sai do banco.
+  return {
+    ...comReservas(
+      rascunho,
+      rascunho.reservas.filter((r) => r.id !== atleta.id),
+    ),
+    atletas: [...rascunho.atletas, atleta],
   };
 }
 
 /** Põe o atleta no banco; quem já era o reserva da posição sai. */
 export function adicionarReserva(rascunho: Rascunho, atleta: AtletaRascunho): Rascunho {
   if (rascunho.reservas.some((r) => r.id === atleta.id)) return rascunho;
-  return {
-    ...rascunho,
-    reservas: [...rascunho.reservas.filter((r) => r.posicao !== atleta.posicao), atleta],
-    errosServidor: [],
-  };
+  return comReservas(rascunho, [
+    ...rascunho.reservas.filter((r) => r.posicao !== atleta.posicao),
+    atleta,
+  ]);
 }
 
 export function removerReserva(rascunho: Rascunho, id: number): Rascunho {
-  return {
-    ...rascunho,
-    reservas: rascunho.reservas.filter((r) => r.id !== id),
-    errosServidor: [],
-  };
+  return comReservas(
+    rascunho,
+    rascunho.reservas.filter((r) => r.id !== id),
+  );
+}
+
+/** Marca o reserva como o de luxo (#33); se já era, desmarca. */
+export function alternarLuxo(rascunho: Rascunho, id: number): Rascunho {
+  if (!rascunho.reservas.some((r) => r.id === id)) return rascunho;
+  return { ...rascunho, reservaLuxo: rascunho.reservaLuxo === id ? null : id, errosServidor: [] };
 }
 
 function comAtletas(rascunho: Rascunho, atletas: AtletaRascunho[]): Rascunho {
@@ -150,7 +172,7 @@ export function remover(rascunho: Rascunho, id: number): Rascunho {
 }
 
 export function limpar(rascunho: Rascunho): Rascunho {
-  return { ...comAtletas(rascunho, []), reservas: [] };
+  return { ...comAtletas(rascunho, []), reservas: [], reservaLuxo: null };
 }
 
 /** Torna o atleta capitão; se já era, deixa o time sem capitão. O técnico não pode ser capitão. */
@@ -173,5 +195,5 @@ export function trocarEsquema(
   });
   // Reserva de uma posição que o novo esquema não tem sai do banco.
   const reservas = rascunho.reservas.filter(({ posicao }) => vagas[posicao] > 0);
-  return { ...comAtletas(rascunho, atletas), reservas, esquema };
+  return { ...comReservas(comAtletas(rascunho, atletas), reservas), esquema };
 }

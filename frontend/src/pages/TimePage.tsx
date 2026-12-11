@@ -82,7 +82,7 @@ function EscalacaoDoTime({ escalacao }: { escalacao: Escalacao }) {
                   >
                     <LinhaAtleta
                       posicao={r.posicao}
-                      apelido={r.apelido}
+                      apelido={r.luxo ? `${r.apelido} (luxo)` : r.apelido}
                       clube={r.clube?.abreviacao ?? null}
                       capitao={false}
                     >
@@ -94,7 +94,7 @@ function EscalacaoDoTime({ escalacao }: { escalacao: Escalacao }) {
                     </LinhaAtleta>
                     {r.substituiu !== null && (
                       <p className="text-xs font-semibold text-success">
-                        Entrou no lugar de{' '}
+                        {r.luxo ? 'Reserva de luxo: entrou no lugar de' : 'Entrou no lugar de'}{' '}
                         {escalacao.atletas.find((a) => a.id === r.substituiu)?.apelido ??
                           'um titular'}
                       </p>

@@ -132,20 +132,24 @@ const buscas = (fetchMock: ReturnType<typeof mockLogado>) =>
 afterEach(() => vi.useRealTimers());
 
 describe('ParciaisPage', () => {
-  it('o capitão substituído aparece sem bônus', async () => {
+  it('o reserva que entra no lugar do capitão herda a braçadeira', async () => {
     mockViewport(360);
     const capitaoSaiu: Parciais = {
       ...PARCIAIS,
       meuTime: {
         ...PARCIAIS.meuTime!,
-        reservas: [atleta({ id: 30, apelido: 'Banco', capitao: false, scouts: [] })],
+        // O backend move a braçadeira para quem entrou.
+        atletas: PARCIAIS.meuTime!.atletas.map((a) => ({ ...a, capitao: false })),
+        reservas: [atleta({ id: 30, apelido: 'Banco', capitao: true, scouts: [] })],
         substituicoes: [{ saiu: 1, entrou: 30 }],
       },
     };
     mockLogado('USER', rotas(capitaoSaiu));
     renderRoute('/parciais');
 
-    expect(await screen.findByText(/Capitão Craque saiu: sem bônus/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Braçadeira com Banco ×1,5 \(no lugar de Craque\)/),
+    ).toBeInTheDocument();
   });
 
   it('mostra o banco e quem entrou no lugar de quem', async () => {
@@ -172,6 +176,7 @@ describe('ParciaisPage', () => {
 
     const banco = await screen.findByRole('region', { name: 'Banco de reservas' });
     expect(banco).toHaveTextContent('Banco entrou no lugar de Lento');
+    expect(banco).not.toHaveTextContent('reserva de luxo');
     expect(within(banco).getByText('Banco')).toBeInTheDocument();
     expect(screen.getByText(/2 de 3 jogaram/)).toBeInTheDocument();
   });

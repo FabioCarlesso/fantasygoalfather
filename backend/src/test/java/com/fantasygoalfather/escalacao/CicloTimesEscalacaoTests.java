@@ -230,10 +230,10 @@ class CicloTimesEscalacaoTests {
 
         ciclo.consolidar(r1);
 
-        // Reserva 6 + meia 4 + técnico 0; o capitão saiu, então não há bônus. Patrimônio e valor não mudam: o
-        // reserva não foi comprado.
+        // Reserva 6 com a braçadeira do capitão que saiu (× 1,5 = 9) + meia 4 + técnico 0. Patrimônio e valor não
+        // mudam: o reserva não foi comprado.
         assertThat(resultados()).containsExactly(
-                tuple(timeDaAna.getId(), "10.00", "101.50", "24.50"),
+                tuple(timeDaAna.getId(), "13.00", "101.50", "24.50"),
                 tuple(timeDoBeto.getId(), "0.00", "100.00", "0.00"));
         assertThat(jdbc.queryForObject("SELECT substituiu_id FROM escalacao_reserva WHERE atleta_id = ?", Long.class,
                 reserva.getId())).isEqualTo(atacante.getId());
@@ -277,15 +277,74 @@ class CicloTimesEscalacaoTests {
     }
 
     @Test
-    void abrirRodadaCopiaAsReservas() {
+    void abrirRodadaCopiaAsReservasEOLuxo() {
         Atleta reserva = atleta("Reserva", "ATA", atacante.getClube());
+        Atleta luxo = atleta("Luxo", "MEI", atacante.getClube());
         reservas(timeDaAna, r1, reserva);
+        luxo(timeDaAna, r1, luxo);
 
         ciclo.abrirRodada(r2);
 
         Escalacao copia = escalacoes.findByTimeIdAndRodadaId(timeDaAna.getId(), r2.getId()).orElseThrow();
-        assertThat(jdbc.queryForList("SELECT atleta_id FROM escalacao_reserva WHERE escalacao_id = ?", Long.class,
-                copia.getId())).containsExactly(reserva.getId());
+        assertThat(jdbc.query("SELECT atleta_id, luxo FROM escalacao_reserva WHERE escalacao_id = ? ORDER BY luxo",
+                (rs, n) -> tuple(rs.getLong("atleta_id"), rs.getBoolean("luxo")), copia.getId()))
+                .containsExactly(tuple(reserva.getId(), false), tuple(luxo.getId(), true));
+    }
+
+    // ---------------------------------------------------------------- reserva de luxo (#33)
+
+    @Test
+    void consolidarPoeOLuxoNoLugarDoPiorTitularDaPosicaoMesmoQueEleTenhaJogado() {
+        Atleta luxo = atleta("Luxo", "ATA", atacante.getClube());
+        pontos(luxo, r1, "6.00", "6.00");
+        // O atacante (capitão) jogou e fez 2; o luxo fez 6.
+        jdbc.update("UPDATE atleta_rodada SET pontos = 2 WHERE atleta_id = ? AND rodada_id = ?", atacante.getId(),
+                r1.getId());
+        long partida = partida(r1);
+        jogou(atacante, r1, partida, "2", true);
+        jogou(meia, r1, partida, "4", true);
+        jogou(luxo, r1, partida, "6", true);
+        luxo(timeDaAna, r1, luxo);
+
+        ciclo.consolidar(r1);
+
+        // Luxo 6 com a braçadeira (× 1,5 = 9) + meia 4 + técnico 0.
+        assertThat(resultados().getFirst()).isEqualTo(tuple(timeDaAna.getId(), "13.00", "101.50", "24.50"));
+        assertThat(jdbc.queryForObject("SELECT substituiu_id FROM escalacao_reserva WHERE atleta_id = ?", Long.class,
+                luxo.getId())).isEqualTo(atacante.getId());
+        assertThat(escalacaoService.daRodada(timeDaAna.getUsuarioId(), timeDaAna.getId(), 1, null).reservas())
+                .singleElement().satisfies(r -> {
+                    assertThat(r.luxo()).isTrue();
+                    assertThat(r.substituiu()).isEqualTo(atacante.getId());
+                });
+
+        // Com a reserva de luxo desligada, ele é só um reserva comum: o atacante jogou, então fica.
+        jdbc.update("UPDATE config_jogo SET reserva_luxo = FALSE");
+        try {
+            ciclo.consolidar(r1);
+        } finally {
+            jdbc.update("UPDATE config_jogo SET reserva_luxo = TRUE");
+        }
+        assertThat(resultados().getFirst()).isEqualTo(tuple(timeDaAna.getId(), "7.00", "101.50", "24.50"));
+    }
+
+    @Test
+    void luxoComOsMesmosPontosDoPiorTitularNaoEntra() {
+        Atleta luxo = atleta("Luxo", "ATA", atacante.getClube());
+        pontos(luxo, r1, "6.00", "2.00");
+        jdbc.update("UPDATE atleta_rodada SET pontos = 2 WHERE atleta_id = ? AND rodada_id = ?", atacante.getId(),
+                r1.getId());
+        long partida = partida(r1);
+        jogou(atacante, r1, partida, "2", true);
+        jogou(luxo, r1, partida, "2", true);
+        luxo(timeDaAna, r1, luxo);
+
+        ciclo.consolidar(r1);
+
+        // Atacante 2 × 1,5 + meia 4.
+        assertThat(resultados().getFirst()).isEqualTo(tuple(timeDaAna.getId(), "7.00", "101.50", "24.50"));
+        assertThat(jdbc.queryForList("SELECT substituiu_id FROM escalacao_reserva WHERE atleta_id = ?", Long.class,
+                luxo.getId())).containsExactly((Long) null);
     }
 
     private long partida(Rodada rodada) {
@@ -307,6 +366,12 @@ class CicloTimesEscalacaoTests {
             jdbc.update("INSERT INTO escalacao_reserva (escalacao_id, atleta_id) VALUES (?, ?)", escalacao,
                     reserva.getId());
         }
+    }
+
+    private void luxo(Time time, Rodada rodada, Atleta luxo) {
+        Long escalacao = escalacoes.findByTimeIdAndRodadaId(time.getId(), rodada.getId()).orElseThrow().getId();
+        jdbc.update("INSERT INTO escalacao_reserva (escalacao_id, atleta_id, luxo) VALUES (?, ?, TRUE)", escalacao,
+                luxo.getId());
     }
 
     // ---------------------------------------------------------------- apoio

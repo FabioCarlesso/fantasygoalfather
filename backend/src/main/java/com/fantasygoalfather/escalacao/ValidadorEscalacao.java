@@ -49,12 +49,18 @@ public final class ValidadorEscalacao {
      * @param atletaIds atletas na ordem enviada (pode ter repetidos, que viram erro)
      * @param capitaoId capitão, ou {@code null}
      * @param reservaIds reservas, no máximo um por posição de jogador (vazio: sem reservas)
+     * @param reservaLuxoId reserva de luxo, um dos reservas (ou {@code null})
      */
     public record Pedido(String esquema, Map<String, Integer> vagas, List<Long> atletaIds, Long capitaoId,
-            List<Long> reservaIds) {
+            List<Long> reservaIds, Long reservaLuxoId) {
 
         public Pedido(String esquema, Map<String, Integer> vagas, List<Long> atletaIds, Long capitaoId) {
-            this(esquema, vagas, atletaIds, capitaoId, List.of());
+            this(esquema, vagas, atletaIds, capitaoId, List.of(), null);
+        }
+
+        public Pedido(String esquema, Map<String, Integer> vagas, List<Long> atletaIds, Long capitaoId,
+                List<Long> reservaIds) {
+            this(esquema, vagas, atletaIds, capitaoId, reservaIds, null);
         }
     }
 
@@ -86,6 +92,12 @@ public final class ValidadorEscalacao {
      */
     public static Resultado validar(Pedido pedido, Map<Long, Candidato> atletas, BigDecimal patrimonio,
             boolean bloquearIndisponivel, boolean reservasLigadas) {
+        return validar(pedido, atletas, patrimonio, bloquearIndisponivel, reservasLigadas, true);
+    }
+
+    /** Como o anterior, e o reserva de luxo (#33): um dos reservas, com a reserva de luxo ligada. */
+    public static Resultado validar(Pedido pedido, Map<Long, Candidato> atletas, BigDecimal patrimonio,
+            boolean bloquearIndisponivel, boolean reservasLigadas, boolean luxoLigado) {
         List<ErroEscalacao> erros = new ArrayList<>();
         List<ErroEscalacao> avisos = new ArrayList<>();
 
@@ -143,6 +155,7 @@ public final class ValidadorEscalacao {
         validarCapitao(pedido.capitaoId(), distintos, atletas, erros);
 
         validarReservas(pedido, distintos, escalados, atletas, reservasLigadas, bloquearIndisponivel, erros, avisos);
+        validarLuxo(pedido, atletas, reservasLigadas && luxoLigado, erros);
 
         if (custo.compareTo(patrimonio) > 0) {
             erros.add(new ErroEscalacao(RegraEscalacao.PATRIMONIO_INSUFICIENTE, null, null,
@@ -191,6 +204,24 @@ public final class ValidadorEscalacao {
         List<String> ordem = new ArrayList<>(doEsquema.keySet());
         todas.keySet().stream().filter(p -> !doEsquema.containsKey(p)).sorted().forEach(ordem::add);
         return ordem;
+    }
+
+    private static void validarLuxo(Pedido pedido, Map<Long, Candidato> atletas, boolean ligado,
+            List<ErroEscalacao> erros) {
+        Long luxo = pedido.reservaLuxoId();
+        if (luxo == null) {
+            return;
+        }
+        Candidato candidato = atletas.get(luxo);
+        String posicao = candidato == null ? null : candidato.posicao();
+        if (!ligado) {
+            erros.add(new ErroEscalacao(RegraEscalacao.RESERVA_LUXO_DESATIVADA, posicao, luxo,
+                    "A reserva de luxo está desligada nesta temporada"));
+        } else if (pedido.reservaIds() == null || !pedido.reservaIds().contains(luxo)) {
+            erros.add(new ErroEscalacao(RegraEscalacao.RESERVA_LUXO_FORA_DO_BANCO, posicao, luxo,
+                    "O reserva de luxo precisa ser um dos reservas"
+                            + (candidato == null ? "" : "; " + candidato.apelido() + " não está no banco")));
+        }
     }
 
     private static void validarReservas(Pedido pedido, Set<Long> titulares, List<Candidato> escalados,

@@ -284,6 +284,43 @@ class ParciaisApiTests {
     }
 
     @Test
+    void reservaDeLuxoEntraNoLugarDoPiorTitularDaPosicaoNaParcialENaConsolidacao() throws Exception {
+        // Luxo da Ana: um atacante do clube do Atacante. Os titulares de ATA são o Atacante (capitão) e o Visitante.
+        long luxo = atleta("Luxo", "ATA", jdbc.queryForObject("SELECT clube_id FROM atleta WHERE id = ?", Long.class,
+                atacante));
+        jdbc.update("INSERT INTO atleta_rodada (atleta_id, rodada_id, preco) VALUES (?, ?, 3)", luxo, r1);
+        jdbc.update("""
+                INSERT INTO escalacao_reserva (escalacao_id, atleta_id, luxo)
+                SELECT id, ?, TRUE FROM escalacao WHERE time_id = ? AND rodada_id = ?
+                """, luxo, timeDaAna.getId(), r1);
+
+        relogio.ajustar(JOGO1.plusHours(1));
+        ciclo.avancar(false);
+        encerrar(partida1, 2, 0);
+        scouts.corrigirManual(partida1, atacante, Map.of("G", 1), true, 90);
+        scouts.corrigirManual(partida1, luxo, Map.of("A", 1), true, 30);
+        relogio.ajustar(JOGO2.plusHours(3));
+        encerrar(partida2, 0, 0);
+        scouts.corrigirManual(partida2, visitante, Map.of(), true, 90);
+        ciclo.apurarAgora(null, 1);
+
+        // Todos os ATA jogaram: o luxo (5) entra no lugar do Visitante (0), o pior; o capitão fica.
+        JsonNode parcial = ver(ana, "/api/parciais");
+        assertThat(parcial.at("/meuTime/substituicoes/0/saiu").asLong()).isEqualTo(visitante);
+        assertThat(parcial.at("/meuTime/substituicoes/0/entrou").asLong()).isEqualTo(luxo);
+        assertThat(parcial.at("/meuTime/substituicoes/0/luxo").asBoolean()).isTrue();
+        BigDecimal pontos = parcial.at("/meuTime/pontos").decimalValue();
+
+        ciclo.avancar(true);
+        assertThat(statusDaRodada(1)).isEqualTo(StatusRodada.CONSOLIDADA);
+        assertPontos(pontosGravados(timeDaAna), pontos);
+        assertThat(jdbc.queryForObject("""
+                SELECT er.substituiu_id FROM escalacao_reserva er JOIN escalacao e ON e.id = er.escalacao_id
+                WHERE er.atleta_id = ? AND e.rodada_id = ?
+                """, Long.class, luxo, r1)).isEqualTo(visitante);
+    }
+
+    @Test
     void partidaForaDaJanelaValeZeroComAviso() throws Exception {
         relogio.ajustar(JOGO1.plusMinutes(5));
         ciclo.avancar(false);

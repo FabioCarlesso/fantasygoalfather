@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { parciaisQuery, type Parciais } from '../api/parciais';
+import { parciaisQuery, type Parciais, type TimeParcial } from '../api/parciais';
 import { regrasQuery } from '../api/regras';
 import { EstadoSessao } from '../auth/RequireAuth';
 import { Abas } from '../components/Abas';
@@ -15,6 +15,21 @@ import { SplitView } from '../components/SplitView';
 import { formatarPontos } from '../lib/formato';
 
 const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/**
+ * Quem está com a braçadeira: o capitão ou o reserva que entrou no lugar dele (o backend marca `capitao` em quem
+ * conta para o time).
+ */
+function textoCapitao(time: TimeParcial, multiplicador: number): string | null {
+  const vezes = `×${multiplicador.toLocaleString('pt-BR')}`;
+  const titular = time.atletas.find((a) => a.capitao);
+  if (titular) return `Capitão ${titular.apelido} ${vezes}`;
+  const herdeiro = (time.reservas ?? []).find((r) => r.capitao);
+  if (!herdeiro) return null;
+  const saiu = (time.substituicoes ?? []).find((t) => t.entrou === herdeiro.id)?.saiu;
+  const capitao = time.atletas.find((a) => a.id === saiu)?.apelido;
+  return `Braçadeira com ${herdeiro.apelido} ${vezes}${capitao ? ` (no lugar de ${capitao})` : ''}`;
+}
 
 function MeuTime({ parciais }: { parciais: Parciais }) {
   const { data: regras } = useQuery(regrasQuery);
@@ -33,7 +48,6 @@ function MeuTime({ parciais }: { parciais: Parciais }) {
     );
   }
 
-  const capitao = meuTime.atletas.find((a) => a.capitao);
   const posicao = liga?.linhas.find((l) => l.eu)?.posicaoRodada;
   return (
     <div className="flex flex-col gap-4">
@@ -48,11 +62,7 @@ function MeuTime({ parciais }: { parciais: Parciais }) {
           <p className="text-sm text-text-muted">
             {[
               `${meuTime.jogaram} de ${meuTime.atletas.length} jogaram`,
-              capitao &&
-                ((meuTime.substituicoes ?? []).some((t) => t.saiu === capitao.id)
-                  ? `Capitão ${capitao.apelido} saiu: sem bônus`
-                  : regras &&
-                    `Capitão ${capitao.apelido} ×${regras.config.multiplicadorCapitao.toLocaleString('pt-BR')}`),
+              regras && textoCapitao(meuTime, regras.config.multiplicadorCapitao),
               posicao && `${posicao}º na rodada`,
             ]
               .filter(Boolean)

@@ -408,6 +408,39 @@ class EscalacaoApiTests {
         }
     }
 
+    // ---------------------------------------------------------------- reserva de luxo (#33)
+
+    @Test
+    void salvaOReservaDeLuxoEntreOsReservas() throws Exception {
+        criarTime(ana, "Time da Ana");
+        Atleta golReserva = atleta("Goleiro reserva", "GOL", "4.00");
+        String comLuxo = corpo("4-3-3", ata1, timeBase()).replace("}", ", \"reservas\": [" + zag3.getId() + ", "
+                + golReserva.getId() + "], \"reservaLuxo\": " + zag3.getId() + "}");
+
+        salvarEscalacao(ana, comLuxo)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservas[*].posicao", contains("GOL", "ZAG")))
+                .andExpect(jsonPath("$.reservas[*].luxo", contains(false, true)));
+    }
+
+    @Test
+    void reservaDeLuxoForaDoBancoOuDesligadaEh422() throws Exception {
+        criarTime(ana, "Time da Ana");
+
+        assertErro(corpo("4-3-3", ata1, timeBase()).replace("}",
+                ", \"reservas\": [" + zag3.getId() + "], \"reservaLuxo\": " + ata1.getId() + "}"),
+                "RESERVA_LUXO_FORA_DO_BANCO", "ATA", ata1.getId());
+
+        jdbc.update("UPDATE config_jogo SET reserva_luxo = FALSE");
+        try {
+            assertErro(corpo("4-3-3", ata1, timeBase()).replace("}",
+                    ", \"reservas\": [" + zag3.getId() + "], \"reservaLuxo\": " + zag3.getId() + "}"),
+                    "RESERVA_LUXO_DESATIVADA", "ZAG", zag3.getId());
+        } finally {
+            jdbc.update("UPDATE config_jogo SET reserva_luxo = TRUE");
+        }
+    }
+
     private Atleta atleta(String apelido, String posicao, String preco) {
         Atleta atleta = atletas.save(new Atleta(apelido, apelido, posicoes.findByCodigo(posicao).orElseThrow(), clube,
                 StatusAtleta.PROVAVEL));

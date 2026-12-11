@@ -91,6 +91,7 @@ public class CicloTimesEscalacao implements CicloTimes {
         Map<Long, List<LinhaConsolidacao>> porTime = consultas.linhasConsolidacao(atual.getId(), proxima).stream()
                 .collect(Collectors.groupingBy(LinhaConsolidacao::timeId));
         boolean reservasLigadas = timeService.config(temporada).isReservas();
+        boolean luxoLigado = reservasLigadas && timeService.config(temporada).isReservaLuxo();
         Map<Long, List<ReservaConsolidacao>> reservasPorTime = reservasLigadas
                 ? consultas.reservasConsolidacao(atual.getId()).stream()
                         .collect(Collectors.groupingBy(ReservaConsolidacao::timeId))
@@ -118,7 +119,8 @@ public class CicloTimesEscalacao implements CicloTimes {
             Substituicoes.Resultado efetivo = Substituicoes.aplicar(titulares, reservas.stream()
                     .map(r -> new Escalado(r.atletaId(), r.posicao(),
                             r.pontos() == null ? BigDecimal.ZERO : r.pontos(), false, r.jogou()))
-                    .toList(), capitao);
+                    .toList(), capitao, luxoLigado ? reservas.stream().filter(ReservaConsolidacao::luxo)
+                            .map(ReservaConsolidacao::atletaId).findFirst().orElse(null) : null);
             if (!efetivo.trocas().isEmpty()) {
                 Map<Long, Long> trocas = new LinkedHashMap<>();
                 efetivo.trocas().forEach(t -> trocas.put(t.entrou(), t.saiu()));
@@ -173,8 +175,8 @@ public class CicloTimesEscalacao implements CicloTimes {
                     .toList();
             Escalacao copia = new Escalacao(time, nova);
             List<Long> reservas = ultima.get().getReservas().stream().map(EscalacaoReserva::getAtletaId).toList();
-            copia.definir(ultima.get().getEsquema(), ultima.get().getCapitaoId(), atletas, reservas, true,
-                    OffsetDateTime.now(relogio));
+            copia.definir(ultima.get().getEsquema(), ultima.get().getCapitaoId(), atletas, reservas,
+                    ultima.get().getReservaLuxoId(), true, OffsetDateTime.now(relogio));
             escalacoes.save(copia);
             copiadas++;
         }

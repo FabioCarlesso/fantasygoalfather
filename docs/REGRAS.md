@@ -29,9 +29,25 @@
 | Preço do reserva | **No máximo o preço do titular mais barato da mesma posição.** Não entra no custo da escalação nem no patrimônio (não é comprado e não valoriza) | 🗳️ proposta |
 | Quando o reserva entra | O titular **não entrou em campo** (ou o clube não jogou na rodada) e o reserva **entrou em campo e fez mais pontos que o titular**. Com 0 ou menos, não entra: nos arquivos do grupo de 2026, nenhum dos 36 reservas com 0 ou menos substituiu o titular ausente | ✅ Cartola 2026 |
 | Dois titulares fora na posição | O reserva entra no lugar do que fez menos pontos | 🗳️ proposta |
-| Capitão substituído | O reserva **não herda a braçadeira**: o time fica sem o bônus do capitão | 🗳️ proposta |
+| Capitão substituído | O reserva **herda a braçadeira**: o bônus do capitão vale sobre os pontos dele. Nos arquivos do grupo de 2026, o `capitao_id` do time passa a ser o reserva que entrou (ex.: Christian no lugar de Arrascaeta, rodada 6) e o total oficial usa o ×1,5 sobre ele | ✅ Cartola 2026 |
 | Titular que jogou | Nunca sai, mesmo com pontuação negativa (isso é a reserva de luxo, #33) | ✅ Cartola 2026 |
 | Escalação repetida | A cópia automática da rodada anterior leva os reservas juntos | ✅ |
+
+### 1.2 Reserva de luxo (#33)
+
+Conferida contra os arquivos do grupo de 2026: das 567 escalações com reserva de luxo, a regra abaixo reproduz o
+total oficial das 497 que dá para reconstruir (`ReservaLuxoCartola2026Tests`). O Cartola devolve o time já com as
+trocas feitas, então o teste desfaz a troca da posição do luxo antes de aplicar a regra.
+
+| Regra | Valor | Status |
+|---|---|---|
+| Reserva de luxo | **Opcional**: um dos reservas (§1.1), no máximo um por escalação. Ligada por temporada (`config_jogo.reserva_luxo`, padrão ligada; só vale com as reservas ligadas) | 🗳️ proposta: igual ao Cartola 2026 |
+| Titular fora | O luxo também é o reserva da posição: se um titular não entrou em campo, vale a troca comum (§1.1), uma vez só | ✅ Cartola 2026 (41 casos) |
+| Quando o luxo entra | Todos os titulares da posição jogaram e o luxo **entrou em campo e fez mais pontos que o pior deles**: entra no lugar dele, mesmo que o titular tenha jogado | ✅ Cartola 2026 (297 casos) |
+| Empate | Fica o titular | ✅ Cartola 2026 (3 de 3) |
+| Luxo que não entrou em campo | Não entra, nem no lugar de titular com pontuação negativa | ✅ Cartola 2026 (2 de 2) |
+| Capitão | O luxo pode substituir o capitão e **herda a braçadeira**, como na troca comum | ✅ Cartola 2026 (98 casos) |
+| Parciais | A troca de luxo só aparece depois que todos os titulares da posição terminaram o jogo; antes disso o titular que ainda vai jogar não tem como ser comparado | ✅ |
 
 ### Esquemas (nº de atletas por posição)
 
@@ -94,7 +110,7 @@ Entram na soma todos os jogadores do clube que pontuaram na partida, inclusive q
 | Fechamento do mercado | **1 min antes** do 1º jogo válido da rodada (no Cartola 2026: fechou 21:29 para jogo das 21:30) | ✅ / 🗳️ |
 | Partida fora da janela da rodada (adiada ou antecipada) | **Inválida**: atletas e técnicos dos dois clubes pontuam 0 naquela rodada (comportamento do Cartola 2026) | ✅ / 🗳️ |
 | Atleta que não entrou em campo | Pontua 0 e nunca ganha SG. Exceção: cartão recebido no banco desconta normalmente (Cartola 2026) | ✅ |
-| Reservas | Reserva por posição entra no lugar do titular que não entrou em campo (§1.1); reserva de luxo no #33 | 🗳️ |
+| Reservas | Reserva por posição entra no lugar do titular que não entrou em campo (§1.1); reserva de luxo entra no lugar do pior titular da posição se pontuar mais (§1.2) | 🗳️ |
 
 ## 5. Valorização (cartoletas)
 
@@ -159,7 +175,8 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 - [ ] Premiação mensal: sim ou não
 - [ ] Mata-mata: sim ou não, e formato
 - [ ] Critérios de desempate
-- [ ] Reservas por posição (§1.1): manter ligadas no lançamento, limite de preço e capitão substituído
+- [ ] Reservas por posição (§1.1): manter ligadas no lançamento e limite de preço
+- [ ] Reserva de luxo (§1.2): manter ligada no lançamento
 - [ ] Valorização: fórmula e parâmetros da seção 5
 - [x] Atleta indisponível: pode escalar; se não jogar, pontua 0
 - [x] Suspensão: contada pelo sistema pelos cartões (vermelho ou 3 amarelos), decidido em 10/12/2026 (substitui a decisão de 09/12/2026 de usar a API-Football)
