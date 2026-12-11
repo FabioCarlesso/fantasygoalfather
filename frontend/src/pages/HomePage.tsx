@@ -2,6 +2,7 @@ import { Shirt, Store, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
 import { HealthBadge } from '../components/HealthBadge';
 import { PageHeader } from '../components/PageHeader';
+import { PrazoMercado } from '../components/PrazoMercado';
 
 const ATALHOS = [
   { to: '/mercado', label: 'Mercado', texto: 'Compre e venda jogadores', Icon: Store },
@@ -16,7 +17,10 @@ export function HomePage() {
         O fantasy do Brasileirão da Garela. Escale seu time, acompanhe as parciais e dispute a liga
         com os amigos.
       </PageHeader>
-      <HealthBadge />
+      <PrazoMercado />
+      <div className="mt-4">
+        <HealthBadge />
+      </div>
       <ul className="mt-5 grid gap-3 sm:grid-cols-3">
         {ATALHOS.map(({ to, label, texto, Icon }) => (
           <li key={to}>
