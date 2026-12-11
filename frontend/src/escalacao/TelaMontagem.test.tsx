@@ -1,0 +1,304 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  atletaMercado,
+  escalacaoCom,
+  REGRAS,
+  rotasDoJogo,
+  SEM_TIME,
+  STATUS_ABERTO,
+  STATUS_FECHADO,
+  TIME,
+  TIME_COMPLETO,
+} from '../test/jogo';
+import { mockLogado, renderRoute } from '../test/render';
+import { mockViewport } from '../test/viewport';
+
+const ESCALACAO = '/api/times/meu/escalacao';
+const COMPLETO = rotasDoJogo({ escalacao: escalacaoCom(TIME_COMPLETO, 9) });
+
+function corpoDoPut(fetchMock: ReturnType<typeof mockLogado>, caminho: string) {
+  const chamada = fetchMock.mock.calls.find(
+    ([url, init]) => String(url).endsWith(caminho) && init?.method === 'PUT',
+  );
+  return JSON.parse(String(chamada?.[1]?.body)) as unknown;
+}
+
+const botao = (name: string | RegExp) => screen.getByRole('button', { name });
+const acharBotao = (name: string | RegExp) => screen.findByRole('button', { name });
+const campo = () => screen.getByRole('group', { name: 'Campo' });
+const card = (apelido: string) => screen.getByText(apelido).closest('li')!;
+
+describe('montagem no celular', () => {
+  beforeEach(() => {
+    mockViewport(360);
+  });
+
+  it('primeiro acesso: cria o time e abre o campo vazio', async () => {
+    const user = userEvent.setup();
+    const rotas = { ...rotasDoJogo(), '/api/times/meu': SEM_TIME };
+    const fetchMock = mockLogado('USER', {
+      ...rotas,
+      'PUT /api/times/meu': { status: 201, body: TIME },
+    });
+    renderRoute('/escalacao');
+
+    await user.type(await screen.findByLabelText('Nome do time'), 'Timão NUTS');
+    await user.click(botao('Criar time'));
+
+    expect(await screen.findByRole('group', { name: 'Campo' })).toBeInTheDocument();
+    expect(corpoDoPut(fetchMock, '/api/times/meu')).toEqual({ nome: 'Timão NUTS', escudo: null });
+  });
+
+  it('avisa quando o nome do time já está em uso', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', {
+      ...rotasDoJogo(),
+      '/api/times/meu': SEM_TIME,
+      'PUT /api/times/meu': {
+        status: 409,
+        body: { codigo: 'NOME_EM_USO', detail: 'Já existe um time chamado Barriguense' },
+      },
+    });
+    renderRoute('/mercado');
+
+    await user.type(await screen.findByLabelText('Nome do time'), 'Barriguense');
+    await user.click(botao('Criar time'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('chamado Barriguense');
+  });
+
+  it('vaga → mercado da posição → volta ao campo, mantendo o rascunho, até salvar', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockLogado('USER', {
+      ...rotasDoJogo(),
+      [`PUT ${ESCALACAO}`]: { body: escalacaoCom(TIME_COMPLETO, 9) },
+    });
+    renderRoute('/escalacao');
+
+    await acharBotao('Escolher GOL');
+    for (const { apelido, posicao } of TIME_COMPLETO) {
+      await user.click(screen.getAllByRole('button', { name: `Escolher ${posicao}` })[0]!);
+      await user.click(await acharBotao(`Escalar ${apelido}`));
+      await screen.findByRole('heading', { level: 1, name: 'Escalação' });
+    }
+    expect(screen.queryByRole('button', { name: /^Escolher/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Pendências' })).toHaveTextContent(
+      /^Escolha o capitão$/,
+    );
+    expect(botao('Salvar time')).toBeDisabled();
+
+    await user.click(botao('Capitão: ATA 9'));
+    expect(botao('Capitão: ATA 9')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(botao('Salvar time'));
+
+    expect(await screen.findByText('Time salvo para a rodada 1.')).toBeInTheDocument();
+    expect(corpoDoPut(fetchMock, ESCALACAO)).toEqual({
+      esquema: '4-3-3',
+      atletas: TIME_COMPLETO.map((a) => a.id),
+      capitao: 9,
+    });
+  }, 20_000);
+
+  it('o mercado aberto por uma vaga vem filtrado pela posição', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', rotasDoJogo());
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Escolher TEC'));
+    expect(await screen.findByText('TEC 12')).toBeInTheDocument();
+    expect(screen.queryByText('GOL 1')).not.toBeInTheDocument();
+    expect(botao('TEC 0/1')).toHaveAttribute('aria-pressed', 'true');
+
+    await user.click(botao('Todos'));
+    expect(await screen.findByText('GOL 1')).toBeInTheDocument();
+  });
+
+  it('mostra antes do toque por que o atleta não pode ser escalado', async () => {
+    const semTecnicoNemAtaque = TIME_COMPLETO.filter((a) => a.id < 11); // custa 80
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(semTecnicoNemAtaque, 9),
+        atletas: [
+          ...TIME_COMPLETO,
+          atletaMercado(20, 'MEI', { apelido: 'Sobrando' }),
+          atletaMercado(21, 'ATA', { apelido: 'Caro', preco: 22.1 }),
+          atletaMercado(22, 'ATA', { apelido: 'Machucado', status: 'CONTUNDIDO' }),
+        ],
+      }),
+    });
+    renderRoute('/mercado');
+
+    expect(await acharBotao('Escalar Sobrando')).toBeDisabled();
+    expect(card('Sobrando')).toHaveTextContent('Posição completa no 4-3-3');
+    expect(botao('Escalar Caro')).toBeDisabled();
+    expect(card('Caro')).toHaveTextContent('Faltam C$ 2,10');
+    expect(botao('Escalar Machucado')).toBeEnabled();
+    expect(card('Machucado')).toHaveTextContent('pontua 0 se não jogar');
+    expect(botao('Escalar TEC 12')).toBeEnabled();
+    expect(botao('Tirar GOL 1')).toBeEnabled();
+  });
+
+  it.each(REGRAS.esquemas.map((e) => e.codigo))('mostra as 12 vagas do %s', async (codigo) => {
+    const user = userEvent.setup();
+    mockLogado('USER', rotasDoJogo());
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao(codigo));
+    expect(within(campo()).getAllByRole('button', { name: /^Escolher/ })).toHaveLength(12);
+  });
+
+  it('trocar o esquema tira os excedentes; tirar um atleta devolve o saldo', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', COMPLETO);
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('4-4-2'));
+    expect(screen.queryByRole('button', { name: 'Capitão: ATA 11' })).not.toBeInTheDocument();
+    expect(within(campo()).getAllByRole('button', { name: 'Escolher MEI' })).toHaveLength(1);
+
+    await user.click(botao('Tirar ATA 10 do time'));
+    expect(screen.getByText('Saldo').nextSibling).toHaveTextContent('C$ 20,00');
+    expect(screen.getByText(/ainda não foram salvas/)).toBeInTheDocument();
+  });
+
+  it('o técnico não vira capitão', async () => {
+    mockLogado('USER', COMPLETO);
+    renderRoute('/escalacao');
+    expect(await screen.findByRole('img', { name: 'TEC 12, TEC' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Capitão: TEC 12' })).not.toBeInTheDocument();
+  });
+
+  it('aponta o atleta repetido da rodada anterior que saiu do mercado', async () => {
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(TIME_COMPLETO, 9, { copiada: true }),
+        atletas: TIME_COMPLETO.slice(1),
+      }),
+    });
+    renderRoute('/escalacao');
+
+    expect(await screen.findByRole('list', { name: 'Pendências' })).toHaveTextContent(
+      'GOL 1 não está à venda no mercado da rodada',
+    );
+    expect(botao('Capitão: GOL 1 (com erro)')).toBeInTheDocument();
+    expect(botao('Salvar time')).toBeDisabled();
+  });
+
+  it('422: mostra os erros do backend no atleta e na vaga, até a próxima alteração', async () => {
+    const user = userEvent.setup();
+    const mensagem = 'ATA 10 está suspenso e não pode ser escalado';
+    mockLogado('USER', {
+      ...COMPLETO,
+      [`PUT ${ESCALACAO}`]: {
+        status: 422,
+        body: {
+          codigo: 'ESCALACAO_INVALIDA',
+          detail: 'A escalação tem 2 problemas',
+          erros: [
+            { codigo: 'ATLETA_INDISPONIVEL', vaga: 'ATA', atletaId: 10, mensagem },
+            { codigo: 'ESQUEMA_POSICAO', vaga: 'ZAG', atletaId: null, mensagem: 'Falta ZAG' },
+          ],
+        },
+      },
+    });
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Salvar time'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('A escalação tem 2 problemas');
+    expect(botao('Capitão: ATA 10 (com erro)')).toBeInTheDocument();
+    expect(screen.getAllByText(mensagem)).toHaveLength(2); // nas pendências e no atleta
+    expect(screen.getByText('Falta ZAG')).toBeInTheDocument();
+    expect(botao('Salvar time')).toBeEnabled();
+
+    await user.click(botao('Tirar ATA 10 do time'));
+    expect(screen.queryByText(mensagem)).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('423: o mercado fechou no meio e a tela vira somente leitura', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', COMPLETO);
+    renderRoute('/escalacao');
+    await acharBotao('Salvar time');
+
+    mockLogado('USER', {
+      ...rotasDoJogo({ escalacao: escalacaoCom(TIME_COMPLETO, 9), status: STATUS_FECHADO }),
+      [`PUT ${ESCALACAO}`]: {
+        status: 423,
+        body: { codigo: 'MERCADO_FECHADO', detail: 'O mercado da rodada 1 está fechado' },
+      },
+    });
+    await user.click(botao('Salvar time'));
+
+    expect(await screen.findByText(/Mercado fechado/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('O mercado da rodada 1 está fechado');
+    expect(screen.queryByRole('button', { name: 'Salvar time' })).not.toBeInTheDocument();
+  });
+
+  it('com o mercado fechado, campo e mercado são somente leitura', async () => {
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(TIME_COMPLETO, 9, { mercadoAberto: false }),
+        status: STATUS_FECHADO,
+      }),
+    });
+    const { unmount } = renderRoute('/escalacao');
+    expect(await screen.findByText(/Mercado fechado/)).toBeInTheDocument();
+    expect(
+      within(await screen.findByRole('group', { name: 'Campo' })).queryByRole('button'),
+    ).toBeNull();
+    expect(botao('4-4-2')).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Salvar|Limpar|Tirar/ })).not.toBeInTheDocument();
+    unmount();
+
+    renderRoute('/mercado');
+    expect(await screen.findByText('GOL 1')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Escalar|Tirar)/ })).not.toBeInTheDocument();
+  });
+
+  it('a contagem usa o relógio do servidor e trava a tela ao zerar', async () => {
+    // Faltam 300 ms pelo servidor, embora o relógio deste aparelho esteja noutra data.
+    const rotas = rotasDoJogo({
+      escalacao: escalacaoCom(TIME_COMPLETO, 9),
+      status: { ...STATUS_ABERTO, agora: '2027-01-27T22:28:59.700Z' },
+    });
+    mockLogado('USER', rotas);
+    renderRoute('/escalacao');
+    expect(await screen.findByRole('timer')).toHaveTextContent(/Fecha em 00h 00m 00s/);
+
+    expect(await screen.findByText(/Mercado fechado/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Salvar time' })).not.toBeInTheDocument();
+  });
+
+  it('erro ao carregar: oferece tentar de novo', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', { ...COMPLETO, '/api/regras': { status: 500 } });
+    renderRoute('/escalacao');
+    const tentar = await acharBotao('Tentar de novo');
+
+    mockLogado('USER', COMPLETO);
+    await user.click(tentar);
+    expect(await acharBotao('Salvar time')).toBeInTheDocument();
+  });
+});
+
+describe('montagem na web', () => {
+  it('campo e mercado lado a lado: a vaga filtra o mercado e o saldo da barra acompanha', async () => {
+    mockViewport(1366);
+    const user = userEvent.setup();
+    mockLogado('USER', rotasDoJogo());
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Escolher GOL'));
+    const mercado = screen.getByRole('region', { name: 'Mercado' });
+    expect(within(mercado).getAllByRole('row')).toHaveLength(2); // cabeçalho + GOL 1
+    await user.click(await acharBotao('Escalar GOL 1'));
+
+    expect(within(campo()).getByRole('button', { name: 'Capitão: GOL 1' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Escalação' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(screen.getByRole('complementary')).getByText('C$ 92,00')).toBeInTheDocument(),
+    );
+  });
+});

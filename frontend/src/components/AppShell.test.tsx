@@ -1,8 +1,9 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { mockLogado, renderRoute } from '../test/render';
+import { rotasDoJogo, SEM_TIME } from '../test/jogo';
+import { mockLogado, renderRoute, renderWithQuery } from '../test/render';
 import { mockViewport } from '../test/viewport';
 import { AppShell } from './AppShell';
 
@@ -18,7 +19,7 @@ function navLink(name: string) {
 
 describe('AppShell', () => {
   beforeEach(() => {
-    mockLogado();
+    mockLogado('USER', rotasDoJogo());
   });
 
   describe('celular (< 900 px)', () => {
@@ -34,8 +35,10 @@ describe('AppShell', () => {
       expect(screen.getByRole('banner', { name: 'Cabeçalho do app' })).toHaveTextContent(
         'Patrimônio',
       );
-      expect(screen.getByRole('banner', { name: 'Cabeçalho do app' })).toHaveTextContent(
-        'C$ 100,00',
+      await waitFor(() =>
+        expect(screen.getByRole('banner', { name: 'Cabeçalho do app' })).toHaveTextContent(
+          'C$ 100,00',
+        ),
       );
       expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
       expect(screen.getAllByRole('navigation', { name: 'Navegação principal' })).toHaveLength(1);
@@ -44,6 +47,15 @@ describe('AppShell', () => {
           .getAllByRole('link')
           .map((l) => l.textContent),
       ).toEqual(ITENS);
+    });
+
+    it('sem time, o cabeçalho mostra um traço no lugar do patrimônio', async () => {
+      mockLogado('USER', { ...rotasDoJogo(), '/api/times/meu': SEM_TIME });
+      renderRoute('/');
+      await screen.findByRole('heading', { level: 1, name: 'Bem-vindo ao Goalfather' });
+      expect(screen.getByRole('banner', { name: 'Cabeçalho do app' })).toHaveTextContent(
+        'Patrimônio–',
+      );
     });
 
     it('tem um botão de tema compacto no cabeçalho', async () => {
@@ -68,7 +80,7 @@ describe('AppShell', () => {
       const sidebar = screen.getByRole('complementary');
       expect(within(sidebar).getByRole('navigation', { name: 'Navegação principal' })).toBe(nav());
       expect(within(sidebar).getByText('Saldo')).toBeInTheDocument();
-      expect(within(sidebar).getAllByText('C$ 100,00')).toHaveLength(2);
+      await waitFor(() => expect(within(sidebar).getAllByText('C$ 100,00')).toHaveLength(2));
       expect(within(sidebar).getByRole('group', { name: 'Tema' })).toBeInTheDocument();
       expect(screen.queryByRole('banner', { name: 'Cabeçalho do app' })).not.toBeInTheDocument();
       expect(screen.getAllByRole('navigation', { name: 'Navegação principal' })).toHaveLength(1);
@@ -127,7 +139,7 @@ describe('AppShell', () => {
       ],
       { initialEntries: ['/'] },
     );
-    render(<RouterProvider router={router} />);
+    renderWithQuery(<RouterProvider router={router} />);
 
     expect(
       within(screen.getByRole('banner', { name: 'Cabeçalho do app' })).getByRole('button', {
