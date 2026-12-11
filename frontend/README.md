@@ -16,7 +16,7 @@ npm run dev                  # http://localhost:5173
 
 O Vite faz proxy de `/api`, `/actuator`, `/oauth2`, `/login/oauth2` e `/logout` para o backend
 (`BACKEND_URL`, padrão `http://localhost:8080`), então front e API ficam na mesma origem e o cookie de
-sessão funciona. Todas as telas exigem login (exceto `/login` e `/ativar`): sem backend, o app mostra
+sessão funciona. Todas as telas exigem login (exceto `/login`, `/ativar`, `/privacidade` e a apresentação): sem backend, o app mostra
 "Não foi possível falar com o servidor" com o botão "Tentar de novo". Para entrar, veja
 "Login" no README da raiz (admin inicial com `APP_ADMIN_USUARIO` e `APP_ADMIN_SENHA`).
 
@@ -50,6 +50,10 @@ As variáveis `VITE_*` são embutidas no bundle no momento do build. Não coloqu
 - `src/auth/useMe.ts`: hooks `useMe`, `useOpcoesLogin`, `useLogin`, `useAtivar` e `useLogout`
   (react-query, chave `['me']`).
 - `src/auth/RequireAuth.tsx` e `RequireAdmin.tsx`: guardas de rota usados em `routes.tsx`.
+- Apresentação pública (#56, `ApresentacaoPage`): em `/` para quem não está logado (o `RequireAuth`
+  a mostra no lugar do redirect para `/login`; logado, `/` continua sendo o Início) e em `/sobre` para
+  qualquer um. Explica o jogo, resume as regras e leva ao login. As tags Open Graph e o `noindex`
+  ficam no `index.html`; a imagem `public/og.png` é gerada por `docs/design/og/gerar_og.sh`.
 - Telas: `/login` (usuário e senha; Google só se o backend tiver), `/ativar?token=` (criar senha pelo
   link do ADMIN), `/conta` (dados e troca de senha) e `/admin/usuarios` (participantes, com "copiar
   link" e "enviar no WhatsApp").
@@ -77,7 +81,7 @@ frontend/
 └── src/
     ├── main.tsx            # fontes (@fontsource), CSS global e render
     ├── App.tsx             # QueryClientProvider + RouterProvider
-    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /liga/times/:id, /liga/convite/:token, /liga/gestao (ADMIN), /conta, /admin e subrotas (RequireAdmin) e 404
+    ├── routes.tsx          # rotas: /sobre (apresentação), /login, /ativar e /privacidade (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /liga/times/:id, /liga/convite/:token, /liga/gestao (ADMIN), /conta, /admin e subrotas (RequireAdmin) e 404
     ├── index.css           # Tailwind + mapeamento dos tokens (@theme)
     ├── styles/tokens.css   # GERADO, não edite (veja abaixo)
     ├── api/                # cliente HTTP (apiFetch, getHealth, conta, usuarios) e QueryClient

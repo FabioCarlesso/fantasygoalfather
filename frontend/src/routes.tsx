@@ -10,6 +10,7 @@ import { PartidaAdminPage } from './pages/admin/PartidaAdminPage';
 import { RodadaAdminPage } from './pages/admin/RodadaAdminPage';
 import { SaudeAdminPage } from './pages/admin/SaudeAdminPage';
 import { AdminPage } from './pages/AdminPage';
+import { ApresentacaoPage } from './pages/ApresentacaoPage';
 import { AtivarPage } from './pages/AtivarPage';
 import { ContaPage } from './pages/ContaPage';
 import { ConviteLigaPage } from './pages/ConviteLigaPage';
@@ -26,6 +27,8 @@ import { TimePage } from './pages/TimePage';
 import { UsuariosAdminPage } from './pages/UsuariosAdminPage';
 
 export const routes: RouteObject[] = [
+  // Apresentação pública, com layout próprio. Em `/` ela aparece para quem não está logado.
+  { path: 'sobre', element: <ApresentacaoPage /> },
   {
     // Página cheia, fora do shell e sem exigir login.
     element: <PublicLayout />,

@@ -101,9 +101,14 @@ export function LoginPage() {
         </>
       )}
 
-      <Link to="/privacidade" className="text-sm text-text-muted underline">
-        Política de privacidade
-      </Link>
+      <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-text-muted">
+        <Link to="/sobre" className="underline">
+          O que é o Goalfather
+        </Link>
+        <Link to="/privacidade" className="underline">
+          Política de privacidade
+        </Link>
+      </p>
     </section>
   );
 }
