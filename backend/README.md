@@ -108,6 +108,13 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET/PUT | `/api/times/meu/escalacao` | Minha escalação na rodada atual / salva a escalação (422 com os erros, 423 com o mercado fechado) |
 | GET | `/api/times/{id}` | Time pelo ID, com o patrimônio |
 | GET | `/api/times/{id}/rodadas/{numero}` | Escalação do time na rodada (a dos outros só com o mercado da rodada fechado) |
+| GET | `/api/ligas` | Ligas de que participo. Ver "Ligas" |
+| GET | `/api/ligas/{id}/ranking?rodada=` | Classificação geral e da rodada (padrão: a última consolidada) |
+| GET | `/api/ligas/{id}/destaques?rodada=` | Mito, maior pontuador e mais escalados da rodada |
+| GET/POST | `/api/ligas/convites/{token}` e `.../entrar` | Vê / aceita o convite de uma liga |
+| GET/POST/PUT | `/api/admin/ligas` e `/{id}` | ADMIN: lista, cria e edita ligas |
+| POST/DELETE | `/api/admin/ligas/{id}/convite` | ADMIN: gera (troca) / revoga o link de convite |
+| GET/POST/DELETE | `/api/admin/ligas/{id}/membros` (`/{usuarioId}`) | ADMIN: lista, inclui e remove participantes |
 | GET | `/api/rodadas/ciclo` | Ciclo da rodada atual: status, fechamento, horários de cada passo e partidas apuradas (ver "Ciclo da rodada") |
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
@@ -359,6 +366,22 @@ devia ter terminado, no máximo 1 por hora), as ~10 a 13 de scouts da #16 e 1 de
 | `POST /api/admin/rodadas/ciclo/avancar?apurar=true` | ADMIN | Roda o ciclo agora, como o job; 409 se ele já está rodando |
 | `POST /api/admin/rodadas/{numero}/status?temporada=` | ADMIN | Força uma transição: `{"status": "FECHADO"}`; para reabrir, `{"status": "ABERTO", "fechamentoMercado": "2027-01-27T21:29:00Z"}` (no futuro; omitido, o calculado). `CONSOLIDADA` apura, consolida mesmo com pendências e abre a seguinte. 409 se inválida |
 | `POST /api/admin/rodadas/{numero}/apuracao?temporada=` | ADMIN | Apura agora (status, scouts, parciais), sem consolidar; use depois de corrigir scouts. Só em `EM_APURACAO` |
+
+## Ligas (#24)
+
+Pacote `liga`, tabelas `liga` (`tipo` e `config` em JSON) e `liga_membro` (migration V15). Só existe o tipo
+`PONTOS_CORRIDOS`; o mata-mata (#29) entra como outro `tipo`, com a própria `config`.
+
+- **Participante** é o usuário, não o time: quem ainda não criou o time, ou não escalou, aparece com 0.
+- **Ranking:** sempre calculado de `time_rodada` (`CalculadoraRanking`), só com rodadas `CONSOLIDADA`; nada é
+  persistido, então uma rodada reprocessada já aparece corrigida. Rodada não consolidada no parâmetro: 404.
+  A variação (posições ganhas ou perdidas) compara com a rodada consolidada anterior.
+- **Desempate:** configurável por liga (`config.desempate`); padrão `MAIOR_PONTUACAO` (numa rodada) e depois
+  `PATRIMONIO` (docs/REGRAS.md §6). Persistindo o empate, nome do time e id, para a ordem ser estável.
+- **Destaques:** com o mercado da rodada aberto a resposta vem vazia, para não revelar a escalação de ninguém.
+- **Convite:** um link por liga, o mesmo para todos, sem validade até ser trocado ou revogado. O banco guarda só
+  o hash, então o link aparece uma vez, ao ser gerado. Só entra quem está logado.
+- Liga de que o usuário não participa (e ele não é ADMIN) responde 404.
 
 ## Segurança e login (#9, #42)
 
