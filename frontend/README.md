@@ -77,8 +77,8 @@ frontend/
     ├── auth/               # useMe, RequireAuth, RequireAdmin, regra de senha
     ├── components/         # AppShell, TopBar, BottomNav, Sidebar, Card, SplitView, UserMenu, ThemeToggle...
     ├── layout/             # breakpoint web (900 px), useIsWeb/useMediaQuery e itens da navegação
-    ├── mocks/              # dados provisórios (patrimônio/saldo até a #19)
-    ├── pages/              # páginas (por enquanto placeholders)
+    ├── escalacao/          # mercado e escalação: telas, rascunho, validação e relógio do mercado
+    ├── pages/              # páginas (uma por rota)
     ├── theme/              # tema claro/escuro/sistema (data-theme + localStorage)
     └── test/               # setup do Vitest e helpers de render
 ```
@@ -94,8 +94,28 @@ sem recarregar):
 
 Componentes para as telas: `PageHeader`, `Card` e `SplitView` (duas colunas na web, uma no celular).
 O menu do usuário entra por `<AppShell userMenu={...} />`. O `/login` usa o `PublicLayout` (página
-cheia, fora do shell). Patrimônio e saldo vêm de `src/mocks/patrimonio.ts` até a #19.
+cheia, fora do shell). Patrimônio e saldo vêm de `usePatrimonio`
+(`src/escalacao/`): os do time e da escalação, já contando o rascunho; sem time, aparece um traço.
 Nos testes, `mockViewport(largura)` (`src/test/viewport.ts`) simula a largura e o redimensionamento.
+
+## Mercado e escalação (#21)
+
+`/mercado` e `/escalacao` usam a mesma `TelaMontagem` (`src/escalacao/`). No celular, cada rota mostra uma
+parte; na web (≥ 900 px), campo e mercado ficam lado a lado no `SplitView`. Quem ainda não tem time
+(404 `TIME_INEXISTENTE`) cria um ali mesmo.
+
+- **Rascunho** (`rascunho.ts` e `useRascunho`): fica no cache do react-query, então sobrevive à navegação
+  entre as telas. Vale só para o time e a rodada em que começou; some ao salvar, ao sair da conta ou ao
+  recarregar a página.
+- **Validação** (`validador.ts`): espelho puro do `ValidadorEscalacao` do backend, com os mesmos códigos e
+  mensagens. **Mudou lá, mude aqui.** O motivo de bloqueio de cada atleta sai da própria validação.
+- **Preços**: os do mercado atual, mesmo para quem já estava escalado. O mercado inteiro é baixado (páginas
+  de 200) e filtrado no cliente.
+- **Fechamento** (`useMercado`): a contagem desconta a diferença para o relógio do servidor (`agora`) e
+  trava a tela ao zerar; um 423 ao salvar também trava.
+- **Início**: `src/components/PrazoMercado.tsx` busca os próprios dados e pode ser usado em qualquer tela.
+
+Nos testes, `src/test/jogo.ts` traz times, regras e mercado de exemplo (`rotasDoJogo()` para o `mockLogado`).
 
 ## Tokens de design
 
