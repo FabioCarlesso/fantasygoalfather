@@ -21,6 +21,7 @@ import { LoginPage } from './pages/LoginPage';
 import { MercadoPage } from './pages/MercadoPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ParciaisPage } from './pages/ParciaisPage';
+import { PrivacidadePage } from './pages/PrivacidadePage';
 import { TimePage } from './pages/TimePage';
 import { UsuariosAdminPage } from './pages/UsuariosAdminPage';
 
@@ -32,6 +33,8 @@ export const routes: RouteObject[] = [
       { path: 'login', element: <LoginPage /> },
       // Link de ativação mandado pelo ADMIN: cria a senha e entra.
       { path: 'ativar', element: <AtivarPage /> },
+      // Política de privacidade: pública (exigida pelo Google para o login com Google).
+      { path: 'privacidade', element: <PrivacidadePage /> },
     ],
   },
   {
