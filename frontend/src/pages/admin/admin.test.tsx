@@ -141,6 +141,7 @@ describe('acesso ao painel', () => {
       '/admin/rodada',
       '/admin/atletas',
       '/admin/usuarios',
+      '/liga/gestao',
       '/admin/saude',
       '/admin/auditoria',
     ]);
