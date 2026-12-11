@@ -78,6 +78,9 @@ app:
     # Origens do frontend autorizadas a chamar a API (separadas por vírgula).
     # Em produção defina APP_CORS_ALLOWED_ORIGINS com o domínio do frontend no Railway.
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173}
+  # Parciais (#25): por quanto tempo os pontos dos atletas (iguais para todos) ficam em memória.
+  parciais:
+    cache: 15s
   # API-Football (#13): sincronização de clubes, elencos e tabela. Ver docs/API-FOOTBALL.md.
   api-football:
     # Só via variável de ambiente. Vazia: nenhuma chamada real, usa só o cache (api_resposta).

@@ -115,6 +115,9 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET/POST/PUT | `/api/admin/ligas` e `/{id}` | ADMIN: lista, cria e edita ligas |
 | POST/DELETE | `/api/admin/ligas/{id}/convite` | ADMIN: gera (troca) / revoga o link de convite |
 | GET/POST/DELETE | `/api/admin/ligas/{id}/membros` (`/{usuarioId}`) | ADMIN: lista, inclui e remove participantes |
+| GET | `/api/parciais?liga=` | Parciais: meu time e a classificação da liga com a rodada somada. Ver "Parciais" |
+| GET | `/api/parciais/atletas` | Atletas que pontuaram na rodada, com os scouts |
+| GET | `/api/parciais/times/{id}` | Parcial do time de um participante |
 | GET | `/api/rodadas/ciclo` | Ciclo da rodada atual: status, fechamento, horários de cada passo e partidas apuradas (ver "Ciclo da rodada") |
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
@@ -382,6 +385,26 @@ Pacote `liga`, tabelas `liga` (`tipo` e `config` em JSON) e `liga_membro` (migra
 - **Convite:** um link por liga, o mesmo para todos, sem validade até ser trocado ou revogado. O banco guarda só
   o hash, então o link aparece uma vez, ao ser gerado. Só entra quem está logado.
 - Liga de que o usuário não participa (e ele não é ADMIN) responde 404.
+
+## Parciais (#25)
+
+Pacote `parciais`, sem tabela própria: lê `pontuacao_atleta_rodada`, os scouts e as escalações.
+
+| Rodada atual | O que as parciais mostram |
+|---|---|
+| Mercado aberto | A última rodada consolidada (nada, na 1ª). Nunca a rodada aberta: as escalações são secretas |
+| Mercado fechado (`FECHADO`, ou `ABERTO` depois do horário) | A rodada, com todos em 0 (`emAndamento = true`) |
+| `EM_APURACAO` | Os pontos da última apuração; mudam a cada ciclo |
+| Temporada encerrada | A última rodada, com os pontos de `time_rodada` |
+
+- **Pontos do time:** o mesmo `CalculadoraPontuacao.pontosTime` da consolidação, e atleta sem linha em
+  `atleta_rodada` vale 0, como nela. A última parcial é igual ao resultado final (`ParciaisApiTests`).
+- **Situação** de cada atleta: `NAO_JOGOU_AINDA`, `JOGANDO`, `AGUARDANDO_SCOUTS`, `JOGOU`, `NAO_ENTROU`, `SEM_JOGO`,
+  mais o aviso `foraDaJanela`.
+- **Cache:** só os pontos dos atletas, iguais para todos, ficam em memória por `app.parciais.cache` (15 s).
+  Escalações e dados do usuário são lidos a cada consulta.
+- **Limitação:** os pontos de um jogo entram depois que ele termina e os scouts são apurados, não lance a lance.
+  Ver "Parciais e jogos em andamento" em `docs/API-FOOTBALL.md`.
 
 ## Segurança e login (#9, #42)
 
