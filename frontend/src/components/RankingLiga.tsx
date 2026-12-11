@@ -13,6 +13,8 @@ interface RankingLigaProps {
   tipo: TipoRanking;
   /** Rodada de referência, levada no link do time. */
   rodada: number | null;
+  /** Lista também na web, para colunas estreitas. */
+  compacto?: boolean;
 }
 
 /** Destaque da linha do usuário logado. */
@@ -46,7 +48,7 @@ function detalhe(linha: LinhaRanking, rodada: number | null): string {
 }
 
 /** Classificação da liga, geral ou da rodada: lista no celular, tabela na web. */
-export function RankingLiga({ linhas, tipo, rodada }: RankingLigaProps) {
+export function RankingLiga({ linhas, tipo, rodada, compacto = false }: RankingLigaProps) {
   const isWeb = useIsWeb();
   const geral = tipo === 'geral';
   const posicao = (l: LinhaRanking) => (geral ? l.posicaoGeral : l.posicaoRodada);
@@ -54,7 +56,7 @@ export function RankingLiga({ linhas, tipo, rodada }: RankingLigaProps) {
   const pontos = (l: LinhaRanking) => (geral ? l.pontosGeral : l.pontosRodada);
   const ordenadas = [...linhas].sort((a, b) => posicao(a) - posicao(b));
 
-  if (isWeb) {
+  if (isWeb && !compacto) {
     return (
       <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-sm">
         <table className="w-full text-left tabular-nums">

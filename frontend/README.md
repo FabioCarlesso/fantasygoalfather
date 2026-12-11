@@ -105,6 +105,11 @@ Nos testes, `mockViewport(largura)` (`src/test/viewport.ts`) simula a largura e 
 (lista no celular, tabela na web); `/liga/times/:id?rodada=` mostra o time de um participante (a escalação fica
 escondida com o mercado aberto); `/liga/gestao` é do ADMIN (criar, link de convite e membros).
 
+## Parciais (#25)
+
+`/parciais` usa `src/api/parciais.ts` e busca de novo a cada 60 s só com a rodada em andamento. Os scouts abrem ao
+tocar no celular e ficam abertos na web, com a legenda dos pesos (`GET /api/regras`) ao lado.
+
 ## Tokens de design
 
 A fonte da verdade é `docs/design/tokens.json`. O arquivo `src/styles/tokens.css` é **gerado** a partir

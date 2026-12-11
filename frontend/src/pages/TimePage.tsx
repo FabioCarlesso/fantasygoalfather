@@ -4,9 +4,11 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiError } from '../api/client';
 import { timeQuery } from '../api/ligas';
 import { statusMercadoQuery } from '../api/mercado';
+import { parcialDoTimeQuery } from '../api/parciais';
 import { regrasQuery } from '../api/regras';
 import { escalacaoDoTimeQuery, type Escalacao } from '../api/times';
 import { EstadoSessao } from '../auth/RequireAuth';
+import { AtletasParciais } from '../components/AtletasParciais';
 import { Card } from '../components/Card';
 import { Selecao } from '../components/Form';
 import { LinhaAtleta } from '../components/LinhaAtleta';
@@ -16,14 +18,23 @@ import { formatarCartoletas, formatarPontos } from '../lib/formato';
 function EscalacaoDoTime({ escalacao }: { escalacao: Escalacao }) {
   const { data: regras } = useQuery(regrasQuery);
   const multiplicador = regras?.config.multiplicadorCapitao ?? 1;
+  // Rodada fechada e ainda sem resultado: os pontos vêm das parciais.
+  const emAndamento = !escalacao.mercadoAberto && escalacao.statusRodada !== 'CONSOLIDADA';
+  const { data: parcial } = useQuery({
+    ...parcialDoTimeQuery(escalacao.time.id),
+    enabled: emAndamento,
+  });
+  const aoVivo = emAndamento && parcial?.rodada.rodada === escalacao.rodada ? parcial.time : null;
 
   return (
     <>
       <Card as="div" className="flex items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-text-muted">Pontuação na rodada {escalacao.rodada}</p>
+          <p className="text-xs text-text-muted">
+            {aoVivo ? 'Parcial da' : 'Pontuação na'} rodada {escalacao.rodada}
+          </p>
           <p className="font-display text-3xl text-primary tabular-nums">
-            {formatarPontos(escalacao.pontos)}
+            {formatarPontos(aoVivo ? aoVivo.pontos : escalacao.pontos)}
           </p>
         </div>
         <div className="text-right text-xs text-text-muted">
@@ -33,6 +44,8 @@ function EscalacaoDoTime({ escalacao }: { escalacao: Escalacao }) {
       </Card>
       {escalacao.atletas.length === 0 ? (
         <p className="text-sm text-text-muted">Este time não escalou nesta rodada.</p>
+      ) : aoVivo ? (
+        <AtletasParciais atletas={aoVivo.atletas} />
       ) : (
         <ul aria-label="Escalação" className="flex flex-col gap-2">
           {escalacao.atletas.map((a) => (
