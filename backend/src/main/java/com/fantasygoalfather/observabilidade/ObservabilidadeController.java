@@ -8,6 +8,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -24,23 +25,26 @@ class ObservabilidadeController {
     private final VerificadorAgenda agenda;
     private final VerificadorCota cota;
     private final AlertasProperties alertas;
+    private final JdbcClient jdbc;
 
     ObservabilidadeController(
             MonitorJobs monitor,
             ExecucaoJobRepository execucoes,
             VerificadorAgenda agenda,
             VerificadorCota cota,
-            AlertasProperties alertas) {
+            AlertasProperties alertas,
+            JdbcClient jdbc) {
         this.monitor = monitor;
         this.execucoes = execucoes;
         this.agenda = agenda;
         this.cota = cota;
         this.alertas = alertas;
+        this.jdbc = jdbc;
     }
 
     @GetMapping
     @Transactional(readOnly = true)
-    @Operation(summary = "Situação dos jobs, últimas execuções, consumo da cota e canais de alerta")
+    @Operation(summary = "Situação dos jobs, últimas execuções, falhas e alertas recentes, consumo da cota e canais de alerta")
     Painel painel() {
         Instant agora = Instant.now();
         Map<String, Duration> agendados = monitor.agenda();
@@ -54,14 +58,24 @@ class ObservabilidadeController {
                         agenda.atrasado(job, agora)))
                 .toList();
         List<ExecucaoDto> ultimas = execucoes.findTop20ByOrderByInicioDescIdDesc().stream().map(ExecucaoDto::de).toList();
+        List<ExecucaoDto> falhas = execucoes.findTop20ByStatusOrderByInicioDescIdDesc(ExecucaoJob.Status.FALHA).stream()
+                .map(ExecucaoDto::de).toList();
+        List<AlertaDto> enviados = jdbc.sql(
+                "SELECT chave, enviado_em FROM alerta_enviado ORDER BY enviado_em DESC, chave LIMIT 20")
+                .query((rs, i) -> new AlertaDto(rs.getString("chave"), rs.getObject("enviado_em", OffsetDateTime.class)))
+                .list();
         CotaDto cotaDto = cota.situacao()
                 .map(s -> new CotaDto(s.consumoHoje(), s.limiteDiario(), s.percentual(), s.percentualAlerta()))
                 .orElse(null);
         CanaisDto canais = new CanaisDto(alertas.discordConfigurado(), alertas.telegram().configurado());
-        return new Painel(jobs, ultimas, cotaDto, canais);
+        return new Painel(jobs, ultimas, falhas, enviados, cotaDto, canais);
     }
 
-    record Painel(List<JobDto> jobs, List<ExecucaoDto> ultimasExecucoes, CotaDto cota, CanaisDto alertas) {}
+    record Painel(List<JobDto> jobs, List<ExecucaoDto> ultimasExecucoes, List<ExecucaoDto> falhasRecentes,
+            List<AlertaDto> alertasRecentes, CotaDto cota, CanaisDto alertas) {}
+
+    /** Alerta de envio único (erro 500 da API, cota, atraso...). {@code chave} começa pelo tipo: {@code erro500:...}. */
+    record AlertaDto(String chave, OffsetDateTime enviadoEm) {}
 
     /** {@code intervaloMaximo} em ISO-8601 (ex.: {@code PT26H}); nulo se o job não tem agenda registrada. */
     record JobDto(String job, String intervaloMaximo, ExecucaoDto ultimaExecucao, boolean atrasado) {}
