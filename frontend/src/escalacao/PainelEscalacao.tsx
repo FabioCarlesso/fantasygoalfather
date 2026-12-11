@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { POSICOES, type Posicao } from '../api/regras';
 import type { ErroEscalacao } from '../api/times';
 import { Card } from '../components/Card';
@@ -14,6 +14,8 @@ interface PainelEscalacaoProps {
   montagem: Montagem;
   /** Toque numa vaga vazia. */
   onVaga: (posicao: Posicao) => void;
+  /** Toque numa vaga do banco de reservas. */
+  onReserva: (posicao: Posicao) => void;
 }
 
 const multiplicador = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -23,7 +25,7 @@ function semRepetidas(erros: ErroEscalacao[]): string[] {
 }
 
 /** Campo, saldo, pendências e o botão de salvar. */
-export function PainelEscalacao({ montagem, onVaga }: PainelEscalacaoProps) {
+export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacaoProps) {
   const { aberto, escalacao, regras, resultado, errosServidor, escalados, vagas, saldo } = montagem;
   const problemas = aberto ? [...errosServidor, ...resultado.erros] : [];
   const pendencias = semRepetidas(problemas);
@@ -99,6 +101,15 @@ export function PainelEscalacao({ montagem, onVaga }: PainelEscalacaoProps) {
           vagasComErro={vagasComErro}
           onVaga={onVaga}
           onAtleta={montagem.tornarCapitao}
+        />
+      )}
+
+      {montagem.reservasLigadas && vagas && (
+        <BancoReservas
+          montagem={montagem}
+          onReserva={onReserva}
+          problemas={problemas}
+          mensagens={doAtleta}
         />
       )}
 
@@ -201,5 +212,109 @@ export function PainelEscalacao({ montagem, onVaga }: PainelEscalacaoProps) {
         </Card>
       )}
     </div>
+  );
+}
+
+interface BancoReservasProps {
+  montagem: Montagem;
+  onReserva: (posicao: Posicao) => void;
+  problemas: ErroEscalacao[];
+  mensagens: (id: number) => string[];
+}
+
+/**
+ * Banco de reservas (#55): uma vaga por posição de jogador do esquema. O reserva entra no lugar do titular
+ * da posição que não entrar em campo, se fizer mais pontos. Não entra no custo do time.
+ */
+function BancoReservas({ montagem, onReserva, problemas, mensagens }: BancoReservasProps) {
+  const { aberto, vagas, reservas, escalados, escalacao } = montagem;
+  const posicoes = POSICOES.filter((p) => p !== 'TEC' && (vagas?.[p] ?? 0) > 0);
+  const nome = (id: number) => escalados.find((a) => a.id === id)?.apelido ?? 'o titular';
+  const substituiu = new Map((escalacao.reservas ?? []).map((r) => [r.id, r.substituiu]));
+  if (!aberto && reservas.length === 0) return null;
+
+  return (
+    <Card title="Banco de reservas">
+      <p className="mb-2 text-xs text-text-muted">
+        O reserva entra no lugar do titular da posição que não entrar em campo, se fizer mais
+        pontos. Pode custar até o preço do titular mais barato da posição e não entra no custo do
+        time.
+      </p>
+      <ul className="flex flex-col divide-y divide-border">
+        {posicoes.map((posicao) => {
+          const reserva = reservas.find((r) => r.posicao === posicao);
+          if (!reserva) {
+            return aberto ? (
+              <li key={posicao} className="flex items-center gap-3 py-2">
+                <span className="w-8 shrink-0 text-xs font-bold text-text-muted">{posicao}</span>
+                <button
+                  type="button"
+                  className="flex min-h-touch flex-1 items-center gap-2 rounded-md border border-dashed border-border px-3 text-sm text-text-muted hover:bg-surface-2"
+                  onClick={() => onReserva(posicao)}
+                >
+                  <Plus size={18} aria-hidden="true" />
+                  Adicionar reserva de {posicao}
+                </button>
+              </li>
+            ) : null;
+          }
+          const entrou = substituiu.get(reserva.id);
+          return (
+            <li key={posicao} className="flex items-center gap-3 py-2">
+              <span className="w-8 shrink-0 text-xs font-bold text-text-muted">{posicao}</span>
+              <div className="min-w-0 flex-1 text-sm">
+                <p className="truncate font-semibold text-text">{reserva.apelido}</p>
+                <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-muted tabular-nums">
+                  <span>{reserva.clube?.abreviacao ?? 'sem clube'}</span>
+                  <span>
+                    {reserva.preco === null ? 'sem preço' : formatarCartoletas(reserva.preco)}
+                  </span>
+                  <StatusBadge status={reserva.status} />
+                  {!aberto && reserva.pontos !== null && (
+                    <span>{formatarPontos(reserva.pontos)} pts</span>
+                  )}
+                </p>
+                {!aberto && entrou != null && (
+                  <p className="text-xs font-semibold text-success">
+                    Entrou no lugar de {nome(entrou)}
+                  </p>
+                )}
+                {mensagens(reserva.id).map((mensagem) => (
+                  <p
+                    key={mensagem}
+                    className={`text-xs ${
+                      problemas.some((e) => e.mensagem === mensagem)
+                        ? 'text-danger'
+                        : 'text-warning'
+                    }`}
+                  >
+                    {mensagem}
+                  </p>
+                ))}
+              </div>
+              {aberto && (
+                <>
+                  <button
+                    type="button"
+                    className="min-h-touch shrink-0 rounded-md px-2 text-sm font-semibold text-primary hover:bg-surface-2"
+                    onClick={() => onReserva(posicao)}
+                  >
+                    Trocar
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Tirar ${reserva.apelido} do banco`}
+                    className="flex size-11 shrink-0 items-center justify-center rounded-full text-danger transition-colors hover:bg-surface-2"
+                    onClick={() => montagem.removerReserva(reserva.id)}
+                  >
+                    <Trash2 size={20} aria-hidden="true" />
+                  </button>
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
   );
 }

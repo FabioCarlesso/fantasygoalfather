@@ -144,7 +144,7 @@ class RegressaoCartola2026Tests {
         BigDecimal antes = pontuacao.calculadora(null).pontosTime(titulares, time.capitaoId());
 
         regras.atualizarConfig(null, new AtualizarConfigRequest(new BigDecimal("2.00"), new BigDecimal("100.00"), 1,
-                1, PartidaForaDaJanela.INVALIDA, false, null, null));
+                1, PartidaForaDaJanela.INVALIDA, false, null, null, null));
 
         BigDecimal depois = pontuacao.calculadora(null).pontosTime(titulares, time.capitaoId());
         BigDecimal metadeDoCapitao = titulares.get(time.capitaoId()).multiply(new BigDecimal("0.5"));

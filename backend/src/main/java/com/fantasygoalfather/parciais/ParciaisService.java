@@ -14,6 +14,7 @@ import com.fantasygoalfather.liga.LigaDtos.LinhaRankingDto;
 import com.fantasygoalfather.liga.LigaService;
 import com.fantasygoalfather.liga.RankingService;
 import com.fantasygoalfather.mercado.MercadoService;
+import com.fantasygoalfather.pontuacao.Substituicoes;
 import com.fantasygoalfather.parciais.ApuracaoParcial.Retrato;
 import com.fantasygoalfather.parciais.ConsultasParciais.Escalado;
 import com.fantasygoalfather.parciais.ParciaisDtos.AtletaParcialDto;
@@ -23,12 +24,13 @@ import com.fantasygoalfather.parciais.ParciaisDtos.ParciaisDto;
 import com.fantasygoalfather.parciais.ParciaisDtos.ParcialDoTimeDto;
 import com.fantasygoalfather.parciais.ParciaisDtos.RodadaParcialDto;
 import com.fantasygoalfather.parciais.ParciaisDtos.Situacao;
+import com.fantasygoalfather.parciais.ParciaisDtos.SubstituicaoDto;
 import com.fantasygoalfather.parciais.ParciaisDtos.TimeParcialDto;
 import com.fantasygoalfather.shared.RecursoNaoEncontradoException;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -54,6 +56,9 @@ public class ParciaisService {
 
     /** Situações em que o resultado do atleta na rodada já está definido. */
     private static final Set<Situacao> TERMINOU = EnumSet.of(Situacao.JOGOU, Situacao.NAO_ENTROU);
+
+    /** Titular que já não joga na rodada: o reserva pode entrar no lugar dele (#55). */
+    private static final Set<Situacao> FORA = EnumSet.of(Situacao.NAO_ENTROU, Situacao.SEM_JOGO);
 
     private final CatalogoService catalogo;
     private final RodadaRepository rodadas;
@@ -139,24 +144,51 @@ public class ParciaisService {
     }
 
     private TimeParcialDto time(Time time, Rodada rodada, Retrato retrato, List<Escalado> escalados) {
-        BigDecimal pontos = emAndamento(rodada) ? pontos(retrato, escalados)
+        List<AtletaParcialDto> atletas = new ArrayList<>();
+        List<AtletaParcialDto> reservas = new ArrayList<>();
+        for (Escalado e : escalados) {
+            AtletaParcialDto parcial = retrato.parcial(e.atleta(),
+                    !e.reserva() && Long.valueOf(e.atleta().id()).equals(e.capitaoId()));
+            (e.reserva() ? reservas : atletas).add(parcial);
+        }
+        Substituicoes.Resultado efetivo = efetivo(retrato, escalados, atletas, reservas);
+        BigDecimal pontos = emAndamento(rodada)
+                ? retrato.calculadora().pontosTime(efetivo.pontuam(), efetivo.capitao())
                 : consultas.pontosFinais(time.getId(), rodada.getId()).orElse(BigDecimal.ZERO);
-        List<AtletaParcialDto> atletas = escalados.stream()
-                .map(e -> retrato.parcial(e.atleta(), Long.valueOf(e.atleta().id()).equals(e.capitaoId())))
-                .toList();
         int jogaram = (int) atletas.stream().filter(a -> TERMINOU.contains(a.situacao())).count();
         return new TimeParcialDto(time.getId(), time.getNome(),
-                escalados.isEmpty() ? null : escalados.getFirst().esquema(), pontos, jogaram, atletas);
+                escalados.isEmpty() ? null : escalados.getFirst().esquema(), pontos, jogaram, atletas, reservas,
+                efetivo.trocas().stream().map(t -> new SubstituicaoDto(t.saiu(), t.entrou())).toList());
     }
 
     private static BigDecimal pontos(Retrato retrato, List<Escalado> escalados) {
-        Map<Long, BigDecimal> titulares = new LinkedHashMap<>();
-        Long capitao = null;
+        List<AtletaParcialDto> atletas = new ArrayList<>();
+        List<AtletaParcialDto> reservas = new ArrayList<>();
         for (Escalado e : escalados) {
-            titulares.put(e.atleta().id(), retrato.pontosParaTime(e.atleta()));
-            capitao = e.capitaoId();
+            (e.reserva() ? reservas : atletas).add(retrato.parcial(e.atleta(), false));
         }
-        return retrato.calculadora().pontosTime(titulares, titulares.containsKey(capitao) ? capitao : null);
+        Substituicoes.Resultado efetivo = efetivo(retrato, escalados, atletas, reservas);
+        return retrato.calculadora().pontosTime(efetivo.pontuam(), efetivo.capitao());
+    }
+
+    /**
+     * Quem pontua para o time agora, com as reservas (#55) como na consolidação: o titular sai se já está fora
+     * (não entrou em campo ou o clube não joga) e o reserva entra se já jogou e fez mais pontos.
+     */
+    private static Substituicoes.Resultado efetivo(Retrato retrato, List<Escalado> escalados,
+            List<AtletaParcialDto> atletas, List<AtletaParcialDto> reservas) {
+        Map<Long, Escalado> porId = new HashMap<>();
+        escalados.forEach(e -> porId.put(e.atleta().id(), e));
+        Long capitao = escalados.isEmpty() ? null : escalados.getFirst().capitaoId();
+        return Substituicoes.aplicar(
+                atletas.stream().map(a -> escalado(retrato, porId.get(a.id()), a)).toList(),
+                reservas.stream().map(a -> escalado(retrato, porId.get(a.id()), a)).toList(),
+                capitao);
+    }
+
+    private static Substituicoes.Escalado escalado(Retrato retrato, Escalado e, AtletaParcialDto parcial) {
+        return new Substituicoes.Escalado(parcial.id(), parcial.posicao(), retrato.pontosParaTime(e.atleta()),
+                FORA.contains(parcial.situacao()), parcial.situacao() == Situacao.JOGOU);
     }
 
     private LigaParcialDto liga(UsuarioLogado eu, Long ligaId, Rodada rodada, Retrato retrato,

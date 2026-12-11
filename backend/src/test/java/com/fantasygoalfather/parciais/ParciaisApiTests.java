@@ -233,6 +233,57 @@ class ParciaisApiTests {
     }
 
     @Test
+    void reservaQueJogouEntraNoLugarDoTitularQueNaoEntrouNaParcialENaConsolidacao() throws Exception {
+        // Banco da Ana: um meia do mesmo clube. O titular "Reserva" (meia) não entra em campo.
+        long banco = atleta("Banco", "MEI", jdbc.queryForObject("SELECT clube_id FROM atleta WHERE id = ?",
+                Long.class, reserva));
+        jdbc.update("INSERT INTO atleta_rodada (atleta_id, rodada_id, preco) VALUES (?, ?, 3)", banco, r1);
+        jdbc.update("""
+                INSERT INTO escalacao_reserva (escalacao_id, atleta_id)
+                SELECT id, ? FROM escalacao WHERE time_id = ? AND rodada_id = ?
+                """, banco, timeDaAna.getId(), r1);
+
+        relogio.ajustar(JOGO1.plusHours(1));
+        ciclo.avancar(false);
+        encerrar(partida1, 2, 0);
+        scouts.corrigirManual(partida1, atacante, Map.of("G", 1), true, 90);
+        scouts.corrigirManual(partida1, banco, Map.of("A", 1, "FS", 2), true, 30);
+        ciclo.apurarAgora(null, 1);
+
+        JsonNode parcial = ver(ana, "/api/parciais");
+        assertThat(situacao(parcial, reserva)).isEqualTo("NAO_ENTROU");
+        assertThat(parcial.at("/meuTime/reservas/0/id").asLong()).isEqualTo(banco);
+        assertThat(parcial.at("/meuTime/reservas/0/situacao").asText()).isEqualTo("JOGOU");
+        assertThat(parcial.at("/meuTime/substituicoes/0/saiu").asLong()).isEqualTo(reserva);
+        assertThat(parcial.at("/meuTime/substituicoes/0/entrou").asLong()).isEqualTo(banco);
+        // Pontos = titulares que ficaram + o reserva (6 = assistência 5 + 2 faltas sofridas × 0,5).
+        BigDecimal titulares = BigDecimal.ZERO;
+        for (JsonNode a : parcial.at("/meuTime/atletas")) {
+            titulares = a.path("pontosNoTime").isNull() ? titulares : titulares.add(a.path("pontosNoTime").decimalValue());
+        }
+        assertPontos(parcial.at("/meuTime/reservas/0/pontos"), "6");
+        BigDecimal pontos = parcial.at("/meuTime/pontos").decimalValue();
+        assertPontos(pontos, titulares.add(new BigDecimal("6")));
+        // A liga usa os mesmos pontos.
+        assertPontos(linha(parcial, ana).path("pontosRodada"), pontos.toPlainString());
+
+        // Os outros jogos terminam sem mudar o time da Ana; a consolidação grava o mesmo total e a troca.
+        relogio.ajustar(JOGO2.plusHours(3));
+        encerrar(partida2, 0, 0);
+        scouts.corrigirManual(partida2, visitante, Map.of(), true, 90);
+        ciclo.apurarAgora(null, 1);
+        BigDecimal antes = ver(ana, "/api/parciais").at("/meuTime/pontos").decimalValue();
+        ciclo.avancar(true);
+        assertThat(statusDaRodada(1)).isEqualTo(StatusRodada.CONSOLIDADA);
+        assertPontos(pontosGravados(timeDaAna), antes);
+        // A rodada 2 já abriu e copiou o banco, ainda sem troca.
+        assertThat(jdbc.queryForObject("""
+                SELECT er.substituiu_id FROM escalacao_reserva er JOIN escalacao e ON e.id = er.escalacao_id
+                WHERE er.atleta_id = ? AND e.rodada_id = ?
+                """, Long.class, banco, r1)).isEqualTo(reserva);
+    }
+
+    @Test
     void partidaForaDaJanelaValeZeroComAviso() throws Exception {
         relogio.ajustar(JOGO1.plusMinutes(5));
         ciclo.avancar(false);

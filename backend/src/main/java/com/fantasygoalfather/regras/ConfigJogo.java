@@ -44,6 +44,10 @@ public class ConfigJogo {
     @Embedded
     private ParametrosValorizacao valorizacao;
 
+    /** Reservas por posição ligadas na temporada (#55). */
+    @Column(nullable = false)
+    private boolean reservas = true;
+
     protected ConfigJogo() {
     }
 
@@ -60,6 +64,10 @@ public class ConfigJogo {
 
     public void definirAmarelosParaSuspensao(Integer amarelosParaSuspensao) {
         this.amarelosParaSuspensao = amarelosParaSuspensao;
+    }
+
+    public void definirReservas(boolean reservas) {
+        this.reservas = reservas;
     }
 
     public void definirValorizacao(ParametrosValorizacao valorizacao) {
@@ -96,6 +104,10 @@ public class ConfigJogo {
 
     public Integer getAmarelosParaSuspensao() {
         return amarelosParaSuspensao;
+    }
+
+    public boolean isReservas() {
+        return reservas;
     }
 
     public ParametrosValorizacao getValorizacao() {

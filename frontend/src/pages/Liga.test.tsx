@@ -232,6 +232,7 @@ describe('TimePage', () => {
       },
     ],
     avisos: [],
+    reservas: [],
   };
   const ROTAS_TIME = {
     '/api/times/20': { body: TIME },

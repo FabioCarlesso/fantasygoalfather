@@ -9,6 +9,7 @@ import { regrasQuery } from '../api/regras';
 import { escalacaoDoTimeQuery, type Escalacao } from '../api/times';
 import { EstadoSessao } from '../auth/RequireAuth';
 import { AtletasParciais } from '../components/AtletasParciais';
+import { ReservasParciais } from '../components/ReservasParciais';
 import { Card } from '../components/Card';
 import { Selecao } from '../components/Form';
 import { LinhaAtleta } from '../components/LinhaAtleta';
@@ -45,27 +46,65 @@ function EscalacaoDoTime({ escalacao }: { escalacao: Escalacao }) {
       {escalacao.atletas.length === 0 ? (
         <p className="text-sm text-text-muted">Este time não escalou nesta rodada.</p>
       ) : aoVivo ? (
-        <AtletasParciais atletas={aoVivo.atletas} />
+        <>
+          <AtletasParciais atletas={aoVivo.atletas} />
+          <ReservasParciais time={aoVivo} />
+        </>
       ) : (
-        <ul aria-label="Escalação" className="flex flex-col gap-2">
-          {escalacao.atletas.map((a) => (
-            <li
-              key={a.id}
-              className="flex min-h-touch items-center rounded-md border border-border bg-surface px-3 py-2"
-            >
-              <LinhaAtleta
-                posicao={a.posicao}
-                apelido={a.apelido}
-                clube={a.clube?.abreviacao ?? null}
-                capitao={a.capitao}
+        <>
+          <ul aria-label="Escalação" className="flex flex-col gap-2">
+            {escalacao.atletas.map((a) => (
+              <li
+                key={a.id}
+                className="flex min-h-touch items-center rounded-md border border-border bg-surface px-3 py-2"
               >
-                {a.pontos === null
-                  ? formatarCartoletas(a.precoCompra)
-                  : formatarPontos(a.capitao ? a.pontos * multiplicador : a.pontos)}
-              </LinhaAtleta>
-            </li>
-          ))}
-        </ul>
+                <LinhaAtleta
+                  posicao={a.posicao}
+                  apelido={a.apelido}
+                  clube={a.clube?.abreviacao ?? null}
+                  capitao={a.capitao}
+                >
+                  {a.pontos === null
+                    ? formatarCartoletas(a.precoCompra)
+                    : formatarPontos(a.capitao ? a.pontos * multiplicador : a.pontos)}
+                </LinhaAtleta>
+              </li>
+            ))}
+          </ul>
+          {(escalacao.reservas ?? []).length > 0 && (
+            <section aria-label="Banco de reservas" className="flex flex-col gap-2">
+              <h2 className="font-bold">Banco de reservas</h2>
+              <ul className="flex flex-col gap-2">
+                {(escalacao.reservas ?? []).map((r) => (
+                  <li
+                    key={r.id}
+                    className="flex min-h-touch flex-col justify-center rounded-md border border-border bg-surface px-3 py-2"
+                  >
+                    <LinhaAtleta
+                      posicao={r.posicao}
+                      apelido={r.apelido}
+                      clube={r.clube?.abreviacao ?? null}
+                      capitao={false}
+                    >
+                      {r.pontos === null
+                        ? r.preco === null
+                          ? '–'
+                          : formatarCartoletas(r.preco)
+                        : formatarPontos(r.pontos)}
+                    </LinhaAtleta>
+                    {r.substituiu !== null && (
+                      <p className="text-xs font-semibold text-success">
+                        Entrou no lugar de{' '}
+                        {escalacao.atletas.find((a) => a.id === r.substituiu)?.apelido ??
+                          'um titular'}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </>
       )}
     </>
   );

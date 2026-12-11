@@ -12,6 +12,7 @@ import {
 } from '../api/times';
 import {
   adicionar,
+  adicionarReserva,
   alternarCapitao,
   atletaDoMercado,
   atualizar,
@@ -20,12 +21,13 @@ import {
   limpar,
   rascunhoDaEscalacao,
   remover,
+  removerReserva,
   trocarEsquema,
   type Rascunho,
 } from './rascunho';
 import { useMercado } from './useMercado';
 import { useRascunho } from './useRascunho';
-import { bloqueioParaEscalar, somar, validar } from './validador';
+import { bloqueioParaEscalar, bloqueioParaReserva, somar, validar } from './validador';
 
 /** `erros` do 422 da escalação. */
 function errosDoServidor(erro: unknown): ErroEscalacao[] {
@@ -64,6 +66,7 @@ export function useMontagem() {
         esquema: pedido.esquema,
         atletas: pedido.atletas.map((a) => a.id),
         capitao: pedido.capitaoId,
+        reservas: pedido.reservas.map((r) => r.id),
       }),
     onSuccess: (salva, pedido) => {
       queryClient.setQueryData(minhaEscalacaoQuery.queryKey, salva);
@@ -119,16 +122,19 @@ export function useMontagem() {
 
   const { patrimonio } = escalacao;
   const { bloquearIndisponivel } = regras.config;
+  const reservasLigadas = regras.config.reservas;
   const vagas = regras.esquemas.find((e) => e.codigo === base.esquema)?.vagas ?? null;
   const escalados = aberto && mercado ? atualizar(base.atletas, mercado) : base.atletas;
-  const candidatos = new Map(escalados.map((a) => [a.id, candidato(a)]));
+  const reservas = aberto && mercado ? atualizar(base.reservas, mercado) : base.reservas;
+  const candidatos = new Map([...escalados, ...reservas].map((a) => [a.id, candidato(a)]));
   const pedido = {
     esquema: base.esquema,
     vagas,
     atletaIds: escalados.map((a) => a.id),
     capitaoId: base.capitaoId,
+    reservaIds: reservas.map((r) => r.id),
   };
-  const resultado = validar(pedido, candidatos, patrimonio, bloquearIndisponivel);
+  const resultado = validar(pedido, candidatos, patrimonio, bloquearIndisponivel, reservasLigadas);
   const custo = aberto ? resultado.custo : escalacao.custo;
 
   const mudar = (novo: Rascunho) => {
@@ -149,6 +155,9 @@ export function useMontagem() {
     esquema: base.esquema,
     vagas,
     escalados,
+    /** Banco de reservas (#55). */
+    reservas,
+    reservasLigadas,
     capitaoId: base.capitaoId,
     patrimonio,
     custo,
@@ -165,7 +174,19 @@ export function useMontagem() {
         patrimonio,
         bloquearIndisponivel,
       ),
+    /** Por que o atleta não pode ir para o banco agora, ou `null`. */
+    bloqueioReserva: (atleta: AtletaMercado) =>
+      bloqueioParaReserva(
+        candidato(atletaDoMercado(atleta)),
+        pedido,
+        candidatos,
+        bloquearIndisponivel,
+        reservasLigadas,
+      ),
     escalar: (atleta: AtletaMercado) => mudar(adicionar(base, atletaDoMercado(atleta))),
+    escalarReserva: (atleta: AtletaMercado) =>
+      mudar(adicionarReserva(base, atletaDoMercado(atleta))),
+    removerReserva: (id: number) => mudar(removerReserva(base, id)),
     remover: (id: number) => mudar(remover(base, id)),
     tornarCapitao: (id: number) => mudar(alternarCapitao(base, id)),
     mudarEsquema: (codigo: string) => {

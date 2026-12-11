@@ -113,6 +113,8 @@ class RegrasSeedContraDocumentoTests {
         assertThat(atuais.config().bloquearIndisponivel()).isFalse();
         // Suspensão por cartões (decidido em 10/12/2026): 3 amarelos, como na Série A.
         assertThat(atuais.config().amarelosParaSuspensao()).isEqualTo(3);
+        // Reservas por posição (#55): ligadas por padrão, como no Cartola 2026; o grupo confirma na #5.
+        assertThat(atuais.config().reservas()).isTrue();
     }
 
     @Test

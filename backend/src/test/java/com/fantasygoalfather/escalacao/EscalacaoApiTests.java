@@ -363,6 +363,51 @@ class EscalacaoApiTests {
 
     // ---------------------------------------------------------------- apoio
 
+    // ---------------------------------------------------------------- reservas (#55)
+
+    @Test
+    void salvaAsReservasForaDoCustoECopiaComAEscalacao() throws Exception {
+        criarTime(ana, "Time da Ana");
+        Atleta golReserva = atleta("Goleiro reserva", "GOL", "4.00");
+        String comReservas = corpo("4-3-3", ata1, timeBase()).replace("}",
+                ", \"reservas\": [" + zag3.getId() + ", " + golReserva.getId() + ", " + machucado.getId() + "]}");
+
+        salvarEscalacao(ana, comReservas)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.custo").value(76.0))
+                .andExpect(jsonPath("$.reservas", hasSize(3)))
+                .andExpect(jsonPath("$.reservas[*].posicao", contains("GOL", "ZAG", "ATA")))
+                .andExpect(jsonPath("$.reservas[0].preco").value(4.0))
+                .andExpect(jsonPath("$.reservas[0].substituiu").value(nullValue()))
+                .andExpect(jsonPath("$.avisos[0].atletaId").value(machucado.getId()));
+
+        // Sem o campo, a escalação fica sem reservas.
+        salvarEscalacao(ana, corpo("4-3-3", ata1, timeBase())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.reservas", hasSize(0)));
+    }
+
+    @Test
+    void reservaCaroOuDePosicaoRepetidaEh422() throws Exception {
+        criarTime(ana, "Time da Ana");
+
+        assertErro(corpo("4-3-3", ata1, timeBase()).replace("}", ", \"reservas\": [" + craque.getId() + "]}"),
+                "RESERVA_CARO", "ATA", craque.getId());
+        assertErro(corpo("4-3-3", ata1, timeBase()).replace("}", ", \"reservas\": [" + tec2.getId() + "]}"),
+                "RESERVA_TECNICO", "TEC", tec2.getId());
+        Atleta outroZag = atleta("Zagueiro 4", "ZAG", "5.00");
+        assertErro(corpo("4-3-3", ata1, timeBase()).replace("}",
+                ", \"reservas\": [" + zag3.getId() + ", " + outroZag.getId() + "]}"),
+                "RESERVA_POSICAO_REPETIDA", "ZAG", outroZag.getId());
+
+        jdbc.update("UPDATE config_jogo SET reservas = FALSE");
+        try {
+            assertErro(corpo("4-3-3", ata1, timeBase()).replace("}", ", \"reservas\": [" + zag3.getId() + "]}"),
+                    "RESERVAS_DESATIVADAS", null, null);
+        } finally {
+            jdbc.update("UPDATE config_jogo SET reservas = TRUE");
+        }
+    }
+
     private Atleta atleta(String apelido, String posicao, String preco) {
         Atleta atleta = atletas.save(new Atleta(apelido, apelido, posicoes.findByCodigo(posicao).orElseThrow(), clube,
                 StatusAtleta.PROVAVEL));

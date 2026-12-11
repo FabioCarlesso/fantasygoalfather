@@ -17,9 +17,21 @@
 | Patrimônio | Começa com as cartoletas iniciais a cada temporada. Na consolidação da rodada, soma a valorização dos atletas escalados: preço na rodada seguinte − preço pago | ✅ |
 | Escalação não alterada | Repete a da rodada anterior (com os mesmos atletas, mesmo que agora indisponíveis ou sem clube) | ✅ |
 | Escalação com atleta inválido (sem preço, fora do clube) | Atleta pontua 0; o restante vale | 🗳️ |
-| Escalar atleta indisponível (contundido, suspenso, nulo) | **Permitido.** Se o atleta não jogar, pontua 0 (sem substituição). O mercado mostra o status e um aviso, mas não bloqueia | ✅ decidido em 09/12/2026 |
+| Escalar atleta indisponível (contundido, suspenso, nulo) | **Permitido.** Se o atleta não jogar, pontua 0 (ou entra o reserva da posição, §1.1). O mercado mostra o status e um aviso, mas não bloqueia | ✅ decidido em 09/12/2026 |
 | Suspensão | **Calculada pelo sistema na consolidação, contando os cartões** (scouts CA/CV, incluindo correções do ADMIN). Vermelho: suspenso na rodada seguinte (os amarelos do jogo da expulsão não contam). Amarelos: ao atingir `amarelos_para_suspensao` (padrão **3**, como na Série A; configurável por temporada) desde a última suspensão por amarelos, suspenso na rodada seguinte, e a contagem recomeça do zero. O atleta aparece SUSPENSO no mercado da rodada seguinte e volta a provável depois de cumpri-la. O ADMIN pode corrigir (o status manual prevalece até a próxima rodada) | ✅ decidido em 10/12/2026 |
 | Status do atleta | Contundido: automático via API-Football (`/injuries`, na abertura de cada rodada). Suspenso: automático, pela contagem de cartões na consolidação. Provável/dúvida: manual (ADMIN), padrão "provável". Status manual do ADMIN prevalece sobre o automático até a abertura da próxima rodada | ✅ técnico, revisto em 10/12/2026 |
+
+### 1.1 Reservas por posição (#55)
+
+| Regra | Valor | Status |
+|---|---|---|
+| Reservas | **Opcionais**: até 1 por posição de jogador (GOL, LAT, ZAG, MEI, ATA), só de posições que o esquema tem. Técnico não tem reserva. Ligadas por temporada (`config_jogo.reservas`, padrão ligadas) | 🗳️ proposta: igual ao Cartola 2026 |
+| Preço do reserva | **No máximo o preço do titular mais barato da mesma posição.** Não entra no custo da escalação nem no patrimônio (não é comprado e não valoriza) | 🗳️ proposta |
+| Quando o reserva entra | O titular **não entrou em campo** (ou o clube não jogou na rodada) e o reserva **entrou em campo e fez mais pontos que o titular**. Com 0 ou menos, não entra: nos arquivos do grupo de 2026, nenhum dos 36 reservas com 0 ou menos substituiu o titular ausente | ✅ Cartola 2026 |
+| Dois titulares fora na posição | O reserva entra no lugar do que fez menos pontos | 🗳️ proposta |
+| Capitão substituído | O reserva **não herda a braçadeira**: o time fica sem o bônus do capitão | 🗳️ proposta |
+| Titular que jogou | Nunca sai, mesmo com pontuação negativa (isso é a reserva de luxo, #33) | ✅ Cartola 2026 |
+| Escalação repetida | A cópia automática da rodada anterior leva os reservas juntos | ✅ |
 
 ### Esquemas (nº de atletas por posição)
 
@@ -82,7 +94,7 @@ Entram na soma todos os jogadores do clube que pontuaram na partida, inclusive q
 | Fechamento do mercado | **1 min antes** do 1º jogo válido da rodada (no Cartola 2026: fechou 21:29 para jogo das 21:30) | ✅ / 🗳️ |
 | Partida fora da janela da rodada (adiada ou antecipada) | **Inválida**: atletas e técnicos dos dois clubes pontuam 0 naquela rodada (comportamento do Cartola 2026) | ✅ / 🗳️ |
 | Atleta que não entrou em campo | Pontua 0 e nunca ganha SG. Exceção: cartão recebido no banco desconta normalmente (Cartola 2026) | ✅ |
-| Reservas | Sem reservas no MVP (reserva de luxo no #33) | 🗳️ |
+| Reservas | Reserva por posição entra no lugar do titular que não entrou em campo (§1.1); reserva de luxo no #33 | 🗳️ |
 
 ## 5. Valorização (cartoletas)
 
@@ -147,6 +159,7 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 - [ ] Premiação mensal: sim ou não
 - [ ] Mata-mata: sim ou não, e formato
 - [ ] Critérios de desempate
+- [ ] Reservas por posição (§1.1): manter ligadas no lançamento, limite de preço e capitão substituído
 - [ ] Valorização: fórmula e parâmetros da seção 5
 - [x] Atleta indisponível: pode escalar; se não jogar, pontua 0
 - [x] Suspensão: contada pelo sistema pelos cartões (vermelho ou 3 amarelos), decidido em 10/12/2026 (substitui a decisão de 09/12/2026 de usar a API-Football)

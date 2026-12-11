@@ -23,6 +23,8 @@ export interface Rascunho {
   esquema: string;
   atletas: AtletaRascunho[];
   capitaoId: number | null;
+  /** Reservas por posição (#55), no máximo um por posição de jogador. */
+  reservas: AtletaRascunho[];
   /** Erros do backend na última tentativa de salvar; somem na próxima alteração. */
   errosServidor: ErroEscalacao[];
 }
@@ -51,6 +53,16 @@ export function rascunhoDaEscalacao(escalacao: Escalacao, esquemaPadrao: string)
       pontos: a.pontos,
     })),
     capitaoId: escalacao.capitaoId,
+    // `?? []`: backend anterior às reservas, durante o deploy.
+    reservas: (escalacao.reservas ?? []).map((r) => ({
+      id: r.id,
+      apelido: r.apelido,
+      posicao: r.posicao,
+      clube: r.clube,
+      status: r.status,
+      preco: r.preco,
+      pontos: r.pontos,
+    })),
     errosServidor: [],
   };
 }
@@ -93,7 +105,31 @@ export function candidato(atleta: AtletaRascunho): Candidato {
 
 export function adicionar(rascunho: Rascunho, atleta: AtletaRascunho): Rascunho {
   if (rascunho.atletas.some((a) => a.id === atleta.id)) return rascunho;
-  return { ...rascunho, atletas: [...rascunho.atletas, atleta], errosServidor: [] };
+  return {
+    ...rascunho,
+    atletas: [...rascunho.atletas, atleta],
+    // Quem vira titular sai do banco.
+    reservas: rascunho.reservas.filter((r) => r.id !== atleta.id),
+    errosServidor: [],
+  };
+}
+
+/** Põe o atleta no banco; quem já era o reserva da posição sai. */
+export function adicionarReserva(rascunho: Rascunho, atleta: AtletaRascunho): Rascunho {
+  if (rascunho.reservas.some((r) => r.id === atleta.id)) return rascunho;
+  return {
+    ...rascunho,
+    reservas: [...rascunho.reservas.filter((r) => r.posicao !== atleta.posicao), atleta],
+    errosServidor: [],
+  };
+}
+
+export function removerReserva(rascunho: Rascunho, id: number): Rascunho {
+  return {
+    ...rascunho,
+    reservas: rascunho.reservas.filter((r) => r.id !== id),
+    errosServidor: [],
+  };
 }
 
 function comAtletas(rascunho: Rascunho, atletas: AtletaRascunho[]): Rascunho {
@@ -114,7 +150,7 @@ export function remover(rascunho: Rascunho, id: number): Rascunho {
 }
 
 export function limpar(rascunho: Rascunho): Rascunho {
-  return comAtletas(rascunho, []);
+  return { ...comAtletas(rascunho, []), reservas: [] };
 }
 
 /** Torna o atleta capitão; se já era, deixa o time sem capitão. O técnico não pode ser capitão. */
@@ -135,5 +171,7 @@ export function trocarEsquema(
     const n = (usadas[posicao] = (usadas[posicao] ?? 0) + 1);
     return n <= vagas[posicao];
   });
-  return { ...comAtletas(rascunho, atletas), esquema };
+  // Reserva de uma posição que o novo esquema não tem sai do banco.
+  const reservas = rascunho.reservas.filter(({ posicao }) => vagas[posicao] > 0);
+  return { ...comAtletas(rascunho, atletas), reservas, esquema };
 }

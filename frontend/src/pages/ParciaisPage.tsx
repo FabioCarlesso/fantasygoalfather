@@ -10,6 +10,7 @@ import { Card } from '../components/Card';
 import { LegendaScouts } from '../components/LegendaScouts';
 import { PageHeader } from '../components/PageHeader';
 import { RankingLiga, type TipoRanking } from '../components/RankingLiga';
+import { ReservasParciais } from '../components/ReservasParciais';
 import { SplitView } from '../components/SplitView';
 import { formatarPontos } from '../lib/formato';
 
@@ -48,8 +49,10 @@ function MeuTime({ parciais }: { parciais: Parciais }) {
             {[
               `${meuTime.jogaram} de ${meuTime.atletas.length} jogaram`,
               capitao &&
-                regras &&
-                `Capitão ${capitao.apelido} ×${regras.config.multiplicadorCapitao.toLocaleString('pt-BR')}`,
+                ((meuTime.substituicoes ?? []).some((t) => t.saiu === capitao.id)
+                  ? `Capitão ${capitao.apelido} saiu: sem bônus`
+                  : regras &&
+                    `Capitão ${capitao.apelido} ×${regras.config.multiplicadorCapitao.toLocaleString('pt-BR')}`),
               posicao && `${posicao}º na rodada`,
             ]
               .filter(Boolean)
@@ -60,7 +63,10 @@ function MeuTime({ parciais }: { parciais: Parciais }) {
       {meuTime.atletas.length === 0 ? (
         <p className="text-sm text-text-muted">Você não escalou nesta rodada: seu time soma 0.</p>
       ) : (
-        <AtletasParciais atletas={meuTime.atletas} />
+        <>
+          <AtletasParciais atletas={meuTime.atletas} />
+          <ReservasParciais time={meuTime} />
+        </>
       )}
     </div>
   );

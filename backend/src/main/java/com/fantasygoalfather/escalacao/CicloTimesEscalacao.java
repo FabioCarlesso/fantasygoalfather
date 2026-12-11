@@ -5,15 +5,20 @@ import com.fantasygoalfather.catalogo.RodadaRepository;
 import com.fantasygoalfather.catalogo.StatusRodada;
 import com.fantasygoalfather.catalogo.Temporada;
 import com.fantasygoalfather.escalacao.ConsultasEscalacao.LinhaConsolidacao;
+import com.fantasygoalfather.escalacao.ConsultasEscalacao.ReservaConsolidacao;
 import com.fantasygoalfather.mercado.MercadoService;
 import com.fantasygoalfather.pontuacao.CalculadoraPontuacao;
 import com.fantasygoalfather.pontuacao.PontuacaoService;
+import com.fantasygoalfather.pontuacao.Substituicoes;
+import com.fantasygoalfather.pontuacao.Substituicoes.Escalado;
 import com.fantasygoalfather.rodada.CicloTimes;
 import com.fantasygoalfather.shared.RecursoNaoEncontradoException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +71,9 @@ public class CicloTimesEscalacao implements CicloTimes {
      * 0 ponto e o patrimônio de antes):
      * <ul>
      * <li>{@code pontos}: Σ dos atletas escalados + bônus do capitão ({@link CalculadoraPontuacao#pontosTime}).
-     * Atleta sem linha ou sem pontos em {@code atleta_rodada} vale 0.</li>
+     * Atleta sem linha ou sem pontos em {@code atleta_rodada} vale 0. Antes, os reservas entram no lugar dos
+     * titulares que não entraram em campo ({@link Substituicoes}); quem cada reserva substituiu fica gravado em
+     * {@code escalacao_reserva.substituiu_id}.</li>
      * <li>{@code patrimonio}: patrimônio antes da rodada + Σ (preço na rodada seguinte − preço de compra). Atleta
      * sem preço na rodada seguinte (valorização ainda não feita) não varia.</li>
      * <li>{@code valor_time}: Σ dos preços da escalação depois da valorização.</li>
@@ -83,32 +90,48 @@ public class CicloTimesEscalacao implements CicloTimes {
                 .orElse(null);
         Map<Long, List<LinhaConsolidacao>> porTime = consultas.linhasConsolidacao(atual.getId(), proxima).stream()
                 .collect(Collectors.groupingBy(LinhaConsolidacao::timeId));
+        boolean reservasLigadas = timeService.config(temporada).isReservas();
+        Map<Long, List<ReservaConsolidacao>> reservasPorTime = reservasLigadas
+                ? consultas.reservasConsolidacao(atual.getId()).stream()
+                        .collect(Collectors.groupingBy(ReservaConsolidacao::timeId))
+                : Map.of();
+        Map<Long, Map<Long, Long>> substituicoes = new HashMap<>();
 
         List<Time> todos = times.findAll();
         for (Time time : todos) {
             BigDecimal antes = timeService.patrimonioAntes(time, atual);
             List<LinhaConsolidacao> linhas = porTime.getOrDefault(time.getId(), List.of());
-            Map<Long, BigDecimal> pontosTitulares = new LinkedHashMap<>();
+            List<Escalado> titulares = new ArrayList<>();
             BigDecimal valorizacao = BigDecimal.ZERO;
             BigDecimal valorTime = BigDecimal.ZERO;
             Long capitao = null;
             for (LinhaConsolidacao linha : linhas) {
-                pontosTitulares.put(linha.atletaId(), linha.pontos() == null ? BigDecimal.ZERO : linha.pontos());
+                BigDecimal pontosAtleta = linha.pontos() == null ? BigDecimal.ZERO : linha.pontos();
+                titulares.add(new Escalado(linha.atletaId(), linha.posicao(), pontosAtleta, !linha.jogou(),
+                        linha.jogou()));
                 BigDecimal precoDepois = linha.precoProxima() == null ? linha.precoCompra() : linha.precoProxima();
                 valorizacao = valorizacao.add(precoDepois.subtract(linha.precoCompra()));
                 valorTime = valorTime.add(precoDepois);
                 capitao = linha.capitaoId();
             }
-            if (capitao != null && !pontosTitulares.containsKey(capitao)) {
-                capitao = null;
+            List<ReservaConsolidacao> reservas = reservasPorTime.getOrDefault(time.getId(), List.of());
+            Substituicoes.Resultado efetivo = Substituicoes.aplicar(titulares, reservas.stream()
+                    .map(r -> new Escalado(r.atletaId(), r.posicao(),
+                            r.pontos() == null ? BigDecimal.ZERO : r.pontos(), false, r.jogou()))
+                    .toList(), capitao);
+            if (!efetivo.trocas().isEmpty()) {
+                Map<Long, Long> trocas = new LinkedHashMap<>();
+                efetivo.trocas().forEach(t -> trocas.put(t.entrou(), t.saiu()));
+                substituicoes.put(reservas.getFirst().escalacaoId(), trocas);
             }
-            BigDecimal pontos = calculadora.pontosTime(pontosTitulares, capitao);
+            BigDecimal pontos = calculadora.pontosTime(efetivo.pontuam(), efetivo.capitao());
             BigDecimal patrimonio = antes.add(valorizacao).setScale(2, RoundingMode.HALF_UP);
             consultas.gravarResultado(time.getId(), atual.getId(), pontos, patrimonio,
                     valorTime.setScale(2, RoundingMode.HALF_UP));
         }
-        log.info("Rodada {} de {} consolidada para {} times ({} escalados)", atual.getNumero(), temporada.getAno(),
-                todos.size(), porTime.size());
+        consultas.gravarSubstituicoes(atual.getId(), substituicoes);
+        log.info("Rodada {} de {} consolidada para {} times ({} escalados, {} com reserva em campo)",
+                atual.getNumero(), temporada.getAno(), todos.size(), porTime.size(), substituicoes.size());
     }
 
     /**
@@ -149,7 +172,8 @@ public class CicloTimesEscalacao implements CicloTimes {
                             precos.getOrDefault(a.getAtletaId(), a.getPrecoCompra())))
                     .toList();
             Escalacao copia = new Escalacao(time, nova);
-            copia.definir(ultima.get().getEsquema(), ultima.get().getCapitaoId(), atletas, true,
+            List<Long> reservas = ultima.get().getReservas().stream().map(EscalacaoReserva::getAtletaId).toList();
+            copia.definir(ultima.get().getEsquema(), ultima.get().getCapitaoId(), atletas, reservas, true,
                     OffsetDateTime.now(relogio));
             escalacoes.save(copia);
             copiadas++;

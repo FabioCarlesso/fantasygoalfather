@@ -28,13 +28,15 @@ public final class RegrasDtos {
 
     public record ConfigDto(BigDecimal multiplicadorCapitao, BigDecimal cartoletasIniciais, Integer minutosMinimosSg,
             Integer minutosFechamentoMercado, PartidaForaDaJanela partidaForaDaJanela,
-            boolean bloquearIndisponivel, Integer amarelosParaSuspensao, ValorizacaoDto valorizacao) {
+            boolean bloquearIndisponivel, Integer amarelosParaSuspensao, ValorizacaoDto valorizacao,
+            boolean reservas) {
 
         static ConfigDto de(ConfigJogo config) {
             return new ConfigDto(config.getMultiplicadorCapitao(), config.getCartoletasIniciais(),
                     config.getMinutosMinimosSg(), config.getMinutosFechamentoMercado(),
                     config.getPartidaForaDaJanela(), config.isBloquearIndisponivel(),
-                    config.getAmarelosParaSuspensao(), ValorizacaoDto.de(config.getValorizacao()));
+                    config.getAmarelosParaSuspensao(), ValorizacaoDto.de(config.getValorizacao()),
+                    config.isReservas());
         }
     }
 
@@ -74,7 +76,9 @@ public final class RegrasDtos {
             // Opcional: omitido mantém o valor atual.
             @Min(1) @Max(10) Integer amarelosParaSuspensao,
             // Opcional, e cada campo dela também: omitido mantém o valor atual.
-            @Valid AtualizarValorizacaoRequest valorizacao) {
+            @Valid AtualizarValorizacaoRequest valorizacao,
+            // Opcional: omitido mantém o valor atual.
+            Boolean reservas) {
     }
 
     public record AtualizarValorizacaoRequest(

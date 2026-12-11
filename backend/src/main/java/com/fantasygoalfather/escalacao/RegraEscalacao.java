@@ -29,6 +29,16 @@ public enum RegraEscalacao {
     CAPITAO_FORA_DO_TIME,
     /** O técnico não pode ser capitão. */
     CAPITAO_TECNICO,
+    /** Reservas desligadas na temporada ({@code config_jogo.reservas}). */
+    RESERVAS_DESATIVADAS,
+    /** Técnico não tem reserva. */
+    RESERVA_TECNICO,
+    /** Mais de um reserva na mesma posição. */
+    RESERVA_POSICAO_REPETIDA,
+    /** Reserva de uma posição que o esquema não tem. */
+    RESERVA_SEM_TITULAR,
+    /** Reserva mais caro que o titular mais barato da posição. */
+    RESERVA_CARO,
     /** Mercado fechado: nenhuma alteração é aceita (HTTP 423). */
     MERCADO_FECHADO
 }

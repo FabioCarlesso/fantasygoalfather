@@ -10,6 +10,7 @@ import com.fantasygoalfather.escalacao.ConsultasEscalacao.AtletaBase;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.AtletaEscaladoDto;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.ErroEscalacao;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.EscalacaoDto;
+import com.fantasygoalfather.escalacao.EscalacaoDtos.ReservaDto;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.SalvarEscalacaoRequest;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.TimeResumoDto;
 import com.fantasygoalfather.escalacao.ValidadorEscalacao.Candidato;
@@ -86,6 +87,7 @@ public class EscalacaoService {
                 .filter(e -> e.getCodigo().equals(codigoEsquema))
                 .findFirst().orElse(null);
         Set<Long> ids = new LinkedHashSet<>(request.atletas());
+        ids.addAll(request.reservasOuVazio());
         if (request.capitao() != null) {
             ids.add(request.capitao());
         }
@@ -97,9 +99,9 @@ public class EscalacaoService {
         }
         Resultado resultado = ValidadorEscalacao.validar(
                 new Pedido(codigoEsquema, esquema == null ? null : esquema.vagas(), request.atletas(),
-                        request.capitao()),
+                        request.capitao(), request.reservasOuVazio()),
                 candidatos, timeService.patrimonioAntes(time, rodada),
-                timeService.config(temporada).isBloquearIndisponivel());
+                timeService.config(temporada).isBloquearIndisponivel(), timeService.config(temporada).isReservas());
         if (!resultado.valido()) {
             throw EscalacaoException.invalida(resultado.erros());
         }
@@ -110,7 +112,8 @@ public class EscalacaoService {
         }
         Escalacao escalacao = escalacoes.findByTimeIdAndRodadaId(time.getId(), rodada.getId())
                 .orElseGet(() -> new Escalacao(time, rodada));
-        escalacao.definir(esquema, request.capitao(), atletas, false, OffsetDateTime.now(relogio));
+        escalacao.definir(esquema, request.capitao(), atletas, request.reservasOuVazio(), false,
+                OffsetDateTime.now(relogio));
         escalacoes.saveAndFlush(escalacao);
         return dto(time, rodada);
     }
@@ -140,19 +143,23 @@ public class EscalacaoService {
         if (escalacao == null) {
             return new EscalacaoDto(rodada.getTemporada().getAno(), rodada.getNumero(), rodada.getStatus(), aberto,
                     TimeResumoDto.de(time), null, null, false, null, patrimonio, BigDecimal.ZERO, patrimonio,
-                    pontos, List.of(), List.of());
+                    pontos, List.of(), List.of(), List.of());
         }
         List<AtletaEscaladoDto> atletas = consultas.atletasEscalados(escalacao.getId(), rodada.getId(),
                 escalacao.getCapitaoId());
         BigDecimal custo = atletas.stream().map(AtletaEscaladoDto::precoCompra).reduce(BigDecimal.ZERO,
                 BigDecimal::add);
-        List<ErroEscalacao> avisos = atletas.stream()
-                .filter(a -> ValidadorEscalacao.indisponivel(a.status()))
-                .map(a -> ValidadorEscalacao.avisoIndisponivel(a.id(), a.apelido(), a.posicao(), a.status()))
-                .toList();
+        List<ReservaDto> reservas = consultas.reservas(escalacao.getId(), rodada.getId());
+        List<ErroEscalacao> avisos = new ArrayList<>();
+        atletas.stream().filter(a -> ValidadorEscalacao.indisponivel(a.status()))
+                .forEach(a -> avisos.add(ValidadorEscalacao.avisoIndisponivel(a.id(), a.apelido(), a.posicao(),
+                        a.status())));
+        reservas.stream().filter(r -> ValidadorEscalacao.indisponivel(r.status()))
+                .forEach(r -> avisos.add(ValidadorEscalacao.avisoIndisponivel(r.id(), r.apelido(), r.posicao(),
+                        r.status())));
         return new EscalacaoDto(rodada.getTemporada().getAno(), rodada.getNumero(), rodada.getStatus(), aberto,
                 TimeResumoDto.de(time), escalacao.getEsquema().getCodigo(), escalacao.getCapitaoId(),
                 escalacao.isCopiada(), escalacao.getAtualizadaEm(), patrimonio, custo, patrimonio.subtract(custo),
-                pontos, atletas, avisos);
+                pontos, atletas, List.copyOf(avisos), reservas);
     }
 }

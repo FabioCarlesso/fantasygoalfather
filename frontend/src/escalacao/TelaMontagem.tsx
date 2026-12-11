@@ -48,6 +48,8 @@ function Conteudo({ montagem, foco }: { montagem: Montagem } & TelaMontagemProps
 
   const filtro = parametros.get('posicao');
   const posicao = POSICOES.find((p) => p === filtro) ?? null;
+  // Escolhendo o reserva de uma posição (#55): o mercado põe no banco em vez de escalar.
+  const modoReserva = posicao !== null && parametros.get('reserva') === '1';
   const voltaAoCampo = !isWeb && estado?.voltaAoCampo === true;
 
   function filtrarPosicao(nova: Posicao | null) {
@@ -56,6 +58,15 @@ function Conteudo({ montagem, foco }: { montagem: Montagem } & TelaMontagemProps
       state: estado,
       preventScrollReset: true,
     });
+  }
+
+  function abrirReserva(vaga: Posicao) {
+    if (isWeb) {
+      setParametros({ posicao: vaga, reserva: '1' }, { replace: true, preventScrollReset: true });
+    } else {
+      const state: EstadoNavegacao = { voltaAoCampo: true };
+      void navigate(`/mercado?posicao=${vaga}&reserva=1`, { state });
+    }
   }
 
   function abrirVaga(vaga: Posicao) {
@@ -68,17 +79,23 @@ function Conteudo({ montagem, foco }: { montagem: Montagem } & TelaMontagemProps
   }
 
   function escalar(atleta: AtletaMercado) {
-    montagem.escalar(atleta);
+    if (modoReserva) {
+      montagem.escalarReserva(atleta);
+      if (isWeb) filtrarPosicao(null);
+    } else {
+      montagem.escalar(atleta);
+    }
     if (voltaAoCampo) void navigate(-1);
   }
 
-  const campo = <PainelEscalacao montagem={montagem} onVaga={abrirVaga} />;
+  const campo = <PainelEscalacao montagem={montagem} onVaga={abrirVaga} onReserva={abrirReserva} />;
   const mercado = (
     <PainelMercado
       montagem={montagem}
       posicao={posicao}
       onPosicao={filtrarPosicao}
       onEscalar={escalar}
+      modoReserva={modoReserva}
       voltaAoCampo={voltaAoCampo}
       formato={isWeb ? 'tabela' : 'cards'}
     />

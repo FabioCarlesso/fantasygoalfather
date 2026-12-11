@@ -201,6 +201,80 @@ class ValidadorEscalacaoTests {
                 RegraEscalacao.CAPITAO_FORA_DO_TIME);
     }
 
+    // ---------------------------------------------------------------- reservas (#55)
+
+    @Test
+    void reservasValidasNaoEntramNoCusto() {
+        atletas.put(16L, new Candidato(16L, "Goleiro reserva", "GOL", true, StatusAtleta.PROVAVEL,
+                new BigDecimal("3.00")));
+        Resultado r = reservas(List.of(13L, 16L), true);
+
+        assertThat(r.valido()).isTrue();
+        assertThat(r.custo()).isEqualByComparingTo("60.00");
+    }
+
+    @Test
+    void reservaPodeCustarAteOTitularMaisBaratoDaPosicao() {
+        // Titulares do ATA custam C$ 5; o craque custa C$ 50.
+        Resultado r = reservas(List.of(15L), true);
+
+        assertThat(r.erros()).singleElement().satisfies(e -> {
+            assertThat(e.codigo()).isEqualTo(RegraEscalacao.RESERVA_CARO);
+            assertThat(e.vaga()).isEqualTo("ATA");
+            assertThat(e.atletaId()).isEqualTo(15L);
+            assertThat(e.mensagem()).contains("C$ 5.00");
+        });
+        // Mesmo preço do titular mais barato: vale.
+        assertThat(reservas(List.of(13L), true).valido()).isTrue();
+    }
+
+    @Test
+    void umReservaPorPosicaoSemTecnicoESemRepetirTitular() {
+        atletas.put(17L, candidato(17L, "ZAG"));
+        Resultado r = reservas(List.of(13L, 17L, 14L, 4L), true);
+
+        assertThat(r.erros()).extracting(ErroEscalacao::codigo, ErroEscalacao::atletaId).containsExactly(
+                tuple(RegraEscalacao.RESERVA_POSICAO_REPETIDA, 17L),
+                tuple(RegraEscalacao.RESERVA_TECNICO, 14L),
+                tuple(RegraEscalacao.ATLETA_REPETIDO, 4L));
+    }
+
+    @Test
+    void reservaDePosicaoQueOEsquemaNaoTem() {
+        // 3-4-3 não tem lateral.
+        atletas.put(18L, candidato(18L, "LAT"));
+        List<Long> sem = new ArrayList<>(List.of(1L, 4L, 5L, 13L, 6L, 7L, 8L, 2L, 9L, 10L, 11L, 12L));
+        atletas.put(2L, candidato(2L, "MEI"));
+        Resultado r = ValidadorEscalacao.validar(new Pedido("3-4-3", vagas(1, 0, 3, 4, 3, 1), sem, 9L,
+                List.of(18L)), atletas, CEM, false, true);
+
+        assertThat(r.erros()).extracting(ErroEscalacao::codigo).containsExactly(RegraEscalacao.RESERVA_SEM_TITULAR);
+    }
+
+    @Test
+    void reservasDesligadasNaTemporada() {
+        Resultado r = reservas(List.of(13L), false);
+
+        assertThat(r.erros()).extracting(ErroEscalacao::codigo).containsExactly(RegraEscalacao.RESERVAS_DESATIVADAS);
+        assertThat(reservas(List.of(), false).valido()).isTrue();
+    }
+
+    @Test
+    void reservaIndisponivelEhAviso() {
+        atletas.put(13L, new Candidato(13L, "Zagueiro machucado", "ZAG", true, StatusAtleta.CONTUNDIDO,
+                new BigDecimal("4.00")));
+        Resultado r = reservas(List.of(13L), true);
+
+        assertThat(r.valido()).isTrue();
+        assertThat(r.avisos()).extracting(ErroEscalacao::codigo, ErroEscalacao::atletaId)
+                .containsExactly(tuple(RegraEscalacao.ATLETA_INDISPONIVEL, 13L));
+    }
+
+    private Resultado reservas(List<Long> reservas, boolean ligadas) {
+        return ValidadorEscalacao.validar(new Pedido("4-3-3", VAGAS_433, time, 9L, reservas), atletas, CEM, false,
+                ligadas);
+    }
+
     private Resultado validar(String esquema, List<Long> ids, Long capitao) {
         return ValidadorEscalacao.validar(new Pedido(esquema, VAGAS_433, ids, capitao), atletas, CEM, false);
     }

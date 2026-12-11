@@ -80,6 +80,9 @@ class CicloTimesEscalacaoTests {
     @Autowired
     private EscalacaoRepository escalacoes;
 
+    @Autowired
+    private EscalacaoService escalacaoService;
+
     private Rodada r1;
     private Rodada r2;
     private Time timeDaAna;
@@ -208,6 +211,102 @@ class CicloTimesEscalacaoTests {
         assertThat(daRodada.getCapitaoId()).isEqualTo(meia.getId());
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM escalacao_atleta WHERE escalacao_id = ?", Integer.class,
                 daRodada.getId())).isEqualTo(1);
+    }
+
+    // ---------------------------------------------------------------- reservas (#55)
+
+    @Test
+    void consolidarPoeOReservaNoLugarDoTitularQueNaoEntrou() {
+        Atleta reserva = atleta("Reserva", "ATA", atacante.getClube());
+        pontos(reserva, r1, "6.00", "6.00");
+        // O atacante (capitão) não entrou em campo; o meia e o reserva jogaram.
+        jdbc.update("UPDATE atleta_rodada SET pontos = 0 WHERE atleta_id = ? AND rodada_id = ?", atacante.getId(),
+                r1.getId());
+        long partida = partida(r1);
+        jogou(atacante, r1, partida, "0", false);
+        jogou(meia, r1, partida, "4", true);
+        jogou(reserva, r1, partida, "6", true);
+        reservas(timeDaAna, r1, reserva);
+
+        ciclo.consolidar(r1);
+
+        // Reserva 6 + meia 4 + técnico 0; o capitão saiu, então não há bônus. Patrimônio e valor não mudam: o
+        // reserva não foi comprado.
+        assertThat(resultados()).containsExactly(
+                tuple(timeDaAna.getId(), "10.00", "101.50", "24.50"),
+                tuple(timeDoBeto.getId(), "0.00", "100.00", "0.00"));
+        assertThat(jdbc.queryForObject("SELECT substituiu_id FROM escalacao_reserva WHERE atleta_id = ?", Long.class,
+                reserva.getId())).isEqualTo(atacante.getId());
+        assertThat(escalacaoService.daRodada(timeDaAna.getUsuarioId(), timeDaAna.getId(), 1, null).reservas())
+                .singleElement().satisfies(r -> {
+                    assertThat(r.id()).isEqualTo(reserva.getId());
+                    assertThat(r.substituiu()).isEqualTo(atacante.getId());
+                });
+
+        // Corrigido: o atacante entrou (e fez 2). Consolidar de novo desfaz a troca.
+        jdbc.update("UPDATE pontuacao_atleta_rodada SET jogou = TRUE, pontos = 2 WHERE atleta_id = ?",
+                atacante.getId());
+        jdbc.update("UPDATE atleta_rodada SET pontos = 2 WHERE atleta_id = ? AND rodada_id = ?", atacante.getId(),
+                r1.getId());
+        ciclo.consolidar(r1);
+
+        // 2 + 4 + 0 + 2 × 0,5 = 7.
+        assertThat(resultados().getFirst()).isEqualTo(tuple(timeDaAna.getId(), "7.00", "101.50", "24.50"));
+        assertThat(jdbc.queryForList("SELECT substituiu_id FROM escalacao_reserva WHERE atleta_id = ?", Long.class,
+                reserva.getId())).containsExactly((Long) null);
+    }
+
+    @Test
+    void consolidarIgnoraAsReservasQuandoDesligadas() {
+        Atleta reserva = atleta("Reserva", "ATA", atacante.getClube());
+        pontos(reserva, r1, "6.00", "6.00");
+        jdbc.update("UPDATE atleta_rodada SET pontos = 0 WHERE atleta_id = ? AND rodada_id = ?", atacante.getId(),
+                r1.getId());
+        long partida = partida(r1);
+        jogou(reserva, r1, partida, "6", true);
+        reservas(timeDaAna, r1, reserva);
+        jdbc.update("UPDATE config_jogo SET reservas = FALSE");
+        try {
+            ciclo.consolidar(r1);
+        } finally {
+            jdbc.update("UPDATE config_jogo SET reservas = TRUE");
+        }
+
+        // Meia 4, atacante 0 (capitão), técnico 0: o reserva não entra.
+        assertThat(resultados().getFirst()).isEqualTo(tuple(timeDaAna.getId(), "4.00", "101.50", "24.50"));
+    }
+
+    @Test
+    void abrirRodadaCopiaAsReservas() {
+        Atleta reserva = atleta("Reserva", "ATA", atacante.getClube());
+        reservas(timeDaAna, r1, reserva);
+
+        ciclo.abrirRodada(r2);
+
+        Escalacao copia = escalacoes.findByTimeIdAndRodadaId(timeDaAna.getId(), r2.getId()).orElseThrow();
+        assertThat(jdbc.queryForList("SELECT atleta_id FROM escalacao_reserva WHERE escalacao_id = ?", Long.class,
+                copia.getId())).containsExactly(reserva.getId());
+    }
+
+    private long partida(Rodada rodada) {
+        Clube visitante = clubes.save(new Clube("Vasco", "VAS", null));
+        return jdbc.queryForObject("INSERT INTO partida (rodada_id, clube_casa_id, clube_visitante_id, status)"
+                + " VALUES (?, ?, ?, 'ENCERRADA') RETURNING id", Long.class, rodada.getId(),
+                atacante.getClube().getId(), visitante.getId());
+    }
+
+    private void jogou(Atleta atleta, Rodada rodada, long partida, String pontos, boolean jogou) {
+        jdbc.update("INSERT INTO pontuacao_atleta_rodada (rodada_id, atleta_id, partida_id, clube_id, pontos, jogou,"
+                + " parcial, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, FALSE, now())", rodada.getId(), atleta.getId(),
+                partida, atleta.getClube().getId(), new BigDecimal(pontos), jogou);
+    }
+
+    private void reservas(Time time, Rodada rodada, Atleta... reservas) {
+        Long escalacao = escalacoes.findByTimeIdAndRodadaId(time.getId(), rodada.getId()).orElseThrow().getId();
+        for (Atleta reserva : reservas) {
+            jdbc.update("INSERT INTO escalacao_reserva (escalacao_id, atleta_id) VALUES (?, ?)", escalacao,
+                    reserva.getId());
+        }
     }
 
     // ---------------------------------------------------------------- apoio

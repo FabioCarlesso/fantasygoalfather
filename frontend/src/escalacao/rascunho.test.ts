@@ -3,6 +3,7 @@ import { atletaMercado, escalacaoCom, REGRAS, TIME_COMPLETO } from '../test/jogo
 import { filtrar, type FiltrosMercado } from './filtros';
 import {
   adicionar,
+  adicionarReserva,
   alternarCapitao,
   atletaDoMercado,
   atualizar,
@@ -19,6 +20,17 @@ function ids(rascunho: { atletas: { id: number }[] }) {
 }
 
 describe('rascunho', () => {
+  it('banco: um reserva por posição, sai quem vira titular e quem o esquema não tem', () => {
+    const lat = atletaDoMercado(atletaMercado(40, 'LAT'));
+    const outroLat = atletaDoMercado(atletaMercado(41, 'LAT'));
+    const comBanco = adicionarReserva(adicionarReserva(COMPLETO, lat), outroLat);
+    expect(comBanco.reservas.map((r) => r.id)).toEqual([41]);
+    const vagas = REGRAS.esquemas.find((e) => e.codigo === '3-5-2')!.vagas;
+    expect(trocarEsquema(comBanco, '3-5-2', vagas).reservas).toEqual([]);
+    const semLat = remover(comBanco, 2);
+    expect(adicionar(semLat, outroLat).reservas).toEqual([]);
+  });
+
   it('trocar o esquema tira os excedentes de cada posição e o capitão que sobrou', () => {
     const vagas = (codigo: string) => REGRAS.esquemas.find((e) => e.codigo === codigo)!.vagas;
     const novo = trocarEsquema(COMPLETO, '3-5-2', vagas('3-5-2'));

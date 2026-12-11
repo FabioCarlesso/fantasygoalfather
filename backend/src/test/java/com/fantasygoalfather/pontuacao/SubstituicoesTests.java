@@ -1,0 +1,100 @@
+package com.fantasygoalfather.pontuacao;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fantasygoalfather.pontuacao.Substituicoes.Escalado;
+import com.fantasygoalfather.pontuacao.Substituicoes.Resultado;
+import com.fantasygoalfather.pontuacao.Substituicoes.Troca;
+import java.math.BigDecimal;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+class SubstituicoesTests {
+
+    private static Escalado jogou(long id, String posicao, String pontos) {
+        return new Escalado(id, posicao, new BigDecimal(pontos), false, true);
+    }
+
+    private static Escalado fora(long id, String posicao, String pontos) {
+        return new Escalado(id, posicao, new BigDecimal(pontos), true, false);
+    }
+
+    private static Escalado reserva(long id, String posicao, String pontos, boolean entrou) {
+        return new Escalado(id, posicao, new BigDecimal(pontos), false, entrou);
+    }
+
+    @Test
+    void reservaQueJogouEntraNoLugarDoTitularQueNaoEntrou() {
+        Resultado r = Substituicoes.aplicar(List.of(fora(1, "ATA", "0"), jogou(2, "MEI", "4")),
+                List.of(reserva(10, "ATA", "6.5", true)), 2L);
+
+        assertThat(r.pontuam()).containsOnlyKeys(10L, 2L);
+        assertThat(r.pontuam().get(10L)).isEqualByComparingTo("6.5");
+        assertThat(r.trocas()).containsExactly(new Troca(1, 10));
+        assertThat(r.capitao()).isEqualTo(2L);
+    }
+
+    @Test
+    void titularQueJogouNaoSaiMesmoComPontuacaoNegativa() {
+        Resultado r = Substituicoes.aplicar(List.of(jogou(1, "ATA", "-3")), List.of(reserva(10, "ATA", "8", true)),
+                null);
+
+        assertThat(r.pontuam()).containsOnlyKeys(1L);
+        assertThat(r.trocas()).isEmpty();
+    }
+
+    @Test
+    void reservaQueNaoJogouNaoMudaNada() {
+        Resultado r = Substituicoes.aplicar(List.of(fora(1, "ATA", "0")), List.of(reserva(10, "ATA", "0", false)),
+                null);
+
+        assertThat(r.pontuam()).containsOnlyKeys(1L);
+        assertThat(r.trocas()).isEmpty();
+    }
+
+    @Test
+    void reservaComZeroOuNegativoNaoEntraComoNoCartola() {
+        Resultado zero = Substituicoes.aplicar(List.of(fora(1, "GOL", "0")), List.of(reserva(10, "GOL", "0", true)),
+                null);
+        Resultado negativo = Substituicoes.aplicar(List.of(fora(1, "GOL", "0")),
+                List.of(reserva(10, "GOL", "-1.7", true)), null);
+
+        assertThat(zero.trocas()).isEmpty();
+        assertThat(negativo.trocas()).isEmpty();
+        assertThat(negativo.pontuam()).containsOnlyKeys(1L);
+    }
+
+    @Test
+    void titularComCartaoNoBancoSaiSeOReservaFezMais() {
+        Resultado r = Substituicoes.aplicar(List.of(fora(1, "ZAG", "-1")), List.of(reserva(10, "ZAG", "0.5", true)),
+                null);
+
+        assertThat(r.trocas()).containsExactly(new Troca(1, 10));
+    }
+
+    @Test
+    void comDoisTitularesForaOReservaEntraNoLugarDoPior() {
+        Resultado r = Substituicoes.aplicar(List.of(fora(1, "LAT", "0"), fora(2, "LAT", "-1"), jogou(3, "LAT", "2")),
+                List.of(reserva(10, "LAT", "3", true)), null);
+
+        assertThat(r.trocas()).containsExactly(new Troca(2, 10));
+        assertThat(r.pontuam()).containsOnlyKeys(1L, 3L, 10L);
+    }
+
+    @Test
+    void reservaQueSubstituiOCapitaoNaoHerdaABracadeira() {
+        Resultado r = Substituicoes.aplicar(List.of(fora(1, "ATA", "0"), jogou(2, "MEI", "4")),
+                List.of(reserva(10, "ATA", "9", true)), 1L);
+
+        assertThat(r.trocas()).containsExactly(new Troca(1, 10));
+        assertThat(r.capitao()).isNull();
+    }
+
+    @Test
+    void reservaSoSubstituiAMesmaPosicao() {
+        Resultado r = Substituicoes.aplicar(List.of(fora(1, "ATA", "0")), List.of(reserva(10, "MEI", "9", true)),
+                null);
+
+        assertThat(r.trocas()).isEmpty();
+    }
+}

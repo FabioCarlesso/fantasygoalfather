@@ -16,6 +16,8 @@ export interface Pedido {
   /** Na ordem de escalação: numa posição com gente demais, sobram os últimos. */
   atletaIds: number[];
   capitaoId: number | null;
+  /** Reservas por posição (#55); ausente = sem reservas. */
+  reservaIds?: number[];
 }
 
 /** O que o validador precisa saber de cada atleta. `preco` é nulo se ele não tem preço na rodada. */
@@ -50,6 +52,7 @@ export function validar(
   atletas: ReadonlyMap<number, Candidato>,
   patrimonio: number,
   bloquearIndisponivel: boolean,
+  reservasLigadas = true,
 ): Resultado {
   const erros: ErroEscalacao[] = [];
   const avisos: ErroEscalacao[] = [];
@@ -138,6 +141,17 @@ export function validar(
     erro('CAPITAO_TECNICO', TECNICO, capitaoId, 'O técnico não pode ser capitão');
   }
 
+  validarReservas(
+    pedido,
+    distintos,
+    escalados,
+    atletas,
+    reservasLigadas,
+    bloquearIndisponivel,
+    erros,
+    avisos,
+  );
+
   const custo = somar(escalados.map((a) => a.preco ?? 0));
   if (custo > patrimonio) {
     erro(
@@ -148,6 +162,124 @@ export function validar(
     );
   }
   return { erros, avisos, custo };
+}
+
+/** Reservas: fora do custo, até o preço do titular mais barato da posição (docs/REGRAS.md §1.1). */
+function validarReservas(
+  pedido: Pedido,
+  titulares: ReadonlySet<number>,
+  escalados: Candidato[],
+  atletas: ReadonlyMap<number, Candidato>,
+  ligadas: boolean,
+  bloquearIndisponivel: boolean,
+  erros: ErroEscalacao[],
+  avisos: ErroEscalacao[],
+): void {
+  const reservas = pedido.reservaIds ?? [];
+  if (reservas.length === 0) return;
+  const erro = (codigo: string, vaga: Posicao | null, atletaId: number | null, mensagem: string) =>
+    erros.push({ codigo, vaga, atletaId, mensagem });
+  if (!ligadas) {
+    erro('RESERVAS_DESATIVADAS', null, null, 'As reservas estão desligadas nesta temporada');
+    return;
+  }
+  const maisBarato = new Map<Posicao, number>();
+  for (const { posicao, preco } of escalados) {
+    if (preco !== null) maisBarato.set(posicao, Math.min(preco, maisBarato.get(posicao) ?? preco));
+  }
+  const vistos = new Set<number>();
+  const posicoes = new Set<Posicao>();
+  for (const id of reservas) {
+    const reserva = atletas.get(id);
+    if (!reserva) {
+      erro('ATLETA_INEXISTENTE', null, id, `Atleta ${id} não existe`);
+      continue;
+    }
+    const { apelido, posicao, temClube, status, preco } = reserva;
+    if (titulares.has(id) || vistos.has(id)) {
+      erro('ATLETA_REPETIDO', posicao, id, `${apelido} foi escalado mais de uma vez`);
+      continue;
+    }
+    vistos.add(id);
+    if (posicao === TECNICO) {
+      erro('RESERVA_TECNICO', posicao, id, 'O técnico não tem reserva');
+      continue;
+    }
+    if (posicoes.has(posicao)) {
+      erro(
+        'RESERVA_POSICAO_REPETIDA',
+        posicao,
+        id,
+        `Só cabe um reserva de ${posicao}; ${apelido} sobra`,
+      );
+      continue;
+    }
+    posicoes.add(posicao);
+    if (pedido.vagas && !pedido.vagas[posicao]) {
+      erro(
+        'RESERVA_SEM_TITULAR',
+        posicao,
+        id,
+        `O esquema ${pedido.esquema} não tem ${posicao} para ${apelido} substituir`,
+      );
+      continue;
+    }
+    if (!temClube) erro('ATLETA_SEM_CLUBE', posicao, id, `${apelido} está sem clube na Série A`);
+    if (preco === null) {
+      erro('ATLETA_SEM_PRECO', posicao, id, `${apelido} não está à venda no mercado da rodada`);
+    } else {
+      const limite = maisBarato.get(posicao);
+      if (limite !== undefined && preco > limite) {
+        erro(
+          'RESERVA_CARO',
+          posicao,
+          id,
+          `O reserva de ${posicao} pode custar até C$ ${limite.toFixed(2)}, o preço do titular mais barato da posição; ${apelido} custa C$ ${preco.toFixed(2)}`,
+        );
+      }
+    }
+    if (indisponivel(status)) {
+      const situacao = `${apelido} está ${status.toLowerCase()}`;
+      if (bloquearIndisponivel) {
+        erro('ATLETA_INDISPONIVEL', posicao, id, `${situacao} e não pode ser escalado`);
+      } else {
+        avisos.push({
+          codigo: 'ATLETA_INDISPONIVEL',
+          vaga: posicao,
+          atletaId: id,
+          mensagem: `${situacao}: pontua 0 se não jogar`,
+        });
+      }
+    }
+  }
+}
+
+/**
+ * Erro que o backend devolveria se este atleta fosse para o banco (no lugar do reserva atual da posição),
+ * ou `null` se pode.
+ */
+export function bloqueioParaReserva(
+  candidato: Candidato,
+  pedido: Pedido,
+  atletas: ReadonlyMap<number, Candidato>,
+  bloquearIndisponivel: boolean,
+  reservasLigadas: boolean,
+): ErroEscalacao | null {
+  const outras = (pedido.reservaIds ?? []).filter(
+    (id) => atletas.get(id)?.posicao !== candidato.posicao,
+  );
+  const { erros } = validar(
+    { ...pedido, reservaIds: [...outras, candidato.id] },
+    new Map(atletas).set(candidato.id, candidato),
+    Number.POSITIVE_INFINITY,
+    bloquearIndisponivel,
+    reservasLigadas,
+  );
+  return (
+    erros.find((e) => e.atletaId === candidato.id) ??
+    erros.find((e) => e.codigo === 'RESERVAS_DESATIVADAS') ??
+    null
+  );
 }
 
 /**
@@ -162,7 +294,12 @@ export function bloqueioParaEscalar(
   bloquearIndisponivel: boolean,
 ): ErroEscalacao | null {
   const { erros } = validar(
-    { ...pedido, atletaIds: [...pedido.atletaIds, candidato.id] },
+    {
+      ...pedido,
+      atletaIds: [...pedido.atletaIds, candidato.id],
+      // Quem sai do banco para o time deixa de ser reserva.
+      reservaIds: pedido.reservaIds?.filter((id) => id !== candidato.id),
+    },
     new Map(atletas).set(candidato.id, candidato),
     patrimonio,
     bloquearIndisponivel,

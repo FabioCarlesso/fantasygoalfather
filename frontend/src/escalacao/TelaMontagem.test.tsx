@@ -97,6 +97,40 @@ describe('montagem no celular', () => {
       esquema: '4-3-3',
       atletas: TIME_COMPLETO.map((a) => a.id),
       capitao: 9,
+      reservas: [],
+    });
+  }, 20_000);
+
+  it('banco de reservas: escolhe pelo mercado da posição, respeita o preço e salva junto', async () => {
+    const user = userEvent.setup();
+    const zagBarato = atletaMercado(20, 'ZAG', { apelido: 'Zagueirinho', preco: 5 });
+    const zagCaro = atletaMercado(21, 'ZAG', { apelido: 'Zagueirão', preco: 15 });
+    const fetchMock = mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(TIME_COMPLETO, 9),
+        atletas: [...TIME_COMPLETO, zagBarato, zagCaro],
+      }),
+      [`PUT ${ESCALACAO}`]: { body: escalacaoCom(TIME_COMPLETO, 9) },
+    });
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Adicionar reserva de ZAG'));
+    // Mercado da posição em modo reserva: o caro (acima do titular mais barato, C$ 8) não pode.
+    expect(await acharBotao('Pôr Zagueirão no banco')).toBeDisabled();
+    expect(card('Zagueirão')).toHaveTextContent('pode custar até C$ 8.00');
+    await user.click(botao('Pôr Zagueirinho no banco'));
+
+    await screen.findByRole('heading', { level: 1, name: 'Escalação' });
+    expect(screen.getByText('Zagueirinho')).toBeInTheDocument();
+    expect(botao('Tirar Zagueirinho do banco')).toBeInTheDocument();
+    // O reserva não entra no custo.
+    await user.click(botao('Salvar time'));
+    expect(await screen.findByText('Time salvo para a rodada 1.')).toBeInTheDocument();
+    expect(corpoDoPut(fetchMock, ESCALACAO)).toEqual({
+      esquema: '4-3-3',
+      atletas: TIME_COMPLETO.map((a) => a.id),
+      capitao: 9,
+      reservas: [20],
     });
   }, 20_000);
 

@@ -48,8 +48,14 @@ public final class ValidadorEscalacao {
      * @param vagas vagas por posição do esquema, ou {@code null} se o esquema não existe
      * @param atletaIds atletas na ordem enviada (pode ter repetidos, que viram erro)
      * @param capitaoId capitão, ou {@code null}
+     * @param reservaIds reservas, no máximo um por posição de jogador (vazio: sem reservas)
      */
-    public record Pedido(String esquema, Map<String, Integer> vagas, List<Long> atletaIds, Long capitaoId) {
+    public record Pedido(String esquema, Map<String, Integer> vagas, List<Long> atletaIds, Long capitaoId,
+            List<Long> reservaIds) {
+
+        public Pedido(String esquema, Map<String, Integer> vagas, List<Long> atletaIds, Long capitaoId) {
+            this(esquema, vagas, atletaIds, capitaoId, List.of());
+        }
     }
 
     /**
@@ -71,6 +77,15 @@ public final class ValidadorEscalacao {
 
     public static Resultado validar(Pedido pedido, Map<Long, Candidato> atletas, BigDecimal patrimonio,
             boolean bloquearIndisponivel) {
+        return validar(pedido, atletas, patrimonio, bloquearIndisponivel, true);
+    }
+
+    /**
+     * Valida titulares, capitão, custo e reservas. Os reservas não entram no custo: cada um precisa custar no
+     * máximo o preço do titular mais barato da posição (docs/REGRAS.md §1).
+     */
+    public static Resultado validar(Pedido pedido, Map<Long, Candidato> atletas, BigDecimal patrimonio,
+            boolean bloquearIndisponivel, boolean reservasLigadas) {
         List<ErroEscalacao> erros = new ArrayList<>();
         List<ErroEscalacao> avisos = new ArrayList<>();
 
@@ -127,6 +142,8 @@ public final class ValidadorEscalacao {
         }
         validarCapitao(pedido.capitaoId(), distintos, atletas, erros);
 
+        validarReservas(pedido, distintos, escalados, atletas, reservasLigadas, bloquearIndisponivel, erros, avisos);
+
         if (custo.compareTo(patrimonio) > 0) {
             erros.add(new ErroEscalacao(RegraEscalacao.PATRIMONIO_INSUFICIENTE, null, null,
                     "O time custa C$ " + custo.setScale(2, RoundingMode.HALF_UP) + " e o patrimônio é C$ "
@@ -174,6 +191,81 @@ public final class ValidadorEscalacao {
         List<String> ordem = new ArrayList<>(doEsquema.keySet());
         todas.keySet().stream().filter(p -> !doEsquema.containsKey(p)).sorted().forEach(ordem::add);
         return ordem;
+    }
+
+    private static void validarReservas(Pedido pedido, Set<Long> titulares, List<Candidato> escalados,
+            Map<Long, Candidato> atletas, boolean ligadas, boolean bloquearIndisponivel, List<ErroEscalacao> erros,
+            List<ErroEscalacao> avisos) {
+        List<Long> reservas = pedido.reservaIds() == null ? List.of() : pedido.reservaIds();
+        if (reservas.isEmpty()) {
+            return;
+        }
+        if (!ligadas) {
+            erros.add(new ErroEscalacao(RegraEscalacao.RESERVAS_DESATIVADAS, null, null,
+                    "As reservas estão desligadas nesta temporada"));
+            return;
+        }
+        Map<String, BigDecimal> maisBaratoDaPosicao = new HashMap<>();
+        for (Candidato titular : escalados) {
+            if (titular.preco() != null) {
+                maisBaratoDaPosicao.merge(titular.posicao(), titular.preco(), BigDecimal::min);
+            }
+        }
+        Set<Long> vistos = new LinkedHashSet<>();
+        Set<String> posicoes = new LinkedHashSet<>();
+        for (Long id : reservas) {
+            Candidato reserva = atletas.get(id);
+            if (reserva == null) {
+                erros.add(new ErroEscalacao(RegraEscalacao.ATLETA_INEXISTENTE, null, id, "Atleta " + id + " não existe"));
+                continue;
+            }
+            String posicao = reserva.posicao();
+            if (titulares.contains(id) || !vistos.add(id)) {
+                erros.add(new ErroEscalacao(RegraEscalacao.ATLETA_REPETIDO, posicao, id,
+                        reserva.apelido() + " foi escalado mais de uma vez"));
+                continue;
+            }
+            if (TECNICO.equals(posicao)) {
+                erros.add(new ErroEscalacao(RegraEscalacao.RESERVA_TECNICO, posicao, id, "O técnico não tem reserva"));
+                continue;
+            }
+            if (!posicoes.add(posicao)) {
+                erros.add(new ErroEscalacao(RegraEscalacao.RESERVA_POSICAO_REPETIDA, posicao, id,
+                        "Só cabe um reserva de " + posicao + "; " + reserva.apelido() + " sobra"));
+                continue;
+            }
+            if (pedido.vagas() != null && pedido.vagas().getOrDefault(posicao, 0) == 0) {
+                erros.add(new ErroEscalacao(RegraEscalacao.RESERVA_SEM_TITULAR, posicao, id,
+                        "O esquema " + pedido.esquema() + " não tem " + posicao + " para " + reserva.apelido()
+                                + " substituir"));
+                continue;
+            }
+            if (!reserva.temClube()) {
+                erros.add(new ErroEscalacao(RegraEscalacao.ATLETA_SEM_CLUBE, posicao, id,
+                        reserva.apelido() + " está sem clube na Série A"));
+            }
+            if (reserva.preco() == null) {
+                erros.add(new ErroEscalacao(RegraEscalacao.ATLETA_SEM_PRECO, posicao, id,
+                        reserva.apelido() + " não está à venda no mercado da rodada"));
+            } else {
+                BigDecimal limite = maisBaratoDaPosicao.get(posicao);
+                if (limite != null && reserva.preco().compareTo(limite) > 0) {
+                    erros.add(new ErroEscalacao(RegraEscalacao.RESERVA_CARO, posicao, id,
+                            "O reserva de " + posicao + " pode custar até C$ " + limite.setScale(2, RoundingMode.HALF_UP)
+                                    + ", o preço do titular mais barato da posição; " + reserva.apelido() + " custa C$ "
+                                    + reserva.preco().setScale(2, RoundingMode.HALF_UP)));
+                }
+            }
+            if (indisponivel(reserva.status())) {
+                if (bloquearIndisponivel) {
+                    erros.add(new ErroEscalacao(RegraEscalacao.ATLETA_INDISPONIVEL, posicao, id,
+                            reserva.apelido() + " está " + reserva.status().name().toLowerCase(Locale.ROOT)
+                                    + " e não pode ser escalado"));
+                } else {
+                    avisos.add(avisoIndisponivel(id, reserva.apelido(), posicao, reserva.status()));
+                }
+            }
+        }
     }
 
     private static void validarCapitao(Long capitaoId, Set<Long> escalados, Map<Long, Candidato> atletas,
