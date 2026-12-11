@@ -40,7 +40,7 @@ Fontes: `data/cartola/2026/api/atletas/pontuados/*.json` e `api/time/id/*`.
 **Ainda em aberto, a definir pelo grupo:**
 - Minutos mínimos para ganhar SG.
 - O que acontece com jogo adiado. No Cartola, o atleta não pontua e o preço não muda.
-- Reserva de luxo: fica fora do MVP.
+- Reservas por posição: entram no lançamento se o grupo aprovar (#55, docs/REGRAS.md §1.1). Reserva de luxo: #33.
 
 Todas as regras ficam em tabela (`regra_scout`, `config_liga`), não no código.
 

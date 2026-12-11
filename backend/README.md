@@ -229,6 +229,7 @@ Pacote `escalacao` (migration `V12__escalacao.sql`):
 | `time` | Um por usuário (`usuario_id` único), de uma temporada para a outra. `nome` único sem diferenciar maiúsculas, `escudo` livre (URL ou identificador) |
 | `escalacao` | Uma por time × rodada: `esquema_id`, `capitao_id` e `copiada` (repetida automaticamente da rodada anterior) |
 | `escalacao_atleta` | Atletas da escalação com o `preco_compra` |
+| `escalacao_reserva` | Reservas por posição (#55), fora do custo; `substituiu_id` = titular em cujo lugar o reserva entrou, gravado na consolidação |
 | `time_rodada` | Resultado consolidado do time na rodada: `pontos`, `patrimonio` (depois da rodada) e `valor_time` |
 
 - **Patrimônio:** para escalar na rodada N vale o `time_rodada.patrimonio` da última rodada consolidada da
@@ -238,7 +239,7 @@ Pacote `escalacao` (migration `V12__escalacao.sql`):
   sem preços ainda, os da última rodada que tem, como no `GET /api/mercado`). Como no Cartola, manter um atleta
   equivale a vender e recomprar pelo preço atual: todo salvamento grava o preço atual de todos os atletas, e o
   custo (Σ preços atuais) não pode passar do patrimônio.
-- **Salvar** (`PUT /api/times/meu/escalacao`, `{"esquema": "4-3-3", "atletas": [ids], "capitao": id}`): sempre
+- **Salvar** (`PUT /api/times/meu/escalacao`, `{"esquema": "4-3-3", "atletas": [ids], "capitao": id, "reservas": [ids]}`, `reservas` opcional): sempre
   na rodada atual e só com o mercado aberto (`MercadoService.mercadoAberto`: status `ABERTO` e antes do
   fechamento gravado ou calculado, pelo relógio injetável). Fechado: **423** com `codigo` `MERCADO_FECHADO`.
   Regras violadas: **422** com **todos** os erros de uma vez em `erros`:
@@ -262,19 +263,26 @@ Pacote `escalacao` (migration `V12__escalacao.sql`):
   | `CAPITAO_FORA_DO_TIME` | Capitão não está entre os escalados | posição e atleta |
   | `CAPITAO_TECNICO` | Técnico como capitão | `TEC` e atleta |
   | `ATLETA_INDISPONIVEL` | Contundido, suspenso ou nulo: erro só com `bloquear_indisponivel`; senão vai em `avisos` | posição e atleta |
+  | `RESERVAS_DESATIVADAS` | Reservas enviadas com `config_jogo.reservas` desligado | — |
+  | `RESERVA_TECNICO` | Técnico não tem reserva | `TEC` e atleta |
+  | `RESERVA_POSICAO_REPETIDA` | Mais de um reserva na posição | posição e atleta |
+  | `RESERVA_SEM_TITULAR` | Reserva de posição que o esquema não tem | posição e atleta |
+  | `RESERVA_CARO` | Reserva mais caro que o titular mais barato da posição | posição e atleta |
 
   Outros: `TIME_INEXISTENTE` (404, o usuário ainda não criou o time), `NOME_EM_USO` (409) e
   `ESCALACAO_OCULTA` (403). Corpo malformado (sem `esquema` ou `atletas`) é 400.
 - **Resposta da escalação** (`GET` e `PUT`): `temporada`, `rodada`, `statusRodada`, `mercadoAberto`, `time`,
   `esquema`, `capitaoId`, `copiada`, `patrimonio` (antes da rodada), `custo`, `saldo`, `pontos` (do time, depois
-  da consolidação), `atletas` (posição, clube, status, `precoCompra`, `pontos` na rodada, `capitao`) e `avisos`
-  (atletas indisponíveis). Sem escalação na rodada: `esquema` nulo e `atletas` vazio.
+  da consolidação), `atletas` (posição, clube, status, `precoCompra`, `pontos` na rodada, `capitao`), `avisos`
+  (atletas indisponíveis) e `reservas` (posição, clube, status, `preco`, `pontos` e `substituiu`). Sem escalação na rodada: `esquema` nulo e `atletas` vazio.
 - **Escalação dos outros** (`GET /api/times/{id}/rodadas/{numero}`): a própria sempre; a de outro time só quando
   o mercado daquela rodada já fechou (403 `ESCALACAO_OCULTA` antes).
 - **Ciclo da rodada** (`CicloTimesEscalacao`, chamado pelo ciclo da #18; os dois métodos são idempotentes):
   - `consolidar(rodada)`: depois dos pontos finais em `atleta_rodada.pontos`, grava `time_rodada` de **todos** os
     times. `pontos` = Σ dos escalados + bônus do capitão (`CalculadoraPontuacao.pontosTime`; atleta sem pontos
-    vale 0). `patrimonio` = patrimônio antes da rodada + Σ (preço na rodada seguinte − preço de compra); atleta
+    vale 0), depois das reservas (`Substituicoes`, docs/REGRAS.md §1.1): o reserva entra no lugar do titular da
+    posição que não entrou em campo (`pontuacao_atleta_rodada.jogou`) se jogou e fez mais pontos; o capitão
+    substituído não dá bônus. As parciais (#25) aplicam a mesma regra ao vivo. `patrimonio` = patrimônio antes da rodada + Σ (preço na rodada seguinte − preço de compra); atleta
     sem preço na rodada seguinte não varia, então rode **depois** da valorização (#23), ou rode de novo depois
     dela. `valor_time` = Σ dos preços depois da valorização. Quem não escalou fica com 0 ponto e o patrimônio de
     antes. Rodar de novo (ex.: scouts corrigidos) regrava os valores sem acumular a valorização.

@@ -29,6 +29,8 @@ export interface Regras {
     partidaForaDaJanela: 'INVALIDA' | 'VALIDA';
     bloquearIndisponivel: boolean;
     amarelosParaSuspensao: number;
+    /** Reservas por posição ligadas na temporada (#55). */
+    reservas: boolean;
     valorizacao: {
       k: number;
       limiar: number;

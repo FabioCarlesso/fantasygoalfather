@@ -23,6 +23,7 @@ export const REGRAS: Regras = {
     partidaForaDaJanela: 'INVALIDA',
     bloquearIndisponivel: false,
     amarelosParaSuspensao: 3,
+    reservas: true,
     valorizacao: {
       k: 0.22,
       limiar: 0.52,
@@ -136,6 +137,7 @@ export const SEM_ESCALACAO: Escalacao = {
   pontos: null,
   atletas: [],
   avisos: [],
+  reservas: [],
 };
 
 export function escalacaoCom(

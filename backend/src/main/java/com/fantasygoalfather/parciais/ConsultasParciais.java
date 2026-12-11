@@ -95,24 +95,33 @@ class ConsultasParciais {
                 rs.getBoolean("jogou"), rs.getBoolean("fora_da_janela")));
     }
 
-    /** Atleta escalado por um time. */
-    record Escalado(long timeId, String esquema, Long capitaoId, AtletaCatalogo atleta) {
+    /** Atleta escalado por um time; {@code reserva}: está no banco de reservas (#55). */
+    record Escalado(long timeId, String esquema, Long capitaoId, AtletaCatalogo atleta, boolean reserva) {
     }
 
-    /** Atletas escalados na rodada, por time, na ordem das posições. Só use com o mercado da rodada fechado. */
+    /**
+     * Atletas escalados na rodada, por time: os titulares na ordem das posições e depois os reservas (só se as
+     * reservas estão ligadas na temporada). Só use com o mercado da rodada fechado.
+     */
     Map<Long, List<Escalado>> escalados(Long rodadaId) {
         Map<Long, List<Escalado>> porTime = new HashMap<>();
-        jdbc.query("SELECT e.time_id, es.codigo AS esquema, e.capitao_id, " + ATLETA + """
+        jdbc.query("SELECT e.time_id, es.codigo AS esquema, e.capitao_id, ea.reserva, " + ATLETA + """
                 FROM escalacao e
                 JOIN esquema es ON es.id = e.esquema_id
-                JOIN escalacao_atleta ea ON ea.escalacao_id = e.id
+                JOIN (SELECT escalacao_id, atleta_id, FALSE AS reserva FROM escalacao_atleta
+                      UNION ALL
+                      SELECT er.escalacao_id, er.atleta_id, TRUE FROM escalacao_reserva er
+                      JOIN escalacao e2 ON e2.id = er.escalacao_id
+                      JOIN rodada r2 ON r2.id = e2.rodada_id
+                      JOIN config_jogo cj ON cj.temporada_id = r2.temporada_id AND cj.reservas) ea
+                    ON ea.escalacao_id = e.id
                 JOIN atleta a ON a.id = ea.atleta_id
                 """ + ATLETA_JOINS + """
                 WHERE e.rodada_id = :rodada
-                ORDER BY p.id, a.apelido, a.id
+                ORDER BY ea.reserva, p.id, a.apelido, a.id
                 """, new MapSqlParameterSource("rodada", rodadaId), rs -> {
             Escalado e = new Escalado(rs.getLong("time_id"), rs.getString("esquema"),
-                    rs.getObject("capitao_id", Long.class), atleta(rs));
+                    rs.getObject("capitao_id", Long.class), atleta(rs), rs.getBoolean("reserva"));
             porTime.computeIfAbsent(e.timeId(), t -> new ArrayList<>()).add(e);
         });
         return porTime;

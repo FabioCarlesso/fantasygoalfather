@@ -54,8 +54,12 @@ export interface TimeParcial {
   pontos: number;
   /** Atletas com o resultado da rodada já definido. */
   jogaram: number;
-  /** Vazio se o time não escalou. */
+  /** Titulares; vazio se o time não escalou. */
   atletas: AtletaParcial[];
+  /** Banco de reservas (#55). */
+  reservas: AtletaParcial[];
+  /** Reservas que já entraram no lugar de titulares. */
+  substituicoes: { saiu: number; entrou: number }[];
 }
 
 export interface Parciais {

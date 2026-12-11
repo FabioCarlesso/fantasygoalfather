@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { Posicao } from '../api/regras';
 import { REGRAS, TIME_COMPLETO } from '../test/jogo';
 import { atletaDoMercado, candidato } from './rascunho';
-import { bloqueioParaEscalar, validar, type Candidato, type Pedido } from './validador';
+import {
+  bloqueioParaEscalar,
+  bloqueioParaReserva,
+  validar,
+  type Candidato,
+  type Pedido,
+} from './validador';
 
 const VAGAS = REGRAS.esquemas.find((e) => e.codigo === '4-3-3')!.vagas;
 const ATLETAS = new Map(TIME_COMPLETO.map((a) => [a.id, candidato(atletaDoMercado(a))]));
@@ -143,5 +149,46 @@ describe('bloqueioParaEscalar', () => {
     ['sem clube', novo(20, 'ATA', { temClube: false }), 'ATLETA_SEM_CLUBE'],
   ])('%s: o mesmo erro que a validação daria', (_, atleta, codigo) => {
     expect(bloqueioParaEscalar(atleta, semAtaque, ATLETAS, 100, true)?.codigo).toBe(codigo);
+  });
+});
+
+describe('reservas (#55)', () => {
+  it('mesmas regras e mensagens do backend', () => {
+    const caro = novo(30, 'ATA', { preco: 9 });
+    const zag = novo(31, 'ZAG');
+    const zag2 = novo(32, 'ZAG');
+    const tec = novo(33, 'TEC');
+    expect(
+      erros({ reservaIds: [caro.id, zag.id, zag2.id, tec.id, 4] }, com(caro, zag, zag2, tec)),
+    ).toEqual([
+      [
+        'RESERVA_CARO',
+        'ATA',
+        30,
+        'O reserva de ATA pode custar até C$ 8.00, o preço do titular mais barato da posição; Novo 30 custa C$ 9.00',
+      ],
+      ['RESERVA_POSICAO_REPETIDA', 'ZAG', 32, 'Só cabe um reserva de ZAG; Novo 32 sobra'],
+      ['RESERVA_TECNICO', 'TEC', 33, 'O técnico não tem reserva'],
+      ['ATLETA_REPETIDO', 'ZAG', 4, 'ZAG 4 foi escalado mais de uma vez'],
+    ]);
+  });
+
+  it('reservas não entram no custo e podem ser desligadas', () => {
+    const zag = novo(31, 'ZAG');
+    const pedido = { ...PEDIDO, reservaIds: [zag.id] };
+    expect(validar(pedido, com(zag), 100, false).custo).toBe(96);
+    expect(validar(pedido, com(zag), 100, false, false).erros.map((e) => e.codigo)).toEqual([
+      'RESERVAS_DESATIVADAS',
+    ]);
+  });
+
+  it('o bloqueio do banco troca o reserva da mesma posição', () => {
+    const zag = novo(31, 'ZAG');
+    const outro = novo(32, 'ZAG');
+    const pedido = { ...PEDIDO, reservaIds: [zag.id] };
+    expect(bloqueioParaReserva(outro, pedido, com(zag, outro), false, true)).toBeNull();
+    expect(bloqueioParaReserva(novo(33, 'TEC'), pedido, com(zag), false, true)?.codigo).toBe(
+      'RESERVA_TECNICO',
+    );
   });
 });

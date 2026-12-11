@@ -31,6 +31,19 @@ export interface AtletaEscalado {
   capitao: boolean;
 }
 
+/** Reserva por posição (#55): fora do custo; `substituiu` é o titular em cujo lugar entrou (após a consolidação). */
+export interface ReservaEscalada {
+  id: number;
+  apelido: string;
+  posicao: Posicao;
+  clube: Clube | null;
+  status: StatusAtleta;
+  fotoUrl: string | null;
+  preco: number | null;
+  pontos: number | null;
+  substituiu: number | null;
+}
+
 /** Escalação de um time numa rodada. Sem escalação: `esquema` nulo e `atletas` vazio. */
 export interface Escalacao {
   temporada: number;
@@ -48,6 +61,7 @@ export interface Escalacao {
   pontos: number | null;
   atletas: AtletaEscalado[];
   avisos: ErroEscalacao[];
+  reservas: ReservaEscalada[];
 }
 
 /** O participante ainda não criou o time? */
@@ -87,6 +101,8 @@ export interface EscalacaoPedido {
   esquema: string;
   atletas: number[];
   capitao: number | null;
+  /** Até um reserva por posição de jogador. */
+  reservas: number[];
 }
 
 /** Salva a escalação da rodada atual (422 com `erros` se viola regras; 423 com o mercado fechado). */

@@ -35,11 +35,22 @@ public final class EscalacaoDtos {
      * @param esquema código do esquema (ex.: 4-3-3), como em {@code GET /api/regras}
      * @param atletas IDs dos 11 jogadores e do técnico
      * @param capitao ID do capitão (um dos jogadores, não o técnico)
+     * @param reservas IDs dos reservas, até um por posição de jogador (opcional)
      */
     public record SalvarEscalacaoRequest(
             @NotBlank String esquema,
             @NotNull @Size(max = 30) List<@NotNull Long> atletas,
-            Long capitao) {
+            Long capitao,
+            @Size(max = 10) List<@NotNull Long> reservas) {
+
+        public SalvarEscalacaoRequest(String esquema, List<Long> atletas, Long capitao) {
+            this(esquema, atletas, capitao, null);
+        }
+
+        /** Reservas pedidos, sem nulo. */
+        public List<Long> reservasOuVazio() {
+            return reservas == null ? List.of() : reservas;
+        }
     }
 
     /**
@@ -67,11 +78,22 @@ public final class EscalacaoDtos {
      * @param saldo patrimônio − custo
      * @param pontos pontos do time na rodada, depois da consolidação (nulo antes)
      * @param avisos atletas indisponíveis escalados (não impedem salvar)
+     * @param reservas reservas por posição, fora do custo; {@code substituiu} preenchido depois da consolidação
      */
     public record EscalacaoDto(Integer temporada, Integer rodada, StatusRodada statusRodada, boolean mercadoAberto,
             TimeResumoDto time, String esquema, Long capitaoId, boolean copiada, OffsetDateTime atualizadaEm,
             BigDecimal patrimonio, BigDecimal custo, BigDecimal saldo, BigDecimal pontos,
-            List<AtletaEscaladoDto> atletas, List<ErroEscalacao> avisos) {
+            List<AtletaEscaladoDto> atletas, List<ErroEscalacao> avisos, List<ReservaDto> reservas) {
+    }
+
+    /**
+     * Reserva escalado.
+     *
+     * @param preco preço no mercado da rodada (nulo se não tem)
+     * @param substituiu titular em cujo lugar entrou, depois da consolidação (nulo: não entrou)
+     */
+    public record ReservaDto(Long id, String apelido, String posicao, ClubeDto clube, StatusAtleta status,
+            String fotoUrl, BigDecimal preco, BigDecimal pontos, Long substituiu) {
     }
 
     /** Atleta escalado: preço pago e, depois da consolidação, os pontos na rodada. */

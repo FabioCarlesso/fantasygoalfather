@@ -3,6 +3,7 @@ package com.fantasygoalfather.escalacao;
 import com.fantasygoalfather.catalogo.CatalogoDtos.ClubeDto;
 import com.fantasygoalfather.catalogo.StatusAtleta;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.AtletaEscaladoDto;
+import com.fantasygoalfather.escalacao.EscalacaoDtos.ReservaDto;
 import java.math.BigDecimal;
 import java.sql.Types;
 import java.util.Collection;
@@ -94,9 +95,75 @@ class ConsultasEscalacao {
                 });
     }
 
-    /** Atleta escalado na rodada, para a consolidação. */
+    /** Reservas da escalação, na ordem das posições, com o preço e os pontos na rodada. */
+    List<ReservaDto> reservas(Long escalacaoId, Long rodadaId) {
+        return jdbc.query("""
+                SELECT a.id, a.apelido, a.foto_url, a.status, p.codigo AS posicao, ar.preco, ar.pontos,
+                       er.substituiu_id, c.id AS clube_id, c.nome AS clube_nome, c.abreviacao AS clube_abreviacao,
+                       c.escudo_url AS clube_escudo
+                FROM escalacao_reserva er
+                JOIN atleta a ON a.id = er.atleta_id
+                JOIN posicao p ON p.id = a.posicao_id
+                LEFT JOIN clube c ON c.id = a.clube_id
+                LEFT JOIN atleta_rodada ar ON ar.atleta_id = a.id AND ar.rodada_id = :rodada
+                WHERE er.escalacao_id = :escalacao
+                ORDER BY p.id, a.apelido, a.id
+                """, new MapSqlParameterSource("escalacao", escalacaoId).addValue("rodada", rodadaId),
+                (rs, n) -> {
+                    Long clubeId = rs.getObject("clube_id", Long.class);
+                    ClubeDto clube = clubeId == null ? null : new ClubeDto(clubeId, rs.getString("clube_nome"),
+                            rs.getString("clube_abreviacao"), rs.getString("clube_escudo"));
+                    return new ReservaDto(rs.getLong("id"), rs.getString("apelido"), rs.getString("posicao"), clube,
+                            StatusAtleta.valueOf(rs.getString("status")), rs.getString("foto_url"),
+                            rs.getBigDecimal("preco"), rs.getBigDecimal("pontos"),
+                            rs.getObject("substituiu_id", Long.class));
+                });
+    }
+
+    /**
+     * Atleta escalado na rodada, para a consolidação.
+     *
+     * @param posicao código da posição
+     * @param jogou entrou em campo numa partida que vale ({@code pontuacao_atleta_rodada.jogou})
+     */
     record LinhaConsolidacao(Long timeId, Long capitaoId, Long atletaId, BigDecimal precoCompra, BigDecimal pontos,
-            BigDecimal precoProxima) {
+            BigDecimal precoProxima, String posicao, boolean jogou) {
+    }
+
+    /** Reserva escalado na rodada, para a consolidação. */
+    record ReservaConsolidacao(Long escalacaoId, Long timeId, Long atletaId, String posicao, BigDecimal pontos,
+            boolean jogou) {
+    }
+
+    /** Reservas de todas as escalações da rodada, na ordem das posições. */
+    List<ReservaConsolidacao> reservasConsolidacao(Long rodadaId) {
+        return jdbc.query("""
+                SELECT e.id AS escalacao_id, e.time_id, er.atleta_id, p.codigo AS posicao, ar.pontos,
+                       COALESCE(pa.jogou, FALSE) AS jogou
+                FROM escalacao e
+                JOIN escalacao_reserva er ON er.escalacao_id = e.id
+                JOIN atleta a ON a.id = er.atleta_id
+                JOIN posicao p ON p.id = a.posicao_id
+                LEFT JOIN atleta_rodada ar ON ar.atleta_id = er.atleta_id AND ar.rodada_id = :rodada
+                LEFT JOIN pontuacao_atleta_rodada pa ON pa.atleta_id = er.atleta_id AND pa.rodada_id = :rodada
+                WHERE e.rodada_id = :rodada
+                ORDER BY e.time_id, p.id, er.atleta_id
+                """, new MapSqlParameterSource("rodada", rodadaId),
+                (rs, n) -> new ReservaConsolidacao(rs.getLong("escalacao_id"), rs.getLong("time_id"),
+                        rs.getLong("atleta_id"), rs.getString("posicao"), rs.getBigDecimal("pontos"),
+                        rs.getBoolean("jogou")));
+    }
+
+    /** Grava quem cada reserva substituiu na rodada (regrava tudo: idempotente). */
+    void gravarSubstituicoes(Long rodadaId, Map<Long, Map<Long, Long>> porEscalacao) {
+        jdbc.update("""
+                UPDATE escalacao_reserva er SET substituiu_id = NULL
+                FROM escalacao e WHERE e.id = er.escalacao_id AND e.rodada_id = :rodada AND er.substituiu_id IS NOT NULL
+                """, new MapSqlParameterSource("rodada", rodadaId));
+        porEscalacao.forEach((escalacao, trocas) -> trocas.forEach((reserva, titular) -> jdbc.update(
+                "UPDATE escalacao_reserva SET substituiu_id = :titular WHERE escalacao_id = :escalacao AND atleta_id = :reserva",
+                new MapSqlParameterSource("titular", titular).addValue("escalacao", escalacao)
+                        .addValue("reserva", reserva))));
     }
 
     /**
@@ -105,9 +172,13 @@ class ConsultasEscalacao {
      */
     List<LinhaConsolidacao> linhasConsolidacao(Long rodadaId, Long proximaRodadaId) {
         return jdbc.query("""
-                SELECT e.time_id, e.capitao_id, ea.atleta_id, ea.preco_compra, ar.pontos, prox.preco AS preco_proxima
+                SELECT e.time_id, e.capitao_id, ea.atleta_id, ea.preco_compra, ar.pontos, prox.preco AS preco_proxima,
+                       p.codigo AS posicao, COALESCE(pa.jogou, FALSE) AS jogou
                 FROM escalacao e
                 JOIN escalacao_atleta ea ON ea.escalacao_id = e.id
+                JOIN atleta a ON a.id = ea.atleta_id
+                JOIN posicao p ON p.id = a.posicao_id
+                LEFT JOIN pontuacao_atleta_rodada pa ON pa.atleta_id = ea.atleta_id AND pa.rodada_id = :rodada
                 LEFT JOIN atleta_rodada ar ON ar.atleta_id = ea.atleta_id AND ar.rodada_id = :rodada
                 LEFT JOIN atleta_rodada prox ON prox.atleta_id = ea.atleta_id AND prox.rodada_id = :proxima
                 WHERE e.rodada_id = :rodada
@@ -116,7 +187,7 @@ class ConsultasEscalacao {
                 Types.BIGINT),
                 (rs, n) -> new LinhaConsolidacao(rs.getLong("time_id"), rs.getObject("capitao_id", Long.class),
                         rs.getLong("atleta_id"), rs.getBigDecimal("preco_compra"), rs.getBigDecimal("pontos"),
-                        rs.getBigDecimal("preco_proxima")));
+                        rs.getBigDecimal("preco_proxima"), rs.getString("posicao"), rs.getBoolean("jogou")));
     }
 
     /** Preço de compra das escalações da rodada = preço do mercado dela (sem preço, fica como está). */

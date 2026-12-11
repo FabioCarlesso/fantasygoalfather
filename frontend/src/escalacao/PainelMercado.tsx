@@ -19,6 +19,8 @@ interface PainelMercadoProps {
   posicao: Posicao | null;
   onPosicao: (posicao: Posicao | null) => void;
   onEscalar: (atleta: AtletaMercado) => void;
+  /** Escolhendo o reserva da posição (#55): o botão põe no banco. */
+  modoReserva?: boolean;
   /** Veio de uma vaga do campo e volta para ela ao escalar. */
   voltaAoCampo: boolean;
   /** Tabela na web, ao lado do campo; cards no celular. */
@@ -42,10 +44,12 @@ export function PainelMercado({
   posicao,
   onPosicao,
   onEscalar,
+  modoReserva = false,
   voltaAoCampo,
   formato,
 }: PainelMercadoProps) {
-  const { aberto, vagas, escalados, saldo, esquema, atletas: consulta } = montagem;
+  const { aberto, vagas, escalados, reservas, saldo, esquema, atletas: consulta } = montagem;
+  const reservaAtual = modoReserva ? reservas.find((r) => r.posicao === posicao) : undefined;
   const [busca, setBusca] = useState('');
   const [ordem, setOrdem] = useState<Ordem>('preco');
   const [clube, setClube] = useState('');
@@ -152,9 +156,11 @@ export function PainelMercado({
       <p className="text-xs text-text-muted">
         {!aberto
           ? 'Mercado fechado: não dá para mudar o time agora.'
-          : voltaAoCampo && posicao
-            ? `Escolha um ${posicao} para o espaço vazio: você volta ao campo ao escalar.`
-            : 'Toque em + para escalar.'}
+          : modoReserva && posicao
+            ? `Escolha o reserva de ${posicao}: até o preço do titular mais barato da posição.${reservaAtual ? ` Hoje: ${reservaAtual.apelido}.` : ''}`
+            : voltaAoCampo && posicao
+              ? `Escolha um ${posicao} para o espaço vazio: você volta ao campo ao escalar.`
+              : 'Toque em + para escalar.'}
       </p>
 
       {consulta.isError && !atletas ? (
@@ -176,8 +182,15 @@ export function PainelMercado({
           atletas={lista}
           formato={formato}
           item={(atleta) => {
-            const dentro = escalados.some((a) => a.id === atleta.id);
-            const bloqueio = aberto && !dentro ? montagem.bloqueio(atleta) : null;
+            const dentro = modoReserva
+              ? reservas.some((r) => r.id === atleta.id)
+              : escalados.some((a) => a.id === atleta.id);
+            const bloqueio =
+              !aberto || dentro
+                ? null
+                : modoReserva
+                  ? montagem.bloqueioReserva(atleta)
+                  : montagem.bloqueio(atleta);
             return {
               dentro,
               motivo: bloqueio && {
@@ -189,7 +202,14 @@ export function PainelMercado({
                   atleta={atleta}
                   dentro={dentro}
                   bloqueado={bloqueio !== null}
-                  onClick={() => (dentro ? montagem.remover(atleta.id) : onEscalar(atleta))}
+                  reserva={modoReserva}
+                  onClick={() =>
+                    dentro
+                      ? modoReserva
+                        ? montagem.removerReserva(atleta.id)
+                        : montagem.remover(atleta.id)
+                      : onEscalar(atleta)
+                  }
                 />
               ),
             };
@@ -284,15 +304,22 @@ interface BotaoAtletaProps {
   atleta: AtletaMercado;
   dentro: boolean;
   bloqueado: boolean;
+  /** Põe no banco (ou tira dele) em vez de escalar. */
+  reserva?: boolean;
   onClick: () => void;
 }
 
-function BotaoAtleta({ atleta, dentro, bloqueado, onClick }: BotaoAtletaProps) {
+function BotaoAtleta({ atleta, dentro, bloqueado, reserva = false, onClick }: BotaoAtletaProps) {
   const Icone = dentro ? Minus : Plus;
+  const acao = reserva
+    ? dentro
+      ? `Tirar ${atleta.apelido} do banco`
+      : `Pôr ${atleta.apelido} no banco`
+    : `${dentro ? 'Tirar' : 'Escalar'} ${atleta.apelido}`;
   return (
     <button
       type="button"
-      aria-label={`${dentro ? 'Tirar' : 'Escalar'} ${atleta.apelido}`}
+      aria-label={acao}
       aria-describedby={`motivo-${atleta.id}`}
       disabled={bloqueado}
       className={`flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50 ${

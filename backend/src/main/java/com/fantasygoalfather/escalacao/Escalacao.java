@@ -52,6 +52,11 @@ public class Escalacao {
     @CollectionTable(name = "escalacao_atleta", joinColumns = @JoinColumn(name = "escalacao_id"))
     private List<EscalacaoAtleta> atletas = new ArrayList<>();
 
+    /** Reservas por posição (#55): fora do custo e do patrimônio. */
+    @ElementCollection
+    @CollectionTable(name = "escalacao_reserva", joinColumns = @JoinColumn(name = "escalacao_id"))
+    private List<EscalacaoReserva> reservas = new ArrayList<>();
+
     protected Escalacao() {
     }
 
@@ -60,9 +65,17 @@ public class Escalacao {
         this.rodada = rodada;
     }
 
-    /** Troca esquema, capitão e atletas. */
+    /** Troca esquema, capitão e atletas, sem reservas. */
     public void definir(Esquema esquema, Long capitaoId, List<EscalacaoAtleta> atletas, boolean copiada,
             OffsetDateTime quando) {
+        definir(esquema, capitaoId, atletas, List.of(), copiada, quando);
+    }
+
+    /** Troca esquema, capitão, atletas e reservas. */
+    public void definir(Esquema esquema, Long capitaoId, List<EscalacaoAtleta> atletas, List<Long> reservas,
+            boolean copiada, OffsetDateTime quando) {
+        this.reservas.clear();
+        reservas.forEach(id -> this.reservas.add(new EscalacaoReserva(id)));
         this.esquema = esquema;
         this.capitaoId = capitaoId;
         this.atletas.clear();
@@ -101,5 +114,9 @@ public class Escalacao {
 
     public List<EscalacaoAtleta> getAtletas() {
         return atletas;
+    }
+
+    public List<EscalacaoReserva> getReservas() {
+        return reservas;
     }
 }

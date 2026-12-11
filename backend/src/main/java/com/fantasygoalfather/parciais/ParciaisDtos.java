@@ -62,10 +62,16 @@ public final class ParciaisDtos {
      *
      * @param pontos parciais, ou os finais se a rodada foi consolidada
      * @param jogaram atletas com o jogo já terminado e apurado (entrando em campo ou não)
-     * @param atletas vazio se o time não escalou
+     * @param atletas titulares; vazio se o time não escalou
+     * @param reservas reservas por posição (#55)
+     * @param substituicoes reservas que entraram no lugar de titulares até agora
      */
     public record TimeParcialDto(Long id, String nome, String esquema, BigDecimal pontos, int jogaram,
-            List<AtletaParcialDto> atletas) {
+            List<AtletaParcialDto> atletas, List<AtletaParcialDto> reservas, List<SubstituicaoDto> substituicoes) {
+    }
+
+    /** O titular {@code saiu} deu lugar ao reserva {@code entrou}. */
+    public record SubstituicaoDto(Long saiu, Long entrou) {
     }
 
     /**
