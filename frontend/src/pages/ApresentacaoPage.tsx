@@ -99,7 +99,9 @@ export function ApresentacaoPage() {
       <header className="flex w-full max-w-3xl items-center justify-between gap-3">
         <Link to="/sobre" className="flex items-center gap-2" aria-label="Goalfather">
           <Logo className="size-9" />
-          <span className="font-display text-2xl tracking-wide text-primary">Goalfather</span>
+          <span className="hidden font-display text-2xl tracking-wide text-primary sm:inline">
+            Goalfather
+          </span>
         </Link>
         <div className="flex items-center gap-1">
           <ThemeToggle />
