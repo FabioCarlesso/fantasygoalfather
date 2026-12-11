@@ -88,14 +88,41 @@ Entram na soma todos os jogadores do clube que pontuaram na partida, inclusive q
 
 | Regra | Valor | Status |
 |---|---|---|
-| Fórmula | `variação = k × (pontos − limiar × preço)`, limitada a ±X, com preço mínimo | 🗳️ |
+| Fórmula | Para quem jogou: `variação = k × (pontos − referência)`, limitada a ±X, com preço mínimo. Nas 3 primeiras rodadas, `referência = limiar × preço`; depois, entra a média móvel do atleta (abaixo) | 🗳️ |
 | Capitão na valorização | Não conta (só os pontos do atleta) | ✅ |
-| Atleta que não jogou | Preço não muda | ✅ |
+| Atleta que não jogou | Preço não muda (inclui quem só levou cartão no banco e quem teve a partida invalidada) | ✅ |
+| Técnico | Valoriza como os jogadores, pela pontuação dele | 🗳️ |
 | Preço inicial | Preço final de 2026 (com média e jogos) para quem continua; para os novos, a faixa da posição: GOL C$ 5,11 · LAT C$ 4,35 · ZAG C$ 4,27 · MEI C$ 3,27 · ATA C$ 3,12 · TEC C$ 8,72, com média 0. A faixa é o percentil 25 do preço final de 2026 da posição entre os atletas que jogaram; configurável por temporada | 🗳️ |
 
 Com os preços finais de 2026, um time de atletas de preço mediano custa de C$ 57,60 a C$ 61,14 conforme o esquema (todos os atletas do arquivo), até C$ 68,00 entre os que jogaram e até C$ 80,66 entre os prováveis: sempre dentro das C$ 100,00. Um time do top 10% custa de C$ 104 a C$ 119, então não dá para escalar só os mais caros.
 
-`k`, `limiar` e `X` serão calibrados com dados históricos (#23) e trazidos ao grupo antes da rodada 1.
+### Parâmetros da valorização
+
+Proposta 🗳️, calibrada com as temporadas 2023–2026 do Cartola ([VALORIZACAO.md](VALORIZACAO.md)). Configuráveis por temporada, sem deploy.
+
+| Parâmetro | Valor | O que faz |
+|---|---|---|
+| `k` | 0,22 | Cartoletas por ponto acima (ou abaixo) da referência |
+| `limiar` | 0,52 | Pontos por cartoleta do preço para o preço não mudar: quem custa C$ 10,00 precisa de 5,2 pontos |
+| `rodadasIniciais` | 3 | Até esta rodada (N), a referência é só `limiar × preço` |
+| `janelaMedia` | 3 | Jogos da média móvel (M) |
+| `pesoMedia` | 0,5 | Peso da média móvel na referência (w) |
+| `variacaoMaxima` | C$ 4,50 | Limite da variação numa rodada, para cima e para baixo (X) |
+| `precoMinimo` | C$ 1,00 | Piso: uma queda para nele. Quem já começa abaixo dele não sobe por causa do piso, mas também não cai mais |
+
+**Referência (os pontos que deixam o preço parado):**
+
+- Rodadas 1 a N: `referência = limiar × preço`.
+- Depois da rodada N: `referência = w × média móvel + (1 − w) × limiar × preço`.
+
+**Média móvel:** a média dos pontos do atleta (sem o bônus de capitão) nos últimos **M jogos** que ele fez **nesta temporada, antes da rodada** que está sendo consolidada. Só conta rodada em que ele jogou: ficar de fora não baixa nem renova a média. Pontos negativos entram como são.
+
+- **Atleta novo ou com menos de M jogos:** cada jogo que falta entra como `limiar × preço`. Quem ainda não jogou em 2027 é avaliado só pelo preço.
+- **Média do Cartola 2026:** aparece no mercado da rodada 1, mas não entra na conta: o preço inicial (o final de 2026) já a reflete.
+
+**Exemplo** (rodada 10, preço C$ 10,00, jogos anteriores de 6, 9 e 3 pontos, 8 pontos na rodada): média móvel 6,0; referência 0,5 × 6,0 + 0,5 × 5,2 = 5,6; variação 0,22 × (8 − 5,6) = **+0,53**; preço novo C$ 10,53.
+
+**Arredondamento:** a variação é limitada a ±X e arredondada a 2 casas (meio centavo para longe do zero); a variação mostrada é sempre preço novo − preço antigo. **Correção de scouts:** os preços da rodada seguinte são refeitos a partir da rodada corrigida.
 
 ## 6. Ligas e premiações
 
@@ -120,5 +147,6 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 - [ ] Premiação mensal: sim ou não
 - [ ] Mata-mata: sim ou não, e formato
 - [ ] Critérios de desempate
+- [ ] Valorização: fórmula e parâmetros da seção 5
 - [x] Atleta indisponível: pode escalar; se não jogar, pontua 0
 - [x] Suspensão: contada pelo sistema pelos cartões (vermelho ou 3 amarelos), decidido em 10/12/2026 (substitui a decisão de 09/12/2026 de usar a API-Football)
