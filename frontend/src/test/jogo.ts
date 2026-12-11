@@ -23,6 +23,15 @@ export const REGRAS: Regras = {
     partidaForaDaJanela: 'INVALIDA',
     bloquearIndisponivel: false,
     amarelosParaSuspensao: 3,
+    valorizacao: {
+      k: 0.22,
+      limiar: 0.52,
+      rodadasIniciais: 3,
+      janelaMedia: 3,
+      pesoMedia: 0.5,
+      variacaoMaxima: 4.5,
+      precoMinimo: 1,
+    },
   },
   scouts: [],
   esquemas: Object.entries(ESQUEMAS).map(([codigo, [LAT, ZAG, MEI, ATA]]) => ({

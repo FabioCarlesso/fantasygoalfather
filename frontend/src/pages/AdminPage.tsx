@@ -4,6 +4,7 @@ import {
   ChevronRight,
   HeartPulse,
   ScrollText,
+  Trophy,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -28,6 +29,12 @@ const ITENS: { para: string; icone: LucideIcon; titulo: string; texto: string }[
     icone: Users,
     titulo: 'Participantes',
     texto: 'Cadastrar, liberar o acesso e desativar contas',
+  },
+  {
+    para: '/liga/gestao',
+    icone: Trophy,
+    titulo: 'Liga',
+    texto: 'Criar a liga, gerar o convite e gerenciar os membros',
   },
   {
     para: '/admin/saude',
