@@ -53,6 +53,11 @@ As variáveis `VITE_*` são embutidas no bundle no momento do build. Não coloqu
 - Telas: `/login` (usuário e senha; Google só se o backend tiver), `/ativar?token=` (criar senha pelo
   link do ADMIN), `/conta` (dados e troca de senha) e `/admin/usuarios` (participantes, com "copiar
   link" e "enviar no WhatsApp").
+- Painel do ADMIN (#22), em `src/pages/admin/` e `src/api/admin.ts`: `/admin` (menu), `/admin/rodada`
+  (mercado, apuração, consolidação), `/admin/partidas/:id` (resultado e grade de scouts),
+  `/admin/atletas` (status), `/admin/saude` e `/admin/auditoria`.
+- `src/components/DialogoConfirmacao.tsx`: confirmação de ações destrutivas (não use
+  `window.confirm`).
 - `src/components/UserMenu.tsx`: foto/iniciais e nome (link para `/conta`) e botão Sair.
 - O `apiFetch` aceita `json` (corpo JSON) e o `ApiError` traz o `detail` do Problem Details em
   `detalhe`; `mensagemDeErro(erro, padrao)` escolhe a mensagem para o usuário.
@@ -70,7 +75,7 @@ frontend/
 └── src/
     ├── main.tsx            # fontes (@fontsource), CSS global e render
     ├── App.tsx             # QueryClientProvider + RouterProvider
-    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /conta, /admin, /admin/usuarios e 404
+    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /conta, /admin e subrotas (RequireAdmin) e 404
     ├── index.css           # Tailwind + mapeamento dos tokens (@theme)
     ├── styles/tokens.css   # GERADO, não edite (veja abaixo)
     ├── api/                # cliente HTTP (apiFetch, getHealth, conta, usuarios) e QueryClient

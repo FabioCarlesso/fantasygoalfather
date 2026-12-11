@@ -76,6 +76,11 @@ public final class MercadoDtos {
     public record AtualizarStatusRequest(@NotNull StatusAtleta status) {
     }
 
+    /** Atleta na tela de status do ADMIN. */
+    public record AtletaStatusDto(Long id, String nome, String apelido, String posicao, ClubeDto clube,
+            StatusAtleta status, OrigemStatus statusOrigem) {
+    }
+
     public record StatusAtletaDto(Long id, String apelido, StatusAtleta status, OrigemStatus statusOrigem) {
     }
 }

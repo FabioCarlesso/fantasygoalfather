@@ -90,7 +90,9 @@ public class IngestaoScoutsService {
         /** Erro da API ou da gravação (detalhe em {@code mensagem}). */
         FALHOU,
         /** Outra ingestão já estava rodando. */
-        IGNORADA
+        IGNORADA,
+        /** O ADMIN deu a partida como pronta só com dados manuais: a API não é usada. */
+        MANUAL
     }
 
     /**
@@ -218,6 +220,18 @@ public class IngestaoScoutsService {
                 new Orcamento(0));
     }
 
+    /** Reconverte os scouts de uma partida a partir do cache bruto, sem nenhuma requisição. */
+    public ResultadoPartida reprocessarPartida(long partidaId) {
+        if (!emExecucao.tryLock()) {
+            return ResultadoPartida.de(partidaId, Situacao.IGNORADA, "Já existe uma ingestão de scouts em andamento");
+        }
+        try {
+            return processar(partidaId, Modo.SO_CACHE, Prioridade.BACKFILL, new Orcamento(0));
+        } finally {
+            emExecucao.unlock();
+        }
+    }
+
     /**
      * Backfill da temporada configurada: partidas encerradas ainda não ingeridas (ou com confirmação/GC
      * pendente), da mais antiga para a mais nova, com prioridade BACKFILL, até gastar {@code orcamento}
@@ -332,6 +346,10 @@ public class IngestaoScoutsService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Partida " + partidaId + " não encontrada"));
         if (partida.idExterno() == null) {
             return ResultadoPartida.de(partidaId, Situacao.FALHOU, "Partida sem mapeamento na API-Football");
+        }
+        if (partida.scoutsManuais()) {
+            return ResultadoPartida.de(partidaId, Situacao.MANUAL,
+                    "Partida pronta só com scouts manuais: devolva-a ao automático para usar a API");
         }
         int usadasAntes = orcamento.usadas();
         try {

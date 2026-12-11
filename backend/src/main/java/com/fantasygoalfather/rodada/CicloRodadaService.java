@@ -9,9 +9,9 @@ import com.fantasygoalfather.catalogo.Temporada;
 import com.fantasygoalfather.ingestao.CotaEsgotadaException;
 import com.fantasygoalfather.ingestao.QuotaGuard.Prioridade;
 import com.fantasygoalfather.ingestao.SincronizacaoService;
-import com.fantasygoalfather.ingestao.scouts.IngestaoScoutsService;
 import com.fantasygoalfather.ingestao.scouts.IngestaoScoutsService.ResultadoPartida;
 import com.fantasygoalfather.ingestao.scouts.IngestaoScoutsService.Situacao;
+import com.fantasygoalfather.ingestao.scouts.IngestaoScoutsService;
 import com.fantasygoalfather.mercado.StatusAtletaService;
 import com.fantasygoalfather.observabilidade.AlertasUnicos;
 import com.fantasygoalfather.rodada.ApuracaoService.Janela;
@@ -27,6 +27,7 @@ import com.fantasygoalfather.rodada.CicloRepositorio.Marcos;
 import com.fantasygoalfather.rodada.CicloRepositorio.PartidaCiclo;
 import com.fantasygoalfather.rodada.CicloRepositorio.RodadaInfo;
 import com.fantasygoalfather.shared.RecursoNaoEncontradoException;
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -37,8 +38,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 import net.javacrumbs.shedlock.core.ClockProvider;
 import net.javacrumbs.shedlock.core.LockConfiguration;
-import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import net.javacrumbs.shedlock.core.LockingTaskExecutor.TaskResult;
+import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -63,7 +64,7 @@ import org.springframework.web.server.ResponseStatusException;
  *   scouts (as de fora da janela não travam): pontos finais, {@code atleta_rodada.pontos}, suspensões por cartões,
  *   {@link CicloTimes#consolidar} e o status.</li>
  *   <li><b>Abertura da seguinte</b>: preços em {@code atleta_rodada} (mesmo preço, média e jogos atualizados),
- *   {@link ValorizacaoPrecos#valorizar}, status de suspensão, {@link CicloTimes#abrirRodada}, contundidos.</li>
+ *   {@link ValorizacaoPrecos#valorizar}, fim dos status manuais da rodada anterior, status de suspensão, {@link CicloTimes#abrirRodada}, contundidos.</li>
  * </ol>
  *
  * <h2>Execução única e retomada</h2>
@@ -98,12 +99,13 @@ public class CicloRodadaService {
     private final TransactionTemplate transacao;
     private final Clock relogio;
     private final CicloProperties props;
+    private final EntityManager entidades;
 
     CicloRodadaService(CicloRepositorio repositorio, ApuracaoService apuracao, SuspensaoService suspensao,
             SincronizacaoService sincronizacao, IngestaoScoutsService ingestao, StatusAtletaService statusAtletas,
             RodadaRepository rodadas, CatalogoService catalogo, ObjectProvider<CicloTimes> times,
             ObjectProvider<ValorizacaoPrecos> valorizacoes, AlertasUnicos alertas, LockingTaskExecutor travas,
-            PlatformTransactionManager transacoes, Clock relogio, CicloProperties props) {
+            PlatformTransactionManager transacoes, Clock relogio, CicloProperties props, EntityManager entidades) {
         this.repositorio = repositorio;
         this.apuracao = apuracao;
         this.suspensao = suspensao;
@@ -119,6 +121,7 @@ public class CicloRodadaService {
         this.transacao = new TransactionTemplate(transacoes);
         this.relogio = relogio;
         this.props = props;
+        this.entidades = entidades;
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -280,6 +283,129 @@ public class CicloRodadaService {
         });
     }
 
+    /**
+     * Recalcula a rodada depois de uma correção do ADMIN, sob a trava do ciclo. Idempotente.
+     * <ul>
+     *   <li><b>EM_APURACAO</b>: reconverte os scouts guardados e apura de novo.</li>
+     *   <li><b>CONSOLIDADA</b>: só a última, enquanto o mercado da seguinte está aberto (senão 409). Numa transação
+     *   só: pontos, {@code atleta_rodada.pontos}, suspensões, média, jogos e preços da seguinte, status de
+     *   suspensão, preço de compra das escalações já salvas na seguinte e os times. A rodada continua
+     *   CONSOLIDADA.</li>
+     * </ul>
+     *
+     * @param partidaId reconverter só os scouts desta partida; nulo: os da rodada inteira
+     */
+    public ResumoCicloDto reprocessar(Integer ano, int numero, Long partidaId) {
+        return comTrava(() -> {
+            Temporada temporada = temporada(ano);
+            RodadaInfo rodada = repositorio.rodada(temporada.getId(), numero).orElseThrow(
+                    () -> new RecursoNaoEncontradoException("Rodada " + numero + " de " + temporada.getAno()
+                            + " não encontrada"));
+            return reprocessarSemTrava(rodada, partidaId);
+        });
+    }
+
+    /** {@link #reprocessar(Integer, int, Long)} a rodada da partida, reconvertendo só os scouts dela. */
+    public ResumoCicloDto reprocessarPartida(long partidaId) {
+        return comTrava(() -> reprocessarSemTrava(rodadaDaPartida(partidaId), partidaId));
+    }
+
+    /**
+     * Confere se a partida ainda pode ser corrigida: a rodada dela não foi consolidada ou é a última consolidada,
+     * com o mercado da seguinte aberto (dá para reprocessar).
+     *
+     * @throws TransicaoInvalidaException se a correção não teria mais efeito
+     */
+    void exigirPartidaEditavel(long partidaId) {
+        RodadaInfo rodada = rodadaDaPartida(partidaId);
+        if (rodada.status() == StatusRodada.CONSOLIDADA) {
+            impedimento(rodada, relogio.instant()).ifPresent(motivo -> {
+                throw new TransicaoInvalidaException(motivo);
+            });
+        }
+    }
+
+    private RodadaInfo rodadaDaPartida(long partidaId) {
+        return repositorio.rodadaDaPartida(partidaId).orElseThrow(
+                () -> new RecursoNaoEncontradoException("Partida " + partidaId + " não encontrada"));
+    }
+
+    /** Por que a rodada não pode ser reprocessada; vazio se pode. */
+    private Optional<String> impedimento(RodadaInfo rodada, Instant agora) {
+        return switch (rodada.status()) {
+            case EM_APURACAO -> Optional.empty();
+            case ABERTO, FECHADO -> Optional.of("A rodada " + rodada.numero() + " ainda não está em apuração ("
+                    + rodada.status() + ")");
+            case CONSOLIDADA -> repositorio.rodada(rodada.temporadaId(), rodada.numero() + 1)
+                    .filter(proxima -> proxima.status() != StatusRodada.ABERTO
+                            || !apuracao.fechamento(proxima).map(agora::isBefore).orElse(true))
+                    .map(proxima -> "A rodada " + rodada.numero() + " já foi consolidada e o mercado da rodada "
+                            + proxima.numero() + " não está mais aberto: não dá mais para corrigi-la");
+        };
+    }
+
+    private ResumoCicloDto reprocessarSemTrava(RodadaInfo rodada, Long partidaId) {
+        Instant agora = relogio.instant();
+        impedimento(rodada, agora).ifPresent(motivo -> {
+            throw new TransicaoInvalidaException(motivo);
+        });
+        List<String> acoes = new ArrayList<>();
+        boolean ocupada = partidaId != null
+                ? ingestao.reprocessarPartida(partidaId).situacao() == Situacao.IGNORADA
+                : ingestao.reprocessarRodada(rodada.ano(), rodada.numero()).situacao() == Situacao.IGNORADA;
+        if (ocupada) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Já existe uma ingestão de scouts em andamento; tente de novo em instantes");
+        }
+        List<String> pendencias = List.of();
+        if (rodada.status() == StatusRodada.EM_APURACAO) {
+            pendencias = apurar(rodada, agora, acoes).pendencias();
+        } else {
+            reprocessarConsolidada(rodada, agora, acoes);
+        }
+        log.info("Rodada {} de {} reprocessada pelo ADMIN", rodada.numero(), rodada.ano());
+        return new ResumoCicloDto("EXECUTADO", rodada.ano(), rodada.numero(), rodada.status(), List.copyOf(acoes),
+                pendencias);
+    }
+
+    private void reprocessarConsolidada(RodadaInfo rodada, Instant agora, List<String> acoes) {
+        Optional<RodadaInfo> seguinte = repositorio.rodada(rodada.temporadaId(), rodada.numero() + 1);
+        // Abertura da seguinte interrompida no meio: termina antes, para recalcular em cima dela.
+        seguinte.ifPresent(s -> abrirSePendente(s, agora, acoes));
+        List<LinhaPontuacao> linhas = apuracao.calcular(rodada, repositorio.partidas(rodada.id()),
+                apuracao.janela(rodada));
+        int amarelos = apuracao.config(rodada.temporadaId()).getAmarelosParaSuspensao();
+        Integer liberados = transacao.execute(s -> {
+            repositorio.travarEscalacoes();
+            repositorio.substituirPontuacao(rodada.id(), linhas, false, agora);
+            repositorio.gravarPontosNoMercado(rodada.id());
+            repositorio.marcar(rodada.id(), Marco.ULTIMA_APURACAO, agora);
+            int deixaramDeEstarSuspensos = 0;
+            Rodada entidade = entidade(rodada.id());
+            if (seguinte.isPresent()) {
+                RodadaInfo proxima = seguinte.get();
+                int suspensos = suspensao.recalcular(rodada, proxima, amarelos, agora);
+                int precos = repositorio.criarPrecos(rodada, proxima);
+                repositorio.desfazerValorizacao(rodada.id(), proxima.id());
+                Rodada entidadeProxima = entidade(proxima.id());
+                valorizacoes.orderedStream().forEach(v -> v.valorizar(entidade, entidadeProxima));
+                // O resto lê por SQL: grava antes o que a valorização tiver mudado pelo JPA.
+                entidades.flush();
+                deixaramDeEstarSuspensos = suspensao.aplicarStatus(proxima.id());
+                int compras = repositorio.atualizarPrecosDeCompra(proxima.id());
+                acoes.add("Rodada " + proxima.numero() + ": " + precos + " preços, " + suspensos + " suspensões e "
+                        + compras + " preços de compra recalculados");
+            }
+            times.orderedStream().forEach(t -> t.consolidar(entidade));
+            return deixaramDeEstarSuspensos;
+        });
+        acoes.add("Rodada " + rodada.numero() + ": reprocessada (" + linhas.size() + " atletas)");
+        if (seguinte.isPresent() && liberados != null && liberados > 0) {
+            // Quem deixou de estar suspenso pode estar contundido.
+            atualizarContundidos(seguinte.get());
+        }
+    }
+
     /** Estado do ciclo da rodada (padrão: a atual). {@code detalhado}: partidas e pendências (ADMIN). */
     public CicloDto estado(Integer ano, Integer numero, boolean detalhado) {
         Instant agora = relogio.instant();
@@ -295,7 +421,9 @@ public class CicloRodadaService {
         List<PartidaCiclo> partidas = repositorio.partidas(rodada.id());
         Janela janela = apuracao.janela(rodada);
         List<PartidaCicloDto> detalhes = partidas.stream().map(p -> new PartidaCicloDto(p.id(), p.dataHora(),
-                p.status(), apuracao.prontidao(p, janela).name(), p.participacoes(), p.definitiva())).toList();
+                p.status(), p.casa(), p.visitante(), p.placarCasa(), p.placarVisitante(),
+                apuracao.prontidao(p, janela).name(), p.participacoes(), p.definitiva(), p.resultadoManual(),
+                p.scoutsManuais())).toList();
         ResumoPartidasDto resumo = new ResumoPartidasDto(partidas.size(),
                 (int) partidas.stream().filter(p -> p.status() == StatusPartida.ENCERRADA).count(),
                 (int) detalhes.stream().filter(d -> Prontidao.PRONTA.name().equals(d.situacao())).count(),
@@ -308,7 +436,8 @@ public class CicloRodadaService {
                 new MarcosDto(m.abertaEm(), m.fechadaEm(), m.apuracaoIniciadaEm(), m.ultimaApuracaoEm(),
                         m.consolidadaEm()),
                 resumo, repositorio.contarPontuacoes(rodada.id()), transicoes,
-                detalhado ? detalhes : null, detalhado ? pendencias(partidas, janela) : null);
+                detalhado ? detalhes : null, detalhado ? pendencias(partidas, janela) : null,
+                detalhado ? impedimento(rodada, agora).isEmpty() : null);
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -419,7 +548,7 @@ public class CicloRodadaService {
     }
 
     private boolean precisaConferirStatus(List<PartidaCiclo> partidas, Janela janela, Instant agora) {
-        return partidas.stream().anyMatch(p -> janela.contem(p)
+        return partidas.stream().anyMatch(p -> janela.contem(p) && !p.resultadoManual()
                 && (p.status() == StatusPartida.AGENDADA || p.status() == StatusPartida.EM_ANDAMENTO)
                 && !agora.isBefore(p.dataHora().plus(props.conferirStatusApos())));
     }
@@ -429,7 +558,8 @@ public class CicloRodadaService {
         for (PartidaCiclo p : partidas) {
             Prontidao prontidao = apuracao.prontidao(p, janela);
             if (prontidao == Prontidao.NAO_ENCERRADA || prontidao == Prontidao.AGUARDANDO_SCOUTS) {
-                pendencias.add("Partida " + p.id() + " (" + p.dataHora() + "): " + prontidao);
+                pendencias.add("Partida " + p.id() + " (" + p.casa() + " x " + p.visitante() + ", " + p.dataHora()
+                        + "): " + prontidao);
             }
         }
         return pendencias;
@@ -512,6 +642,7 @@ public class CicloRodadaService {
             Rodada anterior = entidade(consolidada.id());
             Rodada seguinte = entidade(atual.id());
             valorizacoes.orderedStream().forEach(v -> v.valorizar(anterior, seguinte));
+            statusAtletas.devolverManuais(atual.id());
             suspensao.aplicarStatus(atual.id());
             return linhas;
         });
@@ -522,13 +653,18 @@ public class CicloRodadaService {
         });
         log.info("Rodada {}: mercado aberto ({} preços)", atual.numero(), precos);
         acoes.add("Rodada " + atual.numero() + ": mercado aberto (" + precos + " preços)");
-        try {
-            statusAtletas.atualizarContundidos(entidade(atual.id()));
-        } catch (RuntimeException e) {
-            log.warn("Contundidos da rodada {} não atualizados: {}", atual.numero(), e.getMessage());
-        }
+        atualizarContundidos(atual);
         // Suspenso prevalece sobre contundido (o atleta não joga de qualquer jeito, e a suspensão é certa).
         transacao.executeWithoutResult(s -> suspensao.aplicarStatus(atual.id()));
+    }
+
+    /** Contundidos da rodada ({@code /injuries}); uma falha não trava o ciclo. */
+    private void atualizarContundidos(RodadaInfo rodada) {
+        try {
+            statusAtletas.atualizarContundidos(entidade(rodada.id()));
+        } catch (RuntimeException e) {
+            log.warn("Contundidos da rodada {} não atualizados: {}", rodada.numero(), e.getMessage());
+        }
     }
 
     private void alertarAtraso(RodadaInfo rodada, Apuracao resultado, Instant agora) {

@@ -4,6 +4,11 @@ import { RequireAuth } from './auth/RequireAuth';
 import { AppShell } from './components/AppShell';
 import { PublicLayout } from './components/PublicLayout';
 import { UserMenu } from './components/UserMenu';
+import { AtletasAdminPage } from './pages/admin/AtletasAdminPage';
+import { AuditoriaAdminPage } from './pages/admin/AuditoriaAdminPage';
+import { PartidaAdminPage } from './pages/admin/PartidaAdminPage';
+import { RodadaAdminPage } from './pages/admin/RodadaAdminPage';
+import { SaudeAdminPage } from './pages/admin/SaudeAdminPage';
 import { AdminPage } from './pages/AdminPage';
 import { AtivarPage } from './pages/AtivarPage';
 import { ContaPage } from './pages/ContaPage';
@@ -44,6 +49,11 @@ export const routes: RouteObject[] = [
             children: [
               { path: 'admin', element: <AdminPage /> },
               { path: 'admin/usuarios', element: <UsuariosAdminPage /> },
+              { path: 'admin/rodada', element: <RodadaAdminPage /> },
+              { path: 'admin/partidas/:id', element: <PartidaAdminPage /> },
+              { path: 'admin/atletas', element: <AtletasAdminPage /> },
+              { path: 'admin/saude', element: <SaudeAdminPage /> },
+              { path: 'admin/auditoria', element: <AuditoriaAdminPage /> },
             ],
           },
           { path: '*', element: <NotFoundPage /> },

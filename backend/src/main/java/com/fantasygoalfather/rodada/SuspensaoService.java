@@ -22,8 +22,9 @@ import org.springframework.stereotype.Service;
  *   gera suspensão automática, fica com o ADMIN).</li>
  * </ul>
  * O status do atleta ({@code SUSPENSO}, origem {@code AUTOMATICO}) é aplicado na abertura da rodada em que ele
- * cumpre a suspensão e volta a {@code PROVAVEL} na abertura da seguinte. Status {@code MANUAL} do ADMIN nunca é
- * alterado.
+ * cumpre a suspensão e volta a {@code PROVAVEL} na abertura da seguinte. Status {@code MANUAL} do ADMIN vale só na
+ * rodada em que foi dado: aqui nunca é alterado, mas o ciclo o devolve ao automático na abertura da seguinte, antes
+ * de aplicar as suspensões (então o suspenso aparece mesmo se o ADMIN tinha corrigido o status antes).
  */
 @Service
 class SuspensaoService {
@@ -95,11 +96,23 @@ class SuspensaoService {
     }
 
     /**
+     * Refaz as suspensões geradas na rodada {@code consolidada} (reprocessamento): apaga as de antes e calcula de
+     * novo com os cartões corrigidos. Não muda o status dos atletas ({@link #aplicarStatus}).
+     */
+    int recalcular(RodadaInfo consolidada, RodadaInfo proxima, int amarelosParaSuspensao, Instant agora) {
+        jdbc.update("DELETE FROM suspensao_atleta WHERE rodada_origem_id = :consolidada",
+                new MapSqlParameterSource("consolidada", consolidada.id()));
+        return calcular(consolidada, proxima, amarelosParaSuspensao, agora);
+    }
+
+    /**
      * Status dos atletas para o mercado da {@code rodada} (a que está abrindo): suspensos nela viram
      * {@code SUSPENSO}; suspensos automáticos que já cumpriram voltam a {@code PROVAVEL}. Só origem
      * {@code AUTOMATICO}. Idempotente.
+     *
+     * @return quantos deixaram de estar suspensos
      */
-    void aplicarStatus(long rodadaId) {
+    int aplicarStatus(long rodadaId) {
         MapSqlParameterSource p = new MapSqlParameterSource("rodada", rodadaId);
         int liberados = jdbc.update("""
                 UPDATE atleta a SET status = 'PROVAVEL'
@@ -114,5 +127,6 @@ class SuspensaoService {
         if (liberados + suspensos > 0) {
             log.info("Status de suspensão aplicado: {} suspensos, {} liberados", suspensos, liberados);
         }
+        return liberados;
     }
 }
