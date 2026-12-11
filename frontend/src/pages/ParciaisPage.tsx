@@ -49,8 +49,10 @@ function MeuTime({ parciais }: { parciais: Parciais }) {
             {[
               `${meuTime.jogaram} de ${meuTime.atletas.length} jogaram`,
               capitao &&
-                regras &&
-                `Capitão ${capitao.apelido} ×${regras.config.multiplicadorCapitao.toLocaleString('pt-BR')}`,
+                ((meuTime.substituicoes ?? []).some((t) => t.saiu === capitao.id)
+                  ? `Capitão ${capitao.apelido} saiu: sem bônus`
+                  : regras &&
+                    `Capitão ${capitao.apelido} ×${regras.config.multiplicadorCapitao.toLocaleString('pt-BR')}`),
               posicao && `${posicao}º na rodada`,
             ]
               .filter(Boolean)

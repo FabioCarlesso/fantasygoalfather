@@ -132,6 +132,22 @@ const buscas = (fetchMock: ReturnType<typeof mockLogado>) =>
 afterEach(() => vi.useRealTimers());
 
 describe('ParciaisPage', () => {
+  it('o capitão substituído aparece sem bônus', async () => {
+    mockViewport(360);
+    const capitaoSaiu: Parciais = {
+      ...PARCIAIS,
+      meuTime: {
+        ...PARCIAIS.meuTime!,
+        reservas: [atleta({ id: 30, apelido: 'Banco', capitao: false, scouts: [] })],
+        substituicoes: [{ saiu: 1, entrou: 30 }],
+      },
+    };
+    mockLogado('USER', rotas(capitaoSaiu));
+    renderRoute('/parciais');
+
+    expect(await screen.findByText(/Capitão Craque saiu: sem bônus/)).toBeInTheDocument();
+  });
+
   it('mostra o banco e quem entrou no lugar de quem', async () => {
     mockViewport(360);
     const comBanco: Parciais = {
@@ -157,6 +173,7 @@ describe('ParciaisPage', () => {
     const banco = await screen.findByRole('region', { name: 'Banco de reservas' });
     expect(banco).toHaveTextContent('Banco entrou no lugar de Lento');
     expect(within(banco).getByText('Banco')).toBeInTheDocument();
+    expect(screen.getByText(/2 de 3 jogaram/)).toBeInTheDocument();
   });
 
   it('no celular os scouts abrem ao tocar, com o capitão multiplicado', async () => {
