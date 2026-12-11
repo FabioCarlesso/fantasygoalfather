@@ -133,3 +133,9 @@ python3 -m unittest discover -s scripts
 
 Treino: 2023, 2024 e 2025; teste: 2026 (`--treino` e `--teste` mudam). Se a busca escolher valores diferentes dos
 propostos (`ESCOLHIDOS`, iguais aos da migration `V13`), o script avisa. `--dados` e `--relatorio` como no script acima.
+
+# Temporada simulada
+
+`simular_temporada.py` gera SQL que monta, na temporada atual, rodadas simuladas com os dados do Cartola 2026
+(mercado, escalação, scouts e consolidação, sem a API-Football) e o SQL que desfaz tudo. Passo a passo e travas:
+[docs/SIMULACAO.md](../docs/SIMULACAO.md).
