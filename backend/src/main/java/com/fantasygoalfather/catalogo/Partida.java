@@ -47,6 +47,10 @@ public class Partida {
     @Column(nullable = false, length = 20)
     private StatusPartida status;
 
+    /** Status, placar, data e rodada definidos pelo ADMIN: a sincronização não altera a partida. */
+    @Column(name = "resultado_manual", nullable = false)
+    private boolean resultadoManual;
+
     protected Partida() {
     }
 
@@ -67,6 +71,10 @@ public class Partida {
         this.status = status;
         this.placarCasa = placarCasa;
         this.placarVisitante = placarVisitante;
+    }
+
+    public boolean isResultadoManual() {
+        return resultadoManual;
     }
 
     public Long getId() {

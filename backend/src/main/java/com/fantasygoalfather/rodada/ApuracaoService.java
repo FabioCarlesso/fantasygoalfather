@@ -115,9 +115,13 @@ class ApuracaoService {
     /**
      * Os scouts de uma partida encerrada estão prontos: convertidos, sem gol contra pendente e com atletas (ou a
      * busca já é definitiva e a API não tem estatísticas). Com {@code app.ciclo.aguardar-confirmacao}, só depois
-     * da busca definitiva. Partida sem ID na API-Football: basta ter scouts lançados pelo ADMIN.
+     * da busca definitiva. Partida sem ID na API-Football: basta ter scouts lançados pelo ADMIN. Partida que o ADMIN
+     * deu como pronta com dados manuais: sempre (API fora do ar).
      */
     boolean scoutsProntos(PartidaCiclo p) {
+        if (p.scoutsManuais()) {
+            return true;
+        }
         if (!p.mapeada()) {
             return p.participacoes() > 0;
         }

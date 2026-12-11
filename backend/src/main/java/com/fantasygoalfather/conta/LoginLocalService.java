@@ -137,13 +137,13 @@ public class LoginLocalService {
                 : usuarios.travarPorLogin(Identificacao.login(identificador));
     }
 
-    private static String novoToken() {
+    public static String novoToken() {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    static String hash(String token) {
+    public static String hash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

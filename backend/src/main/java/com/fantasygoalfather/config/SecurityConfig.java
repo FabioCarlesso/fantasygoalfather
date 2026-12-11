@@ -1,5 +1,7 @@
 package com.fantasygoalfather.config;
 
+import com.fantasygoalfather.admin.Auditoria;
+import com.fantasygoalfather.admin.AuditoriaFilter;
 import com.fantasygoalfather.conta.ContaOidcUserService;
 import com.fantasygoalfather.conta.SessaoUsuarioFilter;
 import com.fantasygoalfather.conta.UsuarioRepository;
@@ -30,6 +32,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -58,13 +61,15 @@ public class SecurityConfig {
             ObjectProvider<ClientRegistrationRepository> google,
             UsuarioRepository usuarios,
             CsrfTokenRepository csrfTokens,
-            SecurityContextRepository contextos)
+            SecurityContextRepository contextos,
+            Auditoria auditoria)
             throws Exception {
         http
                 .securityContext(c -> c.securityContextRepository(contextos))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokens)
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+                .addFilterBefore(new AuditoriaFilter(auditoria), CsrfFilter.class)
                 .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class)
                 .addFilterBefore(new SessaoUsuarioFilter(usuarios), AuthorizationFilter.class)
                 .httpBasic(AbstractHttpConfigurer::disable)

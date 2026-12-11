@@ -1,40 +1,140 @@
-import { Shirt, Store, Trophy } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronRight, Crown } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { destaquesQuery, minhasLigasQuery, rankingQuery, type Liga } from '../api/ligas';
+import { EstadoSessao } from '../auth/RequireAuth';
+import { Card } from '../components/Card';
 import { HealthBadge } from '../components/HealthBadge';
 import { PageHeader } from '../components/PageHeader';
+import { PrazoMercado } from '../components/PrazoMercado';
+import { SemLiga } from '../components/SemLiga';
+import { formatarPontos } from '../lib/formato';
 
-const ATALHOS = [
-  { to: '/mercado', label: 'Mercado', texto: 'Compre e venda jogadores', Icon: Store },
-  { to: '/escalacao', label: 'Escalação', texto: 'Monte o time da rodada', Icon: Shirt },
-  { to: '/liga', label: 'Liga', texto: 'Classificação e parciais', Icon: Trophy },
-];
+function Numero({
+  rotulo,
+  valor,
+  children,
+}: {
+  rotulo: string;
+  valor: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card as="div">
+      <p className="text-xs text-text-muted">{rotulo}</p>
+      <p className="font-display text-2xl tabular-nums">{valor}</p>
+      <p className="text-xs break-words text-text-muted">{children}</p>
+    </Card>
+  );
+}
 
-export function HomePage() {
+/** Última pontuação, posição, mito da rodada e top 3 da liga. */
+function ResumoLiga({ liga }: { liga: Liga }) {
+  const ranking = useQuery(rankingQuery(liga.id));
+  const destaques = useQuery(destaquesQuery(liga.id));
+
+  if (ranking.isPending) return <EstadoSessao />;
+  if (ranking.isError) return <EstadoSessao erro onRetry={() => void ranking.refetch()} />;
+
+  const { linhas, rodada, temporada } = ranking.data;
+  const minha = linhas.find((l) => l.eu);
+  const mito = destaques.data?.mito;
+
   return (
     <>
-      <PageHeader title="Bem-vindo ao Goalfather">
-        O fantasy do Brasileirão da Garela. Escale seu time, acompanhe as parciais e dispute a liga
-        com os amigos.
-      </PageHeader>
-      <HealthBadge />
-      <ul className="mt-5 grid gap-3 sm:grid-cols-3">
-        {ATALHOS.map(({ to, label, texto, Icon }) => (
-          <li key={to}>
-            <Link
-              to={to}
-              className="flex min-h-touch items-center gap-3 rounded-lg border border-border bg-surface p-4 shadow-sm transition-shadow hover:shadow-md"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-primary text-on-primary">
-                <Icon size={20} aria-hidden="true" />
-              </span>
-              <span>
-                <span className="block font-semibold text-text">{label}</span>
-                <span className="block text-sm text-text-muted">{texto}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <section aria-label="Minha situação" className="grid grid-cols-2 gap-3">
+        <Numero
+          rotulo="Última rodada"
+          valor={rodada === null || !minha ? '–' : formatarPontos(minha.pontosRodada)}
+        >
+          {rodada === null
+            ? 'Nenhuma rodada encerrada ainda'
+            : `${minha?.time ?? 'Sem time'} · rodada ${rodada}`}
+        </Numero>
+        <Numero
+          rotulo="Na liga"
+          valor={rodada === null || !minha ? '–' : `${minha.posicaoGeral}º lugar`}
+        >
+          de {linhas.length} · Geral {temporada}
+        </Numero>
+      </section>
+
+      {mito && (
+        <Card className="flex items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
+          >
+            <Crown size={20} />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-xs font-bold tracking-wide text-accent uppercase">
+              Mito da rodada {rodada}
+            </h2>
+            <p className="font-semibold break-words">
+              <Link to={`/liga/times/${mito.timeId}?rodada=${rodada}`} className="hover:underline">
+                {mito.time}
+              </Link>{' '}
+              · {formatarPontos(mito.pontos)} pts
+            </p>
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="min-w-0 font-bold break-words">Liga {liga.nome}</h2>
+          <Link
+            to="/liga"
+            className="inline-flex min-h-touch shrink-0 items-center font-semibold text-primary"
+          >
+            Ver ranking
+            <ChevronRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
+        {rodada === null ? (
+          <p className="text-sm text-text-muted">
+            A classificação aparece depois da primeira rodada.
+          </p>
+        ) : (
+          <ol aria-label="Três primeiros">
+            {linhas.slice(0, 3).map((l) => (
+              <li
+                key={l.usuarioId}
+                className="flex min-h-9 items-center gap-3 tabular-nums"
+                aria-current={l.eu || undefined}
+              >
+                <span className="w-6 font-bold text-text-muted">{l.posicaoGeral}º</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {l.time ?? l.participante}
+                </span>
+                <span className="font-bold">{formatarPontos(l.pontosGeral)}</span>
+              </li>
+            ))}
+          </ol>
+        )}
+      </Card>
+    </>
+  );
+}
+
+export function HomePage() {
+  const ligas = useQuery(minhasLigasQuery);
+  const liga = ligas.data?.[0];
+
+  return (
+    <>
+      <PageHeader title="Bem-vindo ao Goalfather">O fantasy do Brasileirão da Garela.</PageHeader>
+      <div className="flex max-w-2xl flex-col gap-4">
+        <PrazoMercado />
+
+        {ligas.isPending && <EstadoSessao />}
+        {ligas.isError && <EstadoSessao erro onRetry={() => void ligas.refetch()} />}
+        {ligas.data && (liga ? <ResumoLiga liga={liga} /> : <SemLiga />)}
+
+        <HealthBadge />
+      </div>
     </>
   );
 }

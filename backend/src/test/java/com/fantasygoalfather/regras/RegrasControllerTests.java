@@ -19,6 +19,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Leitura das regras por qualquer usuário e edição restrita ao ADMIN. */
@@ -50,6 +51,13 @@ class RegrasControllerTests {
                 .andExpect(jsonPath("$.config.multiplicadorCapitao").value(1.5))
                 .andExpect(jsonPath("$.config.cartoletasIniciais").value(100.0))
                 .andExpect(jsonPath("$.config.bloquearIndisponivel").value(false))
+                .andExpect(jsonPath("$.config.valorizacao.k").value(0.22))
+                .andExpect(jsonPath("$.config.valorizacao.limiar").value(0.52))
+                .andExpect(jsonPath("$.config.valorizacao.rodadasIniciais").value(3))
+                .andExpect(jsonPath("$.config.valorizacao.janelaMedia").value(3))
+                .andExpect(jsonPath("$.config.valorizacao.pesoMedia").value(0.5))
+                .andExpect(jsonPath("$.config.valorizacao.variacaoMaxima").value(4.5))
+                .andExpect(jsonPath("$.config.valorizacao.precoMinimo").value(1.0))
                 .andExpect(jsonPath("$.scouts", hasSize(20)))
                 .andExpect(jsonPath("$.scouts[0].codigo").value("G"))
                 .andExpect(jsonPath("$.scouts[0].peso").value(8.0))
@@ -88,7 +96,33 @@ class RegrasControllerTests {
                 .andExpect(jsonPath("$.config.partidaForaDaJanela").value("VALIDA"))
                 .andExpect(jsonPath("$.config.bloquearIndisponivel").value(true))
                 // Omitido no corpo: mantém o valor atual.
-                .andExpect(jsonPath("$.config.amarelosParaSuspensao").value(3));
+                .andExpect(jsonPath("$.config.amarelosParaSuspensao").value(3))
+                .andExpect(jsonPath("$.config.valorizacao.k").value(0.22));
+    }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminAlteraAValorizacaoEOsCamposOmitidosFicamComoEstao() throws Exception {
+        atualizarValorizacao("{\"k\": 0.3, \"pesoMedia\": 1, \"precoMinimo\": 0.75}").andExpect(status().isOk());
+
+        mvc.perform(get("/api/regras"))
+                .andExpect(jsonPath("$.config.valorizacao.k").value(0.3))
+                .andExpect(jsonPath("$.config.valorizacao.pesoMedia").value(1))
+                .andExpect(jsonPath("$.config.valorizacao.precoMinimo").value(0.75))
+                .andExpect(jsonPath("$.config.valorizacao.limiar").value(0.52))
+                .andExpect(jsonPath("$.config.valorizacao.janelaMedia").value(3));
+
+        for (String invalida : new String[] {"{\"k\": -0.1}", "{\"limiar\": -1}", "{\"rodadasIniciais\": -1}",
+                "{\"janelaMedia\": 0}", "{\"pesoMedia\": 1.5}", "{\"variacaoMaxima\": -1}", "{\"precoMinimo\": -1}"}) {
+            atualizarValorizacao(invalida).andExpect(status().isBadRequest());
+        }
+    }
+
+    private ResultActions atualizarValorizacao(String valorizacao) throws Exception {
+        String corpo = CONFIG_VALIDA.replace("\"bloquearIndisponivel\": true",
+                "\"bloquearIndisponivel\": true, \"valorizacao\": " + valorizacao);
+        return mvc.perform(put("/api/admin/regras/config").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(corpo));
     }
 
     @Test

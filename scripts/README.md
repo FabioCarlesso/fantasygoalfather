@@ -105,3 +105,31 @@ partidas com gol contra (~10%). Dois caminhos, sem gastar a cota duas vezes:
 Saídas: o trecho entre os marcadores `gerado` de `docs/VALIDACAO-PONTUACAO.md` é reescrito (a análise escrita à mão
 fica) e o detalhe por atleta vai para `data/validacao-pontuacao/2024/detalhe.csv`. Use `--dados` para apontar para
 outra pasta `data/` (por exemplo, a do checkout principal quando rodar de um worktree).
+
+# Calibração da valorização (#23)
+
+`calibrar_valorizacao.py` simula temporadas passadas do Cartola com a nossa fórmula de valorização e escolhe `k`, o
+limiar e a média móvel que mais se aproximam dos preços reais. O resultado fica em
+[docs/VALORIZACAO.md](../docs/VALORIZACAO.md). Só usa a biblioteca padrão (3.8+).
+
+```bash
+# Baixa os CSVs de 2023 a 2026 do repositório caRtola (só os que faltam), busca os parâmetros e gera o relatório (~5 min)
+python3 scripts/calibrar_valorizacao.py --baixar
+
+# Só simula os parâmetros propostos, sem a busca (segundos); bom para testar outros valores em ESCOLHIDOS.
+# Use outro --relatorio: sem a busca, o relatório sai sem as tabelas dela
+python3 scripts/calibrar_valorizacao.py --simular --relatorio /tmp/valorizacao.md
+
+# Testes (a fórmula tem os mesmos casos de FormulaValorizacaoTests, do backend)
+python3 -m unittest discover -s scripts
+```
+
+**Fontes** (fora do git):
+
+| Dado | De onde vem | Pasta |
+|---|---|---|
+| Preço, variação, pontos e jogos por rodada | `data/01_raw/<temporada>/rodada-N.csv` de [caRtola](https://github.com/henriquepgomide/caRtola) | `data/cartola/<temporada>/caRtola-raw/` |
+| Escalações do grupo em 2026 (opcional: patrimônio) | `arquivar_cartola.py` | `data/cartola/2026/csv/escalacoes.csv` |
+
+Treino: 2023, 2024 e 2025; teste: 2026 (`--treino` e `--teste` mudam). Se a busca escolher valores diferentes dos
+propostos (`ESCOLHIDOS`, iguais aos da migration `V13`), o script avisa. `--dados` e `--relatorio` como no script acima.

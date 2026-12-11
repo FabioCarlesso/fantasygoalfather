@@ -1,0 +1,139 @@
+import type { AtletaMercado, Clube, StatusAtleta } from '../api/mercado';
+import type { Posicao } from '../api/regras';
+import type { ErroEscalacao, Escalacao } from '../api/times';
+import { TECNICO, type Candidato } from './validador';
+
+/** Atleta no rascunho: o que se sabia dele ao escalar (o mercado atual prevalece, veja `atualizar`). */
+export interface AtletaRascunho {
+  id: number;
+  apelido: string;
+  posicao: Posicao;
+  clube: Clube | null;
+  status: StatusAtleta;
+  /** Nulo se o atleta não tem preço no mercado da rodada. */
+  preco: number | null;
+  pontos: number | null;
+}
+
+/** Escalação em edição, ainda não salva. Vale só para o time e a rodada em que foi começada. */
+export interface Rascunho {
+  timeId: number;
+  temporada: number;
+  rodada: number;
+  esquema: string;
+  atletas: AtletaRascunho[];
+  capitaoId: number | null;
+  /** Erros do backend na última tentativa de salvar; somem na próxima alteração. */
+  errosServidor: ErroEscalacao[];
+}
+
+/** Esquema de quem ainda não escalou (o do protótipo), se existir na temporada. */
+const ESQUEMA_PADRAO = '4-3-3';
+
+export function esquemaInicial(codigos: string[]): string {
+  return codigos.includes(ESQUEMA_PADRAO) ? ESQUEMA_PADRAO : (codigos[0] ?? ESQUEMA_PADRAO);
+}
+
+/** Rascunho igual à escalação salva (ou vazio). */
+export function rascunhoDaEscalacao(escalacao: Escalacao, esquemaPadrao: string): Rascunho {
+  return {
+    timeId: escalacao.time.id,
+    temporada: escalacao.temporada,
+    rodada: escalacao.rodada,
+    esquema: escalacao.esquema ?? esquemaPadrao,
+    atletas: escalacao.atletas.map((a) => ({
+      id: a.id,
+      apelido: a.apelido,
+      posicao: a.posicao,
+      clube: a.clube,
+      status: a.status,
+      preco: a.precoCompra,
+      pontos: a.pontos,
+    })),
+    capitaoId: escalacao.capitaoId,
+    errosServidor: [],
+  };
+}
+
+/** O rascunho é deste time e desta rodada? */
+export function rascunhoVale(rascunho: Rascunho, escalacao: Escalacao): boolean {
+  return (
+    rascunho.timeId === escalacao.time.id &&
+    rascunho.temporada === escalacao.temporada &&
+    rascunho.rodada === escalacao.rodada
+  );
+}
+
+export function atletaDoMercado(atleta: AtletaMercado): AtletaRascunho {
+  const { id, apelido, posicao, clube, status, preco } = atleta;
+  return { id, apelido, posicao, clube, status, preco, pontos: null };
+}
+
+/**
+ * Preço, clube e status do mercado atual. O mercado só lista quem tem clube e preço na rodada: quem tem
+ * clube e não aparece nele (ex.: escalação repetida da rodada anterior) está sem preço.
+ */
+export function atualizar(
+  atletas: AtletaRascunho[],
+  mercado: ReadonlyMap<number, AtletaMercado>,
+): AtletaRascunho[] {
+  return atletas.map((atleta) => {
+    const atual = mercado.get(atleta.id);
+    if (atual) return { ...atletaDoMercado(atual), pontos: atleta.pontos };
+    return atleta.clube ? { ...atleta, preco: null } : atleta;
+  });
+}
+
+export function candidato(atleta: AtletaRascunho): Candidato {
+  const { id, apelido, posicao, clube, status, preco } = atleta;
+  return { id, apelido, posicao, temClube: clube !== null, status, preco };
+}
+
+// Alterações: sempre devolvem um rascunho novo, sem os erros do último salvamento.
+
+export function adicionar(rascunho: Rascunho, atleta: AtletaRascunho): Rascunho {
+  if (rascunho.atletas.some((a) => a.id === atleta.id)) return rascunho;
+  return { ...rascunho, atletas: [...rascunho.atletas, atleta], errosServidor: [] };
+}
+
+function comAtletas(rascunho: Rascunho, atletas: AtletaRascunho[]): Rascunho {
+  const capitaoFica = atletas.some((a) => a.id === rascunho.capitaoId);
+  return {
+    ...rascunho,
+    atletas,
+    capitaoId: capitaoFica ? rascunho.capitaoId : null,
+    errosServidor: [],
+  };
+}
+
+export function remover(rascunho: Rascunho, id: number): Rascunho {
+  return comAtletas(
+    rascunho,
+    rascunho.atletas.filter((a) => a.id !== id),
+  );
+}
+
+export function limpar(rascunho: Rascunho): Rascunho {
+  return comAtletas(rascunho, []);
+}
+
+/** Torna o atleta capitão; se já era, deixa o time sem capitão. O técnico não pode ser capitão. */
+export function alternarCapitao(rascunho: Rascunho, id: number): Rascunho {
+  const atleta = rascunho.atletas.find((a) => a.id === id);
+  if (!atleta || atleta.posicao === TECNICO) return rascunho;
+  return { ...rascunho, capitaoId: rascunho.capitaoId === id ? null : id, errosServidor: [] };
+}
+
+/** Troca o esquema e tira os excedentes de cada posição (ficam os escalados primeiro). */
+export function trocarEsquema(
+  rascunho: Rascunho,
+  esquema: string,
+  vagas: Record<Posicao, number>,
+): Rascunho {
+  const usadas: Partial<Record<Posicao, number>> = {};
+  const atletas = rascunho.atletas.filter(({ posicao }) => {
+    const n = (usadas[posicao] = (usadas[posicao] ?? 0) + 1);
+    return n <= vagas[posicao];
+  });
+  return { ...comAtletas(rascunho, atletas), esquema };
+}

@@ -108,6 +108,16 @@ Todos exigem usuário autenticado; `/api/admin/**` exige o papel `ADMIN`. O par�
 | GET/PUT | `/api/times/meu/escalacao` | Minha escalação na rodada atual / salva a escalação (422 com os erros, 423 com o mercado fechado) |
 | GET | `/api/times/{id}` | Time pelo ID, com o patrimônio |
 | GET | `/api/times/{id}/rodadas/{numero}` | Escalação do time na rodada (a dos outros só com o mercado da rodada fechado) |
+| GET | `/api/ligas` | Ligas de que participo. Ver "Ligas" |
+| GET | `/api/ligas/{id}/ranking?rodada=` | Classificação geral e da rodada (padrão: a última consolidada) |
+| GET | `/api/ligas/{id}/destaques?rodada=` | Mito, maior pontuador e mais escalados da rodada |
+| GET/POST | `/api/ligas/convites/{token}` e `.../entrar` | Vê / aceita o convite de uma liga |
+| GET/POST/PUT | `/api/admin/ligas` e `/{id}` | ADMIN: lista, cria e edita ligas |
+| POST/DELETE | `/api/admin/ligas/{id}/convite` | ADMIN: gera (troca) / revoga o link de convite |
+| GET/POST/DELETE | `/api/admin/ligas/{id}/membros` (`/{usuarioId}`) | ADMIN: lista, inclui e remove participantes |
+| GET | `/api/parciais?liga=` | Parciais: meu time e a classificação da liga com a rodada somada. Ver "Parciais" |
+| GET | `/api/parciais/atletas` | Atletas que pontuaram na rodada, com os scouts |
+| GET | `/api/parciais/times/{id}` | Parcial do time de um participante |
 | GET | `/api/rodadas/ciclo` | Ciclo da rodada atual: status, fechamento, horários de cada passo e partidas apuradas (ver "Ciclo da rodada") |
 | GET | `/api/regras` | Configuração do jogo, pesos dos scouts e esquemas com vagas por posição |
 | PUT | `/api/admin/regras/config` | ADMIN: altera os parâmetros do jogo |
@@ -160,7 +170,7 @@ Como rodar (logado como ADMIN, por exemplo pelo Swagger em `/swagger-ui.html`):
 Pacote `mercado`. Preço, variação, média, jogos e pontos de cada atleta por rodada ficam em `atleta_rodada`
 (única por atleta × rodada): a linha da rodada N tem o preço para comprar na rodada N, a variação em relação à
 anterior, a média e os jogos acumulados até a rodada anterior e, depois da consolidação (#18), os pontos feitos
-na rodada N. A valorização (#23) cria a linha da rodada seguinte.
+na rodada N. A abertura da rodada cria a linha da seguinte, e a valorização (#23) calcula o preço dela.
 
 - **`GET /api/mercado`** (logado): atletas **com clube** e preço, numa única consulta com joins (sem N+1) e o
   total pela mesma consulta (`COUNT(*) OVER ()`). Filtros combináveis: `posicao` (código), `clube` (ID), `status`,
@@ -187,8 +197,10 @@ na rodada N. A valorização (#23) cria a linha da rodada seguinte.
   sempre abaixo das C$ 100; o top 10% custa C$ 104–119. Editável pelo ADMIN.
 - **Status** (`atleta.status` + `atleta.status_origem`): o status vale para o mercado aberto (só há um por vez),
   por isso fica no atleta e não por rodada. `AUTOMATICO` é o padrão ("provável") e o que vem da API-Football;
-  `MANUAL` é a edição do ADMIN, que prevalece até ele devolver o atleta ao automático (`DELETE .../status`, que
-  volta a "provável"; uma nova atualização dos contundidos, servida do cache, reaplica a lista).
+  `MANUAL` é a edição do ADMIN: nada automático a sobrescreve **até a abertura da rodada seguinte**, quando o
+  atleta volta ao automático (`atleta.status_manual_rodada_id` guarda a rodada em que foi dada). Antes disso, o
+  ADMIN devolve com `DELETE .../status`: volta a "provável", ou a "suspenso" se cumpre suspensão na rodada (uma
+  nova atualização dos contundidos, servida do cache, reaplica a lista).
 - **Contundidos** (`StatusAtletaService.atualizarContundidos(rodada)`, job `contundidos-api-football` no
   `MonitorJobs`): `GET /injuries?league=71&season=S` (uma requisição para a liga inteira, pelo `ApiFootballCliente`,
   cache de 20 h em `app.api-football.validade.lesoes` e `QuotaGuard` com prioridade de sincronização). Só contam
@@ -203,8 +215,9 @@ na rodada N. A valorização (#23) cria a linha da rodada seguinte.
 | `POST /api/admin/mercado/precos-iniciais?temporada=` | ADMIN | Define os preços da rodada 1 (Cartola 2026 + faixa) |
 | `GET /api/admin/mercado/faixas-preco-inicial?temporada=` | ADMIN | Preço inicial dos novos por posição |
 | `PUT /api/admin/mercado/faixas-preco-inicial/{posicao}` | ADMIN | Altera a faixa de uma posição (`{"preco": 4.5}`) |
-| `PUT /api/admin/mercado/atletas/{id}/status` | ADMIN | Status manual (`{"status": "DUVIDA"}`), que prevalece sobre o automático |
-| `DELETE /api/admin/mercado/atletas/{id}/status` | ADMIN | Devolve o atleta ao automático ("provável") |
+| `GET /api/admin/mercado/atletas?clube=&posicao=&status=&origem=&busca=` | ADMIN | Atletas com o status e a origem (paginado) |
+| `PUT /api/admin/mercado/atletas/{id}/status` | ADMIN | Status manual (`{"status": "DUVIDA"}`), que prevalece até a próxima rodada |
+| `DELETE /api/admin/mercado/atletas/{id}/status` | ADMIN | Devolve o atleta ao automático ("provável" ou "suspenso") |
 | `POST /api/admin/mercado/contundidos?temporada=&rodada=` | ADMIN | Atualiza os contundidos pela API-Football (padrão: rodada atual) |
 
 ## Times e escalação (#19)
@@ -268,8 +281,9 @@ Pacote `escalacao` (migration `V12__escalacao.sql`):
   - `abrirRodada(rodada)`: quem ainda não tem escalação na rodada recebe uma cópia da última escalação da
     temporada (`copiada = true`), com o preço de compra do mercado da nova rodada (sem preço nela, fica o
     anterior). Atletas que ficaram indisponíveis, sem clube ou sem preço **são mantidos** (pontuam 0, como em
-    `docs/REGRAS.md` §1); a cópia não é validada e o usuário corrige ao salvar de novo. Quem já escalou não é
-    tocado.
+    `docs/REGRAS.md` §1); a cópia não é validada e o usuário corrige ao salvar de novo. Quem já escalou mantém os
+    atletas; só o preço de compra passa a ser o do mercado da rodada (muda se a escalação foi salva antes de os
+    preços existirem ou se a valorização foi refeita), para a variação não contar duas vezes no patrimônio.
 - **Relógio:** `config/RelogioConfig` expõe o `Clock` do sistema; os testes trocam por um relógio controlado
   (`RelogioDeTeste`).
 
@@ -323,12 +337,23 @@ da temporada em que o atleta **entrou em campo** numa partida que vale (técnico
 pontua, mas não conta jogo. Quem já tinha preço repete o preço (variação 0) até a valorização (#23); atletas com
 clube e sem preço (ex.: criados pela ingestão) entram com a faixa da posição.
 
+**Valorização** (#23, `ValorizacaoPrecosCalculada` e `FormulaValorizacao`): na abertura da rodada N+1, recalcula
+`preco` e `variacao` (preço novo − preço antigo, exata) de quem **jogou** a rodada N (técnico inclusive); quem não
+jogou repete o preço. Fórmula e parâmetros em `docs/REGRAS.md` §5; a calibração, em `docs/VALORIZACAO.md`. Os
+parâmetros ficam em `config_jogo` (colunas `valorizacao_*`), saem em `config.valorizacao` de `GET /api/regras` e
+mudam no `valorizacao` (opcional, e cada campo dele também) de `PUT /api/admin/regras/config`; valem a partir da
+próxima valorização. Idempotente: refaz todas as linhas da N+1 a partir de `atleta_rodada.preco` e
+`pontuacao_atleta_rodada` da N. Para **reprocessar** a rodada N com scouts corrigidos e a N+1 aberta: regrave
+`pontuacao_atleta_rodada` e `atleta_rodada.pontos` da N, chame `valorizar(N, N+1)` e depois
+`CicloTimes.abrirRodada(N+1)`, que refaz o patrimônio. Os preços só são refeitos na N+1: não reprocesse uma rodada
+anterior à última consolidada sem refazer, em ordem, todas as seguintes.
+
 **Suspensão por cartões** (decisão de 10/12/2026, `SuspensaoService`): na consolidação, CV numa partida da rodada
 suspende para a seguinte. Os amarelos somados desde a rodada de origem da última suspensão por amarelos, ao atingir
 `config_jogo.amarelos_para_suspensao` (padrão 3), também suspendem, e a contagem volta a zero. Os amarelos do jogo
 da expulsão não contam. A suspensão fica em `suspensao_atleta` (atleta, rodada a cumprir, rodada de origem, motivo
 `CV` ou `AMARELOS`). O status vira `SUSPENSO` (origem `AUTOMATICO`) na abertura da rodada em que ele cumpre e volta
-a `PROVAVEL` na abertura da seguinte; status `MANUAL` nunca muda. Suspenso prevalece sobre contundido automático.
+a `PROVAVEL` na abertura da seguinte; status `MANUAL` dado na rodada em curso não muda. Suspenso prevalece sobre contundido automático.
 
 **Ganchos para outros módulos** (beans opcionais; zero, um ou mais):
 
@@ -359,6 +384,76 @@ devia ter terminado, no máximo 1 por hora), as ~10 a 13 de scouts da #16 e 1 de
 | `POST /api/admin/rodadas/ciclo/avancar?apurar=true` | ADMIN | Roda o ciclo agora, como o job; 409 se ele já está rodando |
 | `POST /api/admin/rodadas/{numero}/status?temporada=` | ADMIN | Força uma transição: `{"status": "FECHADO"}`; para reabrir, `{"status": "ABERTO", "fechamentoMercado": "2027-01-27T21:29:00Z"}` (no futuro; omitido, o calculado). `CONSOLIDADA` apura, consolida mesmo com pendências e abre a seguinte. 409 se inválida |
 | `POST /api/admin/rodadas/{numero}/apuracao?temporada=` | ADMIN | Apura agora (status, scouts, parciais), sem consolidar; use depois de corrigir scouts. Só em `EM_APURACAO` |
+| `POST /api/admin/rodadas/{numero}/reprocessamento?temporada=` | ADMIN | Reprocessa a rodada (ver "Painel do ADMIN") |
+
+## Painel do ADMIN (#22)
+
+Plano B da API: uma rodada inteira pode ser apurada só com lançamento manual. Migration `V14__painel_admin.sql`.
+
+**Partida manual** (`rodada.PartidaAdminService`):
+
+- **Resultado** (status, placar, data): `partida.resultado_manual` faz a sincronização e o ciclo ignorarem a
+  partida até o ADMIN devolvê-la ao automático (os valores mudam na sincronização seguinte).
+- **Pronta** (`partida.scouts_manuais`): a partida com ID na API-Football, que esperaria a conversão da API, passa a
+  valer só com os scouts lançados, sem nenhuma requisição. Exige ao menos uma participação gravada.
+- Com a rodada consolidada, as escritas só são aceitas enquanto ela pode ser reprocessada; senão, 409.
+
+**Reprocessamento** (sob a trava do ciclo; idempotente): em `EM_APURACAO`, reconverte o cache e apura de novo. Em
+`CONSOLIDADA`, só a última, com a seguinte `ABERTO` e antes do fechamento (ou sem seguinte). Numa transação só:
+pontos, `atleta_rodada.pontos`, suspensões, média/jogos e preços da seguinte (que antes voltam aos da consolidada,
+e então rodam os `ValorizacaoPrecos`), `preco_compra` das escalações já salvas na seguinte e `CicloTimes.consolidar`.
+Uma escalação já salva pode passar do patrimônio; a conferência é feita no próximo salvamento.
+
+**Auditoria** (`admin.AuditoriaFilter`, tabela `auditoria_admin`): toda escrita em `/api/admin/**` de um usuário
+logado fica registrada com usuário, horário, rota e resultado (`SUCESSO`, `FALHA` ou `NEGADO`), inclusive as de
+endpoints novos. O filtro nunca lê corpo nem query string, então senhas, tokens e links não chegam ao log; um
+endpoint acrescenta detalhes com `Auditoria.detalhar(...)` (nunca passe um segredo). Requisições anônimas (401) não
+entram. Não há limpeza automática.
+
+| Endpoint | Acesso | Descrição |
+|---|---|---|
+| `GET /api/admin/partidas/{id}` | ADMIN | Partida com a grade de atletas e scouts |
+| `PUT/DELETE /api/admin/partidas/{id}/resultado` | ADMIN | Define `{"status", "placarCasa", "placarVisitante", "dataHora"}` / devolve ao automático |
+| `PUT /api/admin/partidas/{id}/scouts` | ADMIN | Lança vários atletas, tudo ou nada: `{"atletas": [{"atletaId", "entrouEmCampo", "minutos", "scouts"}]}` |
+| `PUT/DELETE /api/admin/partidas/{id}/pronta` | ADMIN | Dá como pronta só com dados manuais / volta a usar a API |
+| `POST /api/admin/partidas/{id}/reprocessamento` | ADMIN | Reprocessa a partida e a rodada dela |
+| `GET /api/admin/auditoria?resultado=` | ADMIN | Log de auditoria (paginado, do mais novo) |
+
+## Ligas (#24)
+
+Pacote `liga`, tabelas `liga` (`tipo` e `config` em JSON) e `liga_membro` (migration V15). Só existe o tipo
+`PONTOS_CORRIDOS`; o mata-mata (#29) entra como outro `tipo`, com a própria `config`.
+
+- **Participante** é o usuário, não o time: quem ainda não criou o time, ou não escalou, aparece com 0.
+- **Ranking:** sempre calculado de `time_rodada` (`CalculadoraRanking`), só com rodadas `CONSOLIDADA`; nada é
+  persistido, então uma rodada reprocessada já aparece corrigida. Rodada não consolidada no parâmetro: 404.
+  A variação (posições ganhas ou perdidas) compara com a rodada consolidada anterior.
+- **Desempate:** configurável por liga (`config.desempate`); padrão `MAIOR_PONTUACAO` (numa rodada) e depois
+  `PATRIMONIO` (docs/REGRAS.md §6). Persistindo o empate, nome do time e id, para a ordem ser estável.
+- **Destaques:** com o mercado da rodada aberto a resposta vem vazia, para não revelar a escalação de ninguém.
+- **Convite:** um link por liga, o mesmo para todos, sem validade até ser trocado ou revogado. O banco guarda só
+  o hash, então o link aparece uma vez, ao ser gerado. Só entra quem está logado.
+- Liga de que o usuário não participa (e ele não é ADMIN) responde 404.
+
+## Parciais (#25)
+
+Pacote `parciais`, sem tabela própria: lê `pontuacao_atleta_rodada`, os scouts e as escalações.
+
+| Rodada atual | O que as parciais mostram |
+|---|---|
+| Mercado aberto | A última rodada consolidada (nada, na 1ª). Nunca a rodada aberta: as escalações são secretas |
+| Mercado fechado (`FECHADO`, ou `ABERTO` depois do horário) | A rodada, com todos em 0 (`emAndamento = true`) |
+| `EM_APURACAO` | Os pontos da última apuração; mudam a cada ciclo |
+| Temporada encerrada | A última rodada, com os pontos de `time_rodada` |
+
+- **Pontos do time:** o mesmo `CalculadoraPontuacao.pontosTime` da consolidação, e atleta sem linha em
+  `atleta_rodada` vale 0, como nela. A última parcial é igual ao resultado final (`ParciaisApiTests`).
+- **Situação** de cada atleta: `NAO_JOGOU_AINDA`, `JOGANDO`, `AGUARDANDO_SCOUTS`, `JOGOU`, `NAO_ENTROU`, `SEM_JOGO`,
+  mais o aviso `foraDaJanela`.
+- **Cache:** só os pontos dos atletas, iguais para todos, ficam em memória por `app.parciais.cache` (15 s).
+  Escalações e dados do usuário são lidos a cada consulta.
+- **Limitação:** os pontos de um jogo entram depois que ele termina e os scouts são apurados, não lance a lance.
+  Ver "Parciais e jogos em andamento" em `docs/API-FOOTBALL.md`.
 
 ## Segurança e login (#9, #42)
 
@@ -520,7 +615,7 @@ Runbook completo em [docs/OPERACAO.md](../docs/OPERACAO.md).
 
 | Endpoint | Acesso | Descrição |
 |---|---|---|
-| `GET /api/admin/observabilidade` | ADMIN | Jobs (intervalo máximo, última execução, atrasado), 20 últimas execuções, cota do dia e canais de alerta |
+| `GET /api/admin/observabilidade` | ADMIN | Jobs (intervalo máximo, última execução, atrasado), 20 últimas execuções, falhas e alertas recentes, cota do dia e canais de alerta |
 
 ## Erros
 
@@ -542,7 +637,7 @@ Pacote base `com.fantasygoalfather`, um pacote por módulo (ver `docs/PLANO.md` 
 | `escalacao` | Formação, orçamento e capitão; trava no fechamento do mercado           |
 | `liga`      | Pontos corridos, mata-mata e rankings                                   |
 | `conta`     | Autenticação e perfil                                                   |
-| `admin`     | Correções de scouts, reprocessamento, abrir/fechar mercado              |
+| `admin`     | Auditoria das ações administrativas                                     |
 | `config`    | Configurações transversais (segurança, OpenAPI, relógio, ShedLock)      |
 | `observabilidade` | Execução monitorada de jobs, alertas, verificação de agenda e de cota |
 | `shared`    | Código compartilhado (tratamento de erros etc.)                         |

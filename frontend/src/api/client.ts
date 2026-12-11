@@ -9,12 +9,15 @@ export class ApiError extends Error {
   readonly status: number;
   /** Mensagem amigável do backend (campo `detail` do Problem Details), quando houver. */
   readonly detalhe?: string;
+  /** Corpo inteiro do Problem Details (ex.: `codigo` e `erros` da escalação), quando houver. */
+  readonly corpo?: Record<string, unknown>;
 
-  constructor(status: number, message: string, detalhe?: string) {
+  constructor(status: number, message: string, detalhe?: string, corpo?: Record<string, unknown>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.detalhe = detalhe;
+    this.corpo = corpo;
   }
 }
 
@@ -23,10 +26,9 @@ export function mensagemDeErro(erro: unknown, padrao: string): string {
   return erro instanceof ApiError && erro.detalhe ? erro.detalhe : padrao;
 }
 
-async function lerDetalhe(response: Response): Promise<string | undefined> {
+async function lerCorpo(response: Response): Promise<Record<string, unknown> | undefined> {
   try {
-    const corpo = (await response.json()) as { detail?: unknown };
-    return typeof corpo.detail === 'string' ? corpo.detail : undefined;
+    return (await response.json()) as Record<string, unknown>;
   } catch {
     return undefined;
   }
@@ -64,11 +66,9 @@ export async function apiFetch<T>(
     },
   });
   if (!response.ok) {
-    throw new ApiError(
-      response.status,
-      `Erro ${response.status} em ${path}`,
-      await lerDetalhe(response),
-    );
+    const corpo = await lerCorpo(response);
+    const detalhe = typeof corpo?.detail === 'string' ? corpo.detail : undefined;
+    throw new ApiError(response.status, `Erro ${response.status} em ${path}`, detalhe, corpo);
   }
   if (response.status === 204) {
     return undefined as T;

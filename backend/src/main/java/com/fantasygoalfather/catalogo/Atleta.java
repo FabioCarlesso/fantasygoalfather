@@ -11,9 +11,12 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 
 /** Atleta ou técnico. Preço e valorização ficam no módulo de mercado. */
 @Entity
+// Só as colunas alteradas: a sincronização do elenco não regrava um status que o ADMIN acabou de mudar.
+@DynamicUpdate
 @Table(name = "atleta")
 public class Atleta {
 
@@ -43,6 +46,10 @@ public class Atleta {
     @Enumerated(EnumType.STRING)
     @Column(name = "status_origem", nullable = false, length = 20)
     private OrigemStatus statusOrigem = OrigemStatus.AUTOMATICO;
+
+    /** Rodada em que o status manual foi dado (ele vale só nela); nulo no automático. */
+    @Column(name = "status_manual_rodada_id")
+    private Long statusManualRodadaId;
 
     @Column(name = "foto_url", length = 500)
     private String fotoUrl;
@@ -95,16 +102,23 @@ public class Atleta {
         return statusOrigem;
     }
 
-    /** Status definido pelo ADMIN: prevalece sobre o automático. */
+    /** Status definido pelo ADMIN: prevalece sobre o automático até a abertura da próxima rodada. */
     public void definirStatusManual(StatusAtleta status) {
-        this.status = status;
-        this.statusOrigem = OrigemStatus.MANUAL;
+        definirStatusManual(status, null);
     }
 
-    /** Devolve o atleta ao status automático, a partir do padrão "provável". */
-    public void voltarAoStatusAutomatico() {
-        this.status = StatusAtleta.PROVAVEL;
+    /** Igual a {@link #definirStatusManual(StatusAtleta)}, com a rodada em que ele vale. */
+    public void definirStatusManual(StatusAtleta status, Long rodadaId) {
+        this.status = status;
+        this.statusOrigem = OrigemStatus.MANUAL;
+        this.statusManualRodadaId = rodadaId;
+    }
+
+    /** Devolve o atleta ao status automático, a partir do padrão "provável" (ou "suspenso", se cumpre suspensão). */
+    public void voltarAoStatusAutomatico(boolean suspenso) {
+        this.status = suspenso ? StatusAtleta.SUSPENSO : StatusAtleta.PROVAVEL;
         this.statusOrigem = OrigemStatus.AUTOMATICO;
+        this.statusManualRodadaId = null;
     }
 
     public String getFotoUrl() {

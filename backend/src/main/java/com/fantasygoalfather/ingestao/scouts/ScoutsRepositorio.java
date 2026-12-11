@@ -33,7 +33,7 @@ public class ScoutsRepositorio {
     /** Partida com o que a ingestão precisa: IDs da API-Football, placar e data. */
     record PartidaInfo(long id, long temporadaId, int ano, int rodada, String status, OffsetDateTime dataHora,
             Integer placarCasa, Integer placarVisitante, long clubeCasaId, long clubeVisitanteId, String idExterno,
-            String idExternoCasa, String idExternoVisitante) {
+            String idExternoCasa, String idExternoVisitante, boolean scoutsManuais) {
     }
 
     /** Estado das buscas de uma partida. {@code buscas} = vezes que {@code fixtures/players} foi buscado. */
@@ -92,7 +92,7 @@ public class ScoutsRepositorio {
     Optional<PartidaInfo> partida(long partidaId) {
         return jdbc.query("""
                 SELECT p.id, t.id AS temporada_id, t.ano, r.numero, p.status, p.data_hora, p.placar_casa,
-                       p.placar_visitante, p.clube_casa_id, p.clube_visitante_id,
+                       p.placar_visitante, p.clube_casa_id, p.clube_visitante_id, p.scouts_manuais,
                        mp.id_externo AS externo, mc.id_externo AS externo_casa, mv.id_externo AS externo_visitante
                 FROM partida p
                 JOIN rodada r ON r.id = p.rodada_id
@@ -108,7 +108,8 @@ public class ScoutsRepositorio {
                 rs.getInt("numero"), rs.getString("status"), dataHora(rs, "data_hora"),
                 (Integer) rs.getObject("placar_casa"), (Integer) rs.getObject("placar_visitante"),
                 rs.getLong("clube_casa_id"), rs.getLong("clube_visitante_id"), rs.getString("externo"),
-                rs.getString("externo_casa"), rs.getString("externo_visitante")), partidaId).stream().findFirst();
+                rs.getString("externo_casa"), rs.getString("externo_visitante"), rs.getBoolean("scouts_manuais")),
+                partidaId).stream().findFirst();
     }
 
     /** Partidas de uma rodada, na ordem dos jogos. */
@@ -134,7 +135,7 @@ public class ScoutsRepositorio {
                 JOIN mapeamento_externo m
                      ON m.entidade = 'PARTIDA' AND m.provedor = 'API_FOOTBALL' AND m.id_interno = p.id
                 LEFT JOIN ingestao_partida i ON i.partida_id = p.id
-                WHERE t.ano = ? AND p.status = 'ENCERRADA' AND p.data_hora IS NOT NULL AND p.data_hora <= ?
+                WHERE t.ano = ? AND p.status = 'ENCERRADA' AND NOT p.scouts_manuais AND p.data_hora IS NOT NULL AND p.data_hora <= ?
                   AND (i.partida_id IS NULL OR i.convertida_em IS NULL OR i.eventos_pendentes
                        OR (NOT i.definitiva AND p.data_hora <= ?))
                 ORDER BY p.data_hora, p.id

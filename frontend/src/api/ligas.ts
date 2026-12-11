@@ -1,0 +1,194 @@
+import { queryOptions } from '@tanstack/react-query';
+import { apiFetch } from './client';
+import type { StatusRodada } from './mercado';
+import type { Posicao } from './regras';
+import type { Time } from './times';
+
+export type CriterioDesempate = 'MAIOR_PONTUACAO' | 'PATRIMONIO';
+
+export interface Liga {
+  id: number;
+  nome: string;
+  tipo: 'PONTOS_CORRIDOS';
+  desempate: CriterioDesempate[];
+  /** Quantos participantes. */
+  membros: number;
+}
+
+export interface LinhaRanking {
+  usuarioId: number;
+  participante: string;
+  /** Nulo se o participante ainda não criou o time. */
+  timeId: number | null;
+  time: string | null;
+  eu: boolean;
+  /** Tem escalação na rodada de referência. */
+  escalou: boolean;
+  posicaoGeral: number;
+  /** Posições ganhas (positivo) ou perdidas desde a rodada anterior; nulo na primeira. */
+  variacaoGeral: number | null;
+  pontosGeral: number;
+  posicaoRodada: number;
+  variacaoRodada: number | null;
+  pontosRodada: number;
+  maiorPontuacao: number;
+  patrimonio: number | null;
+}
+
+/** Classificação da liga. `linhas` vem na ordem do geral. */
+export interface Ranking {
+  liga: Liga;
+  temporada: number;
+  /** Nulo se nenhuma rodada foi consolidada. */
+  rodada: number | null;
+  /** Rodadas consolidadas da temporada. */
+  rodadas: number[];
+  linhas: LinhaRanking[];
+}
+
+export interface Destaques {
+  temporada: number;
+  rodada: number | null;
+  status: StatusRodada | null;
+  mito: {
+    usuarioId: number;
+    participante: string;
+    timeId: number;
+    time: string;
+    pontos: number;
+  } | null;
+  maiorPontuador: {
+    atletaId: number;
+    apelido: string;
+    posicao: Posicao;
+    clube: string | null;
+    pontos: number;
+  } | null;
+  timesEscalados: number;
+  maisEscalados: {
+    atletaId: number;
+    apelido: string;
+    posicao: Posicao;
+    clube: string | null;
+    times: number;
+  }[];
+}
+
+export interface Convite {
+  ligaId: number;
+  nome: string;
+  membros: number;
+  jaSouMembro: boolean;
+}
+
+/** Liga no painel do ADMIN. */
+export interface LigaAdmin extends Liga {
+  conviteAtivo: boolean;
+  conviteCriadoEm: string | null;
+}
+
+export interface Membro {
+  usuarioId: number;
+  nome: string;
+  timeId: number | null;
+  time: string | null;
+  entrouEm: string;
+}
+
+/** Raiz das chaves: invalide-a depois de entrar numa liga ou mudá-la. */
+export const LIGAS_KEY = ['ligas'] as const;
+
+/** Minhas ligas, a principal primeiro. */
+export const minhasLigasQuery = queryOptions({
+  queryKey: LIGAS_KEY,
+  queryFn: ({ signal }) => apiFetch<Liga[]>('/api/ligas', { signal }),
+});
+
+/** Classificação depois da rodada (sem ela, a última consolidada). */
+export function rankingQuery(ligaId: number, rodada?: number) {
+  const query = rodada ? `?rodada=${rodada}` : '';
+  return queryOptions({
+    queryKey: [...LIGAS_KEY, ligaId, 'ranking', rodada ?? 'ultima'],
+    queryFn: ({ signal }) => apiFetch<Ranking>(`/api/ligas/${ligaId}/ranking${query}`, { signal }),
+  });
+}
+
+/** Destaques da rodada (sem ela, a última consolidada). */
+export function destaquesQuery(ligaId: number, rodada?: number) {
+  const query = rodada ? `?rodada=${rodada}` : '';
+  return queryOptions({
+    queryKey: [...LIGAS_KEY, ligaId, 'destaques', rodada ?? 'ultima'],
+    queryFn: ({ signal }) =>
+      apiFetch<Destaques>(`/api/ligas/${ligaId}/destaques${query}`, { signal }),
+  });
+}
+
+/** Liga de um link de convite (404 se o link não vale mais). */
+export function conviteQuery(token: string) {
+  return queryOptions({
+    queryKey: [...LIGAS_KEY, 'convite', token],
+    queryFn: ({ signal }) =>
+      apiFetch<Convite>(`/api/ligas/convites/${encodeURIComponent(token)}`, { signal }),
+    retry: false,
+  });
+}
+
+export function entrarPeloConvite(token: string): Promise<Liga> {
+  return apiFetch<Liga>(`/api/ligas/convites/${encodeURIComponent(token)}/entrar`, {
+    method: 'POST',
+  });
+}
+
+/** Time de qualquer participante, com o patrimônio. */
+export function timeQuery(id: number) {
+  return queryOptions({
+    queryKey: ['times', id],
+    queryFn: ({ signal }) => apiFetch<Time>(`/api/times/${id}`, { signal }),
+  });
+}
+
+// ---------------------------------------------------------------- ADMIN
+
+const ADMIN = '/api/admin/ligas';
+
+export const ligasAdminQuery = queryOptions({
+  queryKey: [...LIGAS_KEY, 'admin'],
+  queryFn: ({ signal }) => apiFetch<LigaAdmin[]>(ADMIN, { signal }),
+});
+
+export function membrosQuery(ligaId: number) {
+  return queryOptions({
+    queryKey: [...LIGAS_KEY, 'admin', ligaId, 'membros'],
+    queryFn: ({ signal }) => apiFetch<Membro[]>(`${ADMIN}/${ligaId}/membros`, { signal }),
+  });
+}
+
+export interface DadosLiga {
+  nome: string;
+  desempate: CriterioDesempate[];
+}
+
+export function criarLiga(dados: DadosLiga): Promise<LigaAdmin> {
+  return apiFetch<LigaAdmin>(ADMIN, { method: 'POST', json: dados });
+}
+
+export function editarLiga(id: number, dados: DadosLiga): Promise<LigaAdmin> {
+  return apiFetch<LigaAdmin>(`${ADMIN}/${id}`, { method: 'PUT', json: dados });
+}
+
+/** Gera o link de convite; o anterior deixa de valer. O link só aparece nesta resposta. */
+export function gerarConvite(id: number): Promise<{ url: string }> {
+  return apiFetch<{ url: string }>(`${ADMIN}/${id}/convite`, { method: 'POST' });
+}
+
+export function revogarConvite(id: number): Promise<void> {
+  return apiFetch<void>(`${ADMIN}/${id}/convite`, { method: 'DELETE' });
+}
+
+export function adicionarMembro(id: number, usuarioId: number): Promise<Membro[]> {
+  return apiFetch<Membro[]>(`${ADMIN}/${id}/membros`, { method: 'POST', json: { usuarioId } });
+}
+
+export function removerMembro(id: number, usuarioId: number): Promise<void> {
+  return apiFetch<void>(`${ADMIN}/${id}/membros/${usuarioId}`, { method: 'DELETE' });
+}

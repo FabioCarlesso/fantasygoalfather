@@ -53,6 +53,13 @@ As variáveis `VITE_*` são embutidas no bundle no momento do build. Não coloqu
 - Telas: `/login` (usuário e senha; Google só se o backend tiver), `/ativar?token=` (criar senha pelo
   link do ADMIN), `/conta` (dados e troca de senha) e `/admin/usuarios` (participantes, com "copiar
   link" e "enviar no WhatsApp").
+- Painel do ADMIN (#22), em `src/pages/admin/` e `src/api/admin.ts`: `/admin` (menu), `/admin/rodada`
+  (mercado, apuração, consolidação), `/admin/partidas/:id` (resultado e grade de scouts),
+  `/admin/atletas` (status), `/admin/saude` e `/admin/auditoria`.
+- `src/components/DialogoConfirmacao.tsx`: confirmação de ações destrutivas (não use
+  `window.confirm`).
+- `src/auth/convitePendente.ts`: guarda em `localStorage` o convite de liga aberto sem login; o `RequireAuth`
+  o retoma quando o login cai em `/` (Google e ativação).
 - `src/components/UserMenu.tsx`: foto/iniciais e nome (link para `/conta`) e botão Sair.
 - O `apiFetch` aceita `json` (corpo JSON) e o `ApiError` traz o `detail` do Problem Details em
   `detalhe`; `mensagemDeErro(erro, padrao)` escolhe a mensagem para o usuário.
@@ -70,15 +77,15 @@ frontend/
 └── src/
     ├── main.tsx            # fontes (@fontsource), CSS global e render
     ├── App.tsx             # QueryClientProvider + RouterProvider
-    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /conta, /admin, /admin/usuarios e 404
+    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /liga/times/:id, /liga/convite/:token, /liga/gestao (ADMIN), /conta, /admin e subrotas (RequireAdmin) e 404
     ├── index.css           # Tailwind + mapeamento dos tokens (@theme)
     ├── styles/tokens.css   # GERADO, não edite (veja abaixo)
     ├── api/                # cliente HTTP (apiFetch, getHealth, conta, usuarios) e QueryClient
     ├── auth/               # useMe, RequireAuth, RequireAdmin, regra de senha
     ├── components/         # AppShell, TopBar, BottomNav, Sidebar, Card, SplitView, UserMenu, ThemeToggle...
     ├── layout/             # breakpoint web (900 px), useIsWeb/useMediaQuery e itens da navegação
-    ├── mocks/              # dados provisórios (patrimônio/saldo até a #19)
-    ├── pages/              # páginas (por enquanto placeholders)
+    ├── escalacao/          # mercado e escalação: telas, rascunho, validação e relógio do mercado
+    ├── pages/              # páginas (uma por rota)
     ├── theme/              # tema claro/escuro/sistema (data-theme + localStorage)
     └── test/               # setup do Vitest e helpers de render
 ```
@@ -94,8 +101,39 @@ sem recarregar):
 
 Componentes para as telas: `PageHeader`, `Card` e `SplitView` (duas colunas na web, uma no celular).
 O menu do usuário entra por `<AppShell userMenu={...} />`. O `/login` usa o `PublicLayout` (página
-cheia, fora do shell). Patrimônio e saldo vêm de `src/mocks/patrimonio.ts` até a #19.
+cheia, fora do shell). Patrimônio e saldo vêm de `usePatrimonio`
+(`src/escalacao/`): os do time e da escalação, já contando o rascunho; sem time, aparece um traço.
 Nos testes, `mockViewport(largura)` (`src/test/viewport.ts`) simula a largura e o redimensionamento.
+
+## Mercado e escalação (#21)
+
+`/mercado` e `/escalacao` usam a mesma `TelaMontagem` (`src/escalacao/`). No celular, cada rota mostra uma
+parte; na web (≥ 900 px), campo e mercado ficam lado a lado no `SplitView`. Quem ainda não tem time
+(404 `TIME_INEXISTENTE`) cria um ali mesmo.
+
+- **Rascunho** (`rascunho.ts` e `useRascunho`): fica no cache do react-query, então sobrevive à navegação
+  entre as telas. Vale só para o time e a rodada em que começou; some ao salvar, ao sair da conta ou ao
+  recarregar a página.
+- **Validação** (`validador.ts`): espelho puro do `ValidadorEscalacao` do backend, com os mesmos códigos e
+  mensagens. **Mudou lá, mude aqui.** O motivo de bloqueio de cada atleta sai da própria validação.
+- **Preços**: os do mercado atual, mesmo para quem já estava escalado. O mercado inteiro é baixado (páginas
+  de 200) e filtrado no cliente.
+- **Fechamento** (`useMercado`): a contagem desconta a diferença para o relógio do servidor (`agora`) e
+  trava a tela ao zerar; um 423 ao salvar também trava.
+- **Início**: `src/components/PrazoMercado.tsx` busca os próprios dados e pode ser usado em qualquer tela.
+
+Nos testes, `src/test/jogo.ts` traz times, regras e mercado de exemplo (`rotasDoJogo()` para o `mockLogado`).
+
+## Liga (#24)
+
+`src/api/ligas.ts` tem as consultas. `/` resume a primeira liga do usuário; `/liga` tem as abas Geral e Rodada
+(lista no celular, tabela na web); `/liga/times/:id?rodada=` mostra o time de um participante (a escalação fica
+escondida com o mercado aberto); `/liga/gestao` é do ADMIN (criar, link de convite e membros).
+
+## Parciais (#25)
+
+`/parciais` usa `src/api/parciais.ts` e busca de novo a cada 60 s só com a rodada em andamento. Os scouts abrem ao
+tocar no celular e ficam abertos na web, com a legenda dos pesos (`GET /api/regras`) ao lado.
 
 ## Tokens de design
 

@@ -62,6 +62,9 @@ public class RegrasService {
         if (req.amarelosParaSuspensao() != null) {
             config.definirAmarelosParaSuspensao(req.amarelosParaSuspensao());
         }
+        if (req.valorizacao() != null) {
+            config.definirValorizacao(req.valorizacao().aplicarA(config.getValorizacao()));
+        }
         return ConfigDto.de(config);
     }
 

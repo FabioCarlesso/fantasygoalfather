@@ -6,6 +6,7 @@ import com.fantasygoalfather.TestcontainersConfiguration;
 import com.fantasygoalfather.regras.RegrasDtos.EsquemaDto;
 import com.fantasygoalfather.regras.RegrasDtos.RegrasDto;
 import com.fantasygoalfather.regras.RegrasDtos.ScoutDto;
+import com.fantasygoalfather.regras.RegrasDtos.ValorizacaoDto;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -112,6 +113,26 @@ class RegrasSeedContraDocumentoTests {
         assertThat(atuais.config().bloquearIndisponivel()).isFalse();
         // Suspensão por cartões (decidido em 10/12/2026): 3 amarelos, como na Série A.
         assertThat(atuais.config().amarelosParaSuspensao()).isEqualTo(3);
+    }
+
+    @Test
+    void valorizacaoBateComODocumento() {
+        ValorizacaoDto v = regras.buscar(null).config().valorizacao();
+        Map<String, BigDecimal> seed = Map.of(
+                "k", v.k(),
+                "limiar", v.limiar(),
+                "rodadasIniciais", BigDecimal.valueOf(v.rodadasIniciais()),
+                "janelaMedia", BigDecimal.valueOf(v.janelaMedia()),
+                "pesoMedia", v.pesoMedia(),
+                "variacaoMaxima", v.variacaoMaxima(),
+                "precoMinimo", v.precoMinimo());
+
+        List<String[]> linhas = linhasDaTabela("### Parâmetros da valorização");
+        assertThat(linhas).extracting(c -> c[0].replace("`", "")).containsExactlyInAnyOrderElementsOf(seed.keySet());
+        for (String[] c : linhas) {
+            assertThat(seed.get(c[0].replace("`", ""))).as("parâmetro %s", c[0])
+                    .isEqualByComparingTo(numero(c[1].replace("C$", "")));
+        }
     }
 
     /** Linhas de dados da primeira tabela Markdown depois do título, sem cabeçalho e separador. */

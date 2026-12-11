@@ -1,5 +1,6 @@
 package com.fantasygoalfather.rodada;
 
+import com.fantasygoalfather.admin.Auditoria;
 import com.fantasygoalfather.rodada.CicloDtos.CicloDto;
 import com.fantasygoalfather.rodada.CicloDtos.ResumoCicloDto;
 import com.fantasygoalfather.rodada.CicloDtos.TransicaoRequest;
@@ -47,7 +48,7 @@ public class CicloRodadaAdminController {
     @Operation(summary = "Roda o ciclo agora, como o job: fecha, inicia a apuração e, com apurar=true (padrão), "
             + "apura, consolida e abre a rodada seguinte quando der. 409 se o ciclo já está rodando")
     public ResumoCicloDto avancar(@RequestParam(defaultValue = "true") boolean apurar) {
-        return ciclo.avancar(apurar);
+        return auditado(ciclo.avancar(apurar));
     }
 
     @PostMapping("/{numero}/status")
@@ -57,7 +58,7 @@ public class CicloRodadaAdminController {
     public ResumoCicloDto transicionar(@PathVariable int numero,
             @Parameter(description = DESC_TEMPORADA) @RequestParam(required = false) Integer temporada,
             @Valid @RequestBody TransicaoRequest req) {
-        return ciclo.transicionar(temporada, numero, req.status(), req.fechamentoMercado());
+        return auditado(ciclo.transicionar(temporada, numero, req.status(), req.fechamentoMercado()));
     }
 
     @PostMapping("/{numero}/apuracao")
@@ -65,6 +66,22 @@ public class CicloRodadaAdminController {
             + "de corrigir scouts. Só com a rodada EM_APURACAO (409 fora disso)")
     public ResumoCicloDto apurar(@PathVariable int numero,
             @Parameter(description = DESC_TEMPORADA) @RequestParam(required = false) Integer temporada) {
-        return ciclo.apurarAgora(temporada, numero);
+        return auditado(ciclo.apurarAgora(temporada, numero));
+    }
+
+    @PostMapping("/{numero}/reprocessamento")
+    @Operation(summary = "Recalcula a rodada depois de uma correção. EM_APURACAO: apura de novo. CONSOLIDADA: refaz "
+            + "pontos, suspensões, preços e preços de compra da rodada seguinte e o resultado dos times; só a última "
+            + "consolidada, com o mercado da seguinte aberto (senão 409)")
+    public ResumoCicloDto reprocessar(@PathVariable int numero,
+            @Parameter(description = DESC_TEMPORADA) @RequestParam(required = false) Integer temporada) {
+        return auditado(ciclo.reprocessar(temporada, numero, null));
+    }
+
+    /** O que o ciclo fez, para a auditoria. */
+    static ResumoCicloDto auditado(ResumoCicloDto resumo) {
+        Auditoria.detalhar("EXECUTADO".equals(resumo.situacao()) ? String.join("; ", resumo.acoes())
+                : resumo.situacao());
+        return resumo;
     }
 }

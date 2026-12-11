@@ -116,7 +116,8 @@ public class CicloTimesEscalacao implements CicloTimes {
      * como {@code copiada}. Os atletas são mantidos mesmo que agora estejam indisponíveis, sem clube ou sem preço
      * (pontuam 0, docs/REGRAS.md §1); o preço de compra passa a ser o do mercado da rodada e, sem preço, fica o
      * da escalação anterior. A cópia não passa pela validação: ao salvar, o usuário corrige o que estiver
-     * inválido. Quem já tem escalação na rodada não é tocado.
+     * inválido. Quem já tem escalação na rodada mantém os atletas e o capitão; só o preço de compra acompanha o do
+     * mercado da rodada.
      */
     @Override
     @Transactional
@@ -128,6 +129,9 @@ public class CicloTimesEscalacao implements CicloTimes {
         rodadas.findByTemporadaAndNumero(temporada, nova.getNumero() - 1)
                 .filter(anterior -> anterior.getStatus() == StatusRodada.CONSOLIDADA)
                 .ifPresent(this::consolidar);
+        // Quem já escalou nesta rodada (antes de os preços dela existirem, ou antes de a valorização ser refeita)
+        // passa a ter o preço atual do mercado, o mesmo que entrou no patrimônio; senão a diferença contaria duas vezes.
+        int corrigidos = consultas.atualizarPrecosDeCompra(nova.getId());
         int copiadas = 0;
         for (Time time : times.findAll()) {
             if (escalacoes.findByTimeIdAndRodadaId(time.getId(), nova.getId()).isPresent()) {
@@ -151,8 +155,8 @@ public class CicloTimesEscalacao implements CicloTimes {
             copiadas++;
         }
         escalacoes.flush();
-        log.info("Rodada {} de {} aberta: {} escalações repetidas da rodada anterior", nova.getNumero(),
-                temporada.getAno(), copiadas);
+        log.info("Rodada {} de {} aberta: {} escalações repetidas da rodada anterior, {} preços de compra atualizados",
+                nova.getNumero(), temporada.getAno(), copiadas, corrigidos);
     }
 
     private Rodada recarregar(Rodada rodada) {

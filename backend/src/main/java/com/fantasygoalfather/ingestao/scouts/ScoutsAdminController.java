@@ -1,5 +1,6 @@
 package com.fantasygoalfather.ingestao.scouts;
 
+import com.fantasygoalfather.admin.Auditoria;
 import com.fantasygoalfather.ingestao.QuotaGuard;
 import com.fantasygoalfather.ingestao.scouts.IngestaoScoutsService.ResultadoPartida;
 import com.fantasygoalfather.ingestao.scouts.IngestaoScoutsService.ResumoLote;
@@ -62,6 +63,7 @@ public class ScoutsAdminController {
             + "cache). 409 se outra ingestão está em andamento")
     public ResponseEntity<ResultadoPartida> ingerirPartida(@PathVariable long partidaId) {
         ResultadoPartida resultado = ingestao.ingerirPartida(partidaId);
+        Auditoria.detalhar(String.valueOf(resultado.situacao()));
         return ResponseEntity.status(resultado.situacao() == Situacao.IGNORADA ? HttpStatus.CONFLICT : HttpStatus.OK)
                 .body(resultado);
     }
@@ -86,6 +88,7 @@ public class ScoutsAdminController {
             @RequestParam(required = false) Integer temporada) {
         ResumoLote resumo = ingestao.reprocessarRodada(temporada == null ? ingestao.temporadaPadrao() : temporada,
                 rodada);
+        Auditoria.detalhar(String.valueOf(resumo.situacao()));
         return ResponseEntity.status(resumo.situacao() == Situacao.IGNORADA ? HttpStatus.CONFLICT : HttpStatus.OK)
                 .body(resumo);
     }
@@ -100,6 +103,7 @@ public class ScoutsAdminController {
     @Operation(summary = "Corrige scouts de um atleta na partida (origem MANUAL, nunca sobrescrita pela API)")
     public List<ScoutsNaPartida> corrigir(@PathVariable long partidaId, @PathVariable long atletaId,
             @RequestBody CorrecaoManualRequest correcao) {
+        Auditoria.detalhar("scouts " + correcao.scouts());
         return ingestao.corrigirManual(partidaId, atletaId, correcao.scouts(), correcao.entrouEmCampo(),
                 correcao.minutos());
     }
