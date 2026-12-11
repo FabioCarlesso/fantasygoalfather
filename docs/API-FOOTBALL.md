@@ -67,6 +67,17 @@ A cota é **por conta**: dev, testes e produção dividem os mesmos 100 req/dia 
 
 Recomendação: começar o backfill em segundo plano assim que #13 e #16 estiverem prontos, com 80 requisições/dia e reserva de 20.
 
+### Parciais e jogos em andamento (#25)
+
+Apurar partidas em andamento foi avaliado e **não** implementado: as parciais só contam jogos encerrados.
+
+- **Cota:** com o ciclo de 15 min, seriam cerca de 80 requisições de `fixtures/players` mais 30 de status por
+  rodada (estimativa). Passa do limite do plano Free (100/dia com reserva de 20); só cabe num plano pago, ainda
+  não confirmado (ver o checklist no fim).
+- **Segurança:** a resposta do meio do jogo entraria no mesmo cache bruto (`api_resposta`) que o reprocessamento
+  trata como definitivo, e a rodada poderia consolidar com scouts incompletos. Seria preciso separar o cache
+  provisório do definitivo antes.
+
 ## Endpoints usados
 
 | Endpoint | Para quê | Issue |

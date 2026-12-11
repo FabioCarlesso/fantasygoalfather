@@ -12,13 +12,16 @@ import { SaudeAdminPage } from './pages/admin/SaudeAdminPage';
 import { AdminPage } from './pages/AdminPage';
 import { AtivarPage } from './pages/AtivarPage';
 import { ContaPage } from './pages/ContaPage';
+import { ConviteLigaPage } from './pages/ConviteLigaPage';
 import { EscalacaoPage } from './pages/EscalacaoPage';
+import { GestaoLigaPage } from './pages/GestaoLigaPage';
 import { HomePage } from './pages/HomePage';
 import { LigaPage } from './pages/LigaPage';
 import { LoginPage } from './pages/LoginPage';
 import { MercadoPage } from './pages/MercadoPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ParciaisPage } from './pages/ParciaisPage';
+import { TimePage } from './pages/TimePage';
 import { UsuariosAdminPage } from './pages/UsuariosAdminPage';
 
 export const routes: RouteObject[] = [
@@ -43,6 +46,8 @@ export const routes: RouteObject[] = [
           { path: 'escalacao', element: <EscalacaoPage /> },
           { path: 'parciais', element: <ParciaisPage /> },
           { path: 'liga', element: <LigaPage /> },
+          { path: 'liga/times/:id', element: <TimePage /> },
+          { path: 'liga/convite/:token', element: <ConviteLigaPage /> },
           { path: 'conta', element: <ContaPage /> },
           {
             element: <RequireAdmin />,
@@ -54,6 +59,7 @@ export const routes: RouteObject[] = [
               { path: 'admin/atletas', element: <AtletasAdminPage /> },
               { path: 'admin/saude', element: <SaudeAdminPage /> },
               { path: 'admin/auditoria', element: <AuditoriaAdminPage /> },
+              { path: 'liga/gestao', element: <GestaoLigaPage /> },
             ],
           },
           { path: '*', element: <NotFoundPage /> },

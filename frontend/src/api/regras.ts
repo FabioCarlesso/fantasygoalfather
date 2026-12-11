@@ -29,6 +29,15 @@ export interface Regras {
     partidaForaDaJanela: 'INVALIDA' | 'VALIDA';
     bloquearIndisponivel: boolean;
     amarelosParaSuspensao: number;
+    valorizacao: {
+      k: number;
+      limiar: number;
+      rodadasIniciais: number;
+      janelaMedia: number;
+      pesoMedia: number;
+      variacaoMaxima: number;
+      precoMinimo: number;
+    };
   };
   scouts: RegraScout[];
   esquemas: Esquema[];

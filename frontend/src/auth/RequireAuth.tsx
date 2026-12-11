@@ -1,4 +1,6 @@
+import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { guardarConvitePendente, lerConvitePendente } from './convitePendente';
 import { useMe } from './useMe';
 
 /** Carregando ou falha ao consultar a sessão: mensagens comuns aos guardas. */
@@ -32,9 +34,17 @@ export function EstadoSessao({ erro, onRetry }: { erro?: boolean; onRetry?: () =
 export function RequireAuth() {
   const { data: usuario, isPending, isError, refetch } = useMe();
   const location = useLocation();
+  const semSessao = usuario === null;
+
+  useEffect(() => {
+    if (semSessao) guardarConvitePendente(location.pathname);
+  }, [semSessao, location.pathname]);
 
   if (isPending) return <EstadoSessao />;
   if (isError) return <EstadoSessao erro onRetry={() => void refetch()} />;
   if (!usuario) return <Navigate to="/login" replace state={{ de: location.pathname }} />;
+  // Entrou por um caminho que volta para o início (Google, ativação): retoma o convite da liga.
+  const convite = location.pathname === '/' ? lerConvitePendente() : null;
+  if (convite) return <Navigate to={convite} replace />;
   return <Outlet />;
 }
