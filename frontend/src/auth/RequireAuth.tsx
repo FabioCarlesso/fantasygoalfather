@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { ApresentacaoPage } from '../pages/ApresentacaoPage';
 import { guardarConvitePendente, lerConvitePendente } from './convitePendente';
 import { useMe } from './useMe';
 
@@ -30,7 +31,7 @@ export function EstadoSessao({ erro, onRetry }: { erro?: boolean; onRetry?: () =
   );
 }
 
-/** Só deixa passar quem está logado; os demais vão para /login. */
+/** Só deixa passar quem está logado; os demais vão para /login (em `/`, para a apresentação). */
 export function RequireAuth() {
   const { data: usuario, isPending, isError, refetch } = useMe();
   const location = useLocation();
@@ -42,6 +43,8 @@ export function RequireAuth() {
 
   if (isPending) return <EstadoSessao />;
   if (isError) return <EstadoSessao erro onRetry={() => void refetch()} />;
+  // Visitante sem login no endereço raiz vê a apresentação do app, não o formulário de login.
+  if (!usuario && location.pathname === '/') return <ApresentacaoPage />;
   if (!usuario) return <Navigate to="/login" replace state={{ de: location.pathname }} />;
   // Entrou por um caminho que volta para o início (Google, ativação): retoma o convite da liga.
   const convite = location.pathname === '/' ? lerConvitePendente() : null;

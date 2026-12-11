@@ -75,6 +75,10 @@ Escala: `xs 12` · `sm 14` · `md 16` · `lg 18` · `xl 24` · `2xl 32` · `3xl 
 
 **Tailwind CSS v4** mapeado sobre os tokens (`@theme`) + componentes próprios. Sem biblioteca de componentes pesada: o app tem poucas telas e uma identidade própria. Se surgir necessidade de componentes acessíveis complexos (diálogo, menu), usar primitives headless (Radix) pontualmente.
 
+## Imagem de compartilhamento
+
+O link do app mostra uma prévia (WhatsApp, Telegram) com a imagem [`frontend/public/og.png`](../../frontend/public/og.png), 1200×630, fundo escuro com o escudo e o nome. O fonte é [og/og.html](og/og.html); para gerar de novo, rode `docs/design/og/gerar_og.sh` (Chrome headless + Pillow, com as fontes do `frontend/node_modules`). As tags `og:*` ficam em `frontend/index.html`, com a URL absoluta do domínio de produção.
+
 ## Documentos
 
 - [COMPONENTES.md](COMPONENTES.md): especificação dos componentes base e seus estados
