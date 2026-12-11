@@ -83,6 +83,11 @@ trava `ciclo-rodada` do ShedLock (tabela `shedlock`): com mais de uma réplica d
     `PUT /api/admin/scouts/partidas/{id}/atletas/{atletaId}` e rode `POST /api/admin/rodadas/{n}/apuracao`;
   - `NAO_ENCERRADA` (jogo suspenso, status preso): force com `POST /api/admin/rodadas/{n}/status` e
     `{"status": "CONSOLIDADA"}` (consolida com o que houver e abre a rodada seguinte).
+- **API-Football fora do ar (plano B, #22):** em *Administração → Rodada e scouts*, abra cada partida, lance os
+  scouts dos dois times, salve o resultado (encerrada com placar, ou adiada) e toque em "Dar como pronta". Com todas
+  prontas, o job consolida sozinho. Quando a API voltar, "Devolver ao automático" libera a partida.
+- **Scout errado depois de consolidar:** corrija na partida e toque em "Reprocessar partida", enquanto o mercado da
+  rodada seguinte está aberto.
 - **Mercado fechado por engano:** `POST /api/admin/rodadas/{n}/status` com
   `{"status": "ABERTO", "fechamentoMercado": "<horário futuro, ISO-8601>"}`.
 - **Cota:** cerca de 20 a 30 requisições por rodada (status 1× por horário de jogo, scouts e `/injuries`), com
