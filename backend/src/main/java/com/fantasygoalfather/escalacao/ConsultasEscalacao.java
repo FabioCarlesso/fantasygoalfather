@@ -119,6 +119,17 @@ class ConsultasEscalacao {
                         rs.getBigDecimal("preco_proxima")));
     }
 
+    /** Preço de compra das escalações da rodada = preço do mercado dela (sem preço, fica como está). */
+    int atualizarPrecosDeCompra(Long rodadaId) {
+        return jdbc.update("""
+                UPDATE escalacao_atleta ea SET preco_compra = ar.preco
+                FROM escalacao e, atleta_rodada ar
+                WHERE e.id = ea.escalacao_id AND e.rodada_id = :rodada
+                  AND ar.rodada_id = e.rodada_id AND ar.atleta_id = ea.atleta_id
+                  AND ea.preco_compra <> ar.preco
+                """, new MapSqlParameterSource("rodada", rodadaId));
+    }
+
     /** Grava (ou regrava) o resultado do time na rodada. */
     void gravarResultado(Long timeId, Long rodadaId, BigDecimal pontos, BigDecimal patrimonio, BigDecimal valorTime) {
         jdbc.update("""

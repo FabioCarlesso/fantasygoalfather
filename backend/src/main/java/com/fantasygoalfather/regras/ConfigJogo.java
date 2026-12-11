@@ -1,6 +1,7 @@
 package com.fantasygoalfather.regras;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -40,6 +41,9 @@ public class ConfigJogo {
     @Column(name = "amarelos_para_suspensao", nullable = false)
     private Integer amarelosParaSuspensao = 3;
 
+    @Embedded
+    private ParametrosValorizacao valorizacao;
+
     protected ConfigJogo() {
     }
 
@@ -56,6 +60,10 @@ public class ConfigJogo {
 
     public void definirAmarelosParaSuspensao(Integer amarelosParaSuspensao) {
         this.amarelosParaSuspensao = amarelosParaSuspensao;
+    }
+
+    public void definirValorizacao(ParametrosValorizacao valorizacao) {
+        this.valorizacao = valorizacao;
     }
 
     public Long getTemporadaId() {
@@ -88,5 +96,9 @@ public class ConfigJogo {
 
     public Integer getAmarelosParaSuspensao() {
         return amarelosParaSuspensao;
+    }
+
+    public ParametrosValorizacao getValorizacao() {
+        return valorizacao;
     }
 }

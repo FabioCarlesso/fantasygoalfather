@@ -160,7 +160,7 @@ Como rodar (logado como ADMIN, por exemplo pelo Swagger em `/swagger-ui.html`):
 Pacote `mercado`. Preço, variação, média, jogos e pontos de cada atleta por rodada ficam em `atleta_rodada`
 (única por atleta × rodada): a linha da rodada N tem o preço para comprar na rodada N, a variação em relação à
 anterior, a média e os jogos acumulados até a rodada anterior e, depois da consolidação (#18), os pontos feitos
-na rodada N. A valorização (#23) cria a linha da rodada seguinte.
+na rodada N. A abertura da rodada cria a linha da seguinte, e a valorização (#23) calcula o preço dela.
 
 - **`GET /api/mercado`** (logado): atletas **com clube** e preço, numa única consulta com joins (sem N+1) e o
   total pela mesma consulta (`COUNT(*) OVER ()`). Filtros combináveis: `posicao` (código), `clube` (ID), `status`,
@@ -268,8 +268,9 @@ Pacote `escalacao` (migration `V12__escalacao.sql`):
   - `abrirRodada(rodada)`: quem ainda não tem escalação na rodada recebe uma cópia da última escalação da
     temporada (`copiada = true`), com o preço de compra do mercado da nova rodada (sem preço nela, fica o
     anterior). Atletas que ficaram indisponíveis, sem clube ou sem preço **são mantidos** (pontuam 0, como em
-    `docs/REGRAS.md` §1); a cópia não é validada e o usuário corrige ao salvar de novo. Quem já escalou não é
-    tocado.
+    `docs/REGRAS.md` §1); a cópia não é validada e o usuário corrige ao salvar de novo. Quem já escalou mantém os
+    atletas; só o preço de compra passa a ser o do mercado da rodada (muda se a escalação foi salva antes de os
+    preços existirem ou se a valorização foi refeita), para a variação não contar duas vezes no patrimônio.
 - **Relógio:** `config/RelogioConfig` expõe o `Clock` do sistema; os testes trocam por um relógio controlado
   (`RelogioDeTeste`).
 
@@ -322,6 +323,17 @@ no catálogo) recebem Σ jogadores ÷ 11 + V. Atleta com duas partidas na rodada
 da temporada em que o atleta **entrou em campo** numa partida que vale (técnico: o clube jogou). Cartão no banco
 pontua, mas não conta jogo. Quem já tinha preço repete o preço (variação 0) até a valorização (#23); atletas com
 clube e sem preço (ex.: criados pela ingestão) entram com a faixa da posição.
+
+**Valorização** (#23, `ValorizacaoPrecosCalculada` e `FormulaValorizacao`): na abertura da rodada N+1, recalcula
+`preco` e `variacao` (preço novo − preço antigo, exata) de quem **jogou** a rodada N (técnico inclusive); quem não
+jogou repete o preço. Fórmula e parâmetros em `docs/REGRAS.md` §5; a calibração, em `docs/VALORIZACAO.md`. Os
+parâmetros ficam em `config_jogo` (colunas `valorizacao_*`), saem em `config.valorizacao` de `GET /api/regras` e
+mudam no `valorizacao` (opcional, e cada campo dele também) de `PUT /api/admin/regras/config`; valem a partir da
+próxima valorização. Idempotente: refaz todas as linhas da N+1 a partir de `atleta_rodada.preco` e
+`pontuacao_atleta_rodada` da N. Para **reprocessar** a rodada N com scouts corrigidos e a N+1 aberta: regrave
+`pontuacao_atleta_rodada` e `atleta_rodada.pontos` da N, chame `valorizar(N, N+1)` e depois
+`CicloTimes.abrirRodada(N+1)`, que refaz o patrimônio. Os preços só são refeitos na N+1: não reprocesse uma rodada
+anterior à última consolidada sem refazer, em ordem, todas as seguintes.
 
 **Suspensão por cartões** (decisão de 10/12/2026, `SuspensaoService`): na consolidação, CV numa partida da rodada
 suspende para a seguinte. Os amarelos somados desde a rodada de origem da última suspensão por amarelos, ao atingir

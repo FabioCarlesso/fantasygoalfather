@@ -237,6 +237,8 @@ class CicloRodadaTests {
     void limpar() {
         jdbc.execute("TRUNCATE atleta_rodada, partida, atleta, rodada, clube, mapeamento_externo, api_resposta, api_cota"
                 + " CASCADE");
+        jdbc.update("DELETE FROM time WHERE usuario_id IN (SELECT id FROM usuario WHERE email LIKE '%@ciclo-rodada.test')");
+        jdbc.update("DELETE FROM usuario WHERE email LIKE '%@ciclo-rodada.test'");
         jdbc.update("DELETE FROM config_jogo WHERE temporada_id IN (SELECT id FROM temporada WHERE ano = 2024)");
         jdbc.update("DELETE FROM regra_scout WHERE temporada_id IN (SELECT id FROM temporada WHERE ano = 2024)");
         jdbc.update("DELETE FROM faixa_preco_inicial WHERE temporada_id IN (SELECT id FROM temporada WHERE ano = 2024)");
@@ -289,8 +291,8 @@ class CicloRodadaTests {
         assertThat(times.chamadas.get(1)).startsWith("abrir 2 precos=");
         assertThat(contar("ciclo_rodada WHERE aberta_em IS NOT NULL AND rodada_id = " + rodadaId(2))).isEqualTo(1);
 
-        // Rodada 2: mesmo preço (sem valorização), média e jogos pelos pontos consolidados; os atletas criados
-        // pela ingestão entram com a faixa da posição.
+        // Rodada 2: preços valorizados, média e jogos pelos pontos consolidados; os atletas criados pela ingestão
+        // entram com a faixa da posição.
         // Fernando não estava no elenco sincronizado: foi criado pela ingestão e entra com a faixa (4,00).
         Map<String, Object> linhaFernando = mercado(2, FERNANDO);
         assertThat((BigDecimal) linhaFernando.get("preco")).isEqualByComparingTo("4.00");
@@ -299,12 +301,15 @@ class CicloRodadaTests {
         assertThat(linhaFernando.get("jogos")).isEqualTo(1);
         assertThat(contar("atleta_rodada WHERE rodada_id = " + rodadaId(1) + " AND preco = 4.00")).isZero();
         assertThat(contar("atleta_rodada WHERE rodada_id = " + rodadaId(2) + " AND preco = 4.00")).isPositive();
-        // Quem já tinha preço repete o da rodada 1.
+        // Quem já tinha preço e não jogou repete o da rodada 1; quem jogou varia exatamente a variação gravada.
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM atleta_rodada a2
                 JOIN atleta_rodada a1 ON a1.atleta_id = a2.atleta_id AND a1.rodada_id = ?
-                WHERE a2.rodada_id = ? AND (a2.preco <> a1.preco OR a2.variacao <> 0)
+                LEFT JOIN pontuacao_atleta_rodada p ON p.atleta_id = a1.atleta_id AND p.rodada_id = a1.rodada_id
+                WHERE a2.rodada_id = ? AND (a2.variacao <> a2.preco - a1.preco
+                    OR (a2.variacao <> 0 AND NOT COALESCE(p.jogou, FALSE)))
                 """, Integer.class, rodadaId(1), rodadaId(2))).isZero();
+        assertThat(contar("atleta_rodada WHERE variacao <> 0 AND rodada_id = " + rodadaId(2))).isPositive();
         // Reserva que não entrou: não conta jogo.
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM atleta_rodada ar
@@ -328,7 +333,13 @@ class CicloRodadaTests {
                 SELECT ar.* FROM atleta_rodada ar JOIN atleta a ON a.id = ar.atleta_id
                 WHERE ar.rodada_id = ? AND a.apelido = 'Coudet'
                 """, rodadaId(2));
-        assertThat((BigDecimal) linhaTecnico.get("preco")).isEqualByComparingTo("5.00");
+        BigDecimal variacaoTecnico = new BigDecimal("0.22")
+                .multiply(tecnico.subtract(new BigDecimal("0.52").multiply(new BigDecimal("5.00"))))
+                .setScale(2, RoundingMode.HALF_UP);
+        assertThat(variacaoTecnico).isNotZero();
+        assertThat((BigDecimal) linhaTecnico.get("variacao")).isEqualByComparingTo(variacaoTecnico);
+        assertThat((BigDecimal) linhaTecnico.get("preco"))
+                .isEqualByComparingTo(new BigDecimal("5.00").add(variacaoTecnico));
         assertThat((BigDecimal) linhaTecnico.get("media")).isEqualByComparingTo(tecnico);
         assertThat(linhaTecnico.get("jogos")).isEqualTo(1);
 
@@ -336,6 +347,44 @@ class CicloRodadaTests {
         andar("2024-04-20T21:29:00Z");
         assertThat(ciclo.avancar(false).status()).isEqualTo(StatusRodada.FECHADO);
         assertThat(contar("shedlock WHERE name = 'ciclo-rodada'")).isEqualTo(1);
+    }
+
+    @Test
+    void patrimonioDepoisDaRodadaBateComPrecosMaisSaldo() {
+        long usuario = jdbc.queryForObject("""
+                INSERT INTO usuario (email, nome, papel, criado_em) VALUES ('ana@ciclo-rodada.test', 'Ana', 'USER', now())
+                RETURNING id
+                """, Long.class);
+        long time = jdbc.queryForObject(
+                "INSERT INTO time (usuario_id, nome, criado_em) VALUES (?, 'Time da Ana', now()) RETURNING id",
+                Long.class, usuario);
+        long escalacao = jdbc.queryForObject("""
+                INSERT INTO escalacao (time_id, rodada_id, esquema_id, atualizada_em)
+                VALUES (?, ?, (SELECT MIN(id) FROM esquema), now()) RETURNING id
+                """, Long.class, time, rodadaId(1));
+        // Todos os atletas com preço, C$ 5,00 cada um (poucos: a maioria só é criada pela ingestão).
+        int escalados = jdbc.update("""
+                INSERT INTO escalacao_atleta (escalacao_id, atleta_id, preco_compra)
+                SELECT ?, ar.atleta_id, ar.preco FROM atleta_rodada ar WHERE ar.rodada_id = ?
+                """, escalacao, rodadaId(1));
+        BigDecimal custo = BigDecimal.valueOf(5L * escalados);
+        BigDecimal saldo = new BigDecimal("100.00").subtract(custo);
+
+        percorrer(1);
+
+        BigDecimal precos = jdbc.queryForObject("""
+                SELECT SUM(ar.preco) FROM escalacao_atleta ea
+                JOIN atleta_rodada ar ON ar.atleta_id = ea.atleta_id AND ar.rodada_id = ?
+                WHERE ea.escalacao_id = ?
+                """, BigDecimal.class, rodadaId(2), escalacao);
+        assertThat(precos).isNotEqualByComparingTo(custo);
+        assertThat(jdbc.queryForObject("SELECT patrimonio FROM time_rodada WHERE time_id = ? AND rodada_id = ?",
+                BigDecimal.class, time, rodadaId(1))).isEqualByComparingTo(precos.add(saldo));
+        // A escalação repetida na rodada 2 custa os preços novos: o saldo não muda.
+        assertThat(jdbc.queryForObject("""
+                SELECT SUM(ea.preco_compra) FROM escalacao e JOIN escalacao_atleta ea ON ea.escalacao_id = e.id
+                WHERE e.time_id = ? AND e.rodada_id = ?
+                """, BigDecimal.class, time, rodadaId(2))).isEqualByComparingTo(precos);
     }
 
     @Test
