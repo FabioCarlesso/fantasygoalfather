@@ -1,15 +1,98 @@
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { Link } from 'react-router';
+import { destaquesQuery, minhasLigasQuery, rankingQuery, type Liga } from '../api/ligas';
+import { EstadoSessao } from '../auth/RequireAuth';
+import { useMe } from '../auth/useMe';
+import { Abas } from '../components/Abas';
+import { DestaquesRodada } from '../components/DestaquesRodada';
+import { Selecao } from '../components/Form';
 import { PageHeader } from '../components/PageHeader';
-import { Placeholder } from '../components/Placeholder';
+import { RankingLiga, type TipoRanking } from '../components/RankingLiga';
+import { SemLiga } from '../components/SemLiga';
 
-// Implementação: issues #24 (liga) e #25 (parciais).
+function Classificacao({ liga }: { liga: Liga }) {
+  const [aba, setAba] = useState<TipoRanking>('geral');
+  const [escolhida, setEscolhida] = useState<number | undefined>();
+  // O geral é sempre o atual; a escolha da rodada só vale na aba Rodada.
+  const rodadaPedida = aba === 'rodada' ? escolhida : undefined;
+  const ranking = useQuery(rankingQuery(liga.id, rodadaPedida));
+  const destaques = useQuery(destaquesQuery(liga.id, rodadaPedida));
+
+  if (ranking.isPending) return <EstadoSessao />;
+  if (ranking.isError) return <EstadoSessao erro onRetry={() => void ranking.refetch()} />;
+
+  const { linhas, rodada, rodadas, temporada } = ranking.data;
+  return (
+    <div className="flex flex-col gap-4">
+      <Abas
+        rotulo="Tipo de classificação"
+        opcoes={[
+          { valor: 'geral', texto: `Geral ${temporada}` },
+          { valor: 'rodada', texto: aba === 'rodada' && rodada ? `Rodada ${rodada}` : 'Rodada' },
+        ]}
+        valor={aba}
+        onMudar={setAba}
+      />
+      {aba === 'rodada' && rodada !== null && (
+        <Selecao
+          label="Rodada"
+          value={rodada}
+          onChange={(e) => setEscolhida(Number(e.target.value))}
+        >
+          {[...rodadas].reverse().map((n) => (
+            <option key={n} value={n}>
+              Rodada {n}
+            </option>
+          ))}
+        </Selecao>
+      )}
+      {rodada === null && (
+        <p className="text-sm text-text-muted">
+          Nenhuma rodada encerrada ainda: todos começam com 0 ponto.
+        </p>
+      )}
+      <RankingLiga linhas={linhas} tipo={aba} rodada={rodada} />
+      {destaques.data && <DestaquesRodada destaques={destaques.data} />}
+    </div>
+  );
+}
+
 export function LigaPage() {
+  const { data: eu } = useMe();
+  const ligas = useQuery(minhasLigasQuery);
+  const [ligaId, setLigaId] = useState<number | undefined>();
+  const liga = ligas.data?.find((l) => l.id === ligaId) ?? ligas.data?.[0];
+
   return (
     <>
-      <PageHeader title="Liga">A disputa da Garela, rodada a rodada.</PageHeader>
-      <Placeholder>
-        Em breve: classificação geral, parciais ao vivo da rodada, mata-mata e premiação por mês e
-        por turno.
-      </Placeholder>
+      <PageHeader title="Liga">{liga?.nome ?? 'A disputa da Garela, rodada a rodada.'}</PageHeader>
+      {ligas.isPending && <EstadoSessao />}
+      {ligas.isError && <EstadoSessao erro onRetry={() => void ligas.refetch()} />}
+      {ligas.data && ligas.data.length > 1 && (
+        <div className="mb-4">
+          <Selecao
+            label="Escolha a liga"
+            value={liga?.id}
+            onChange={(e) => setLigaId(Number(e.target.value))}
+          >
+            {ligas.data.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.nome}
+              </option>
+            ))}
+          </Selecao>
+        </div>
+      )}
+      {ligas.data && (liga ? <Classificacao key={liga.id} liga={liga} /> : <SemLiga />)}
+      {eu?.papel === 'ADMIN' && liga && (
+        <Link
+          to="/liga/gestao"
+          className="mt-4 inline-flex min-h-touch items-center text-sm font-semibold text-text-muted hover:underline"
+        >
+          Gerenciar liga
+        </Link>
+      )}
     </>
   );
 }

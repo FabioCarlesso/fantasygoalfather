@@ -53,6 +53,8 @@ As variáveis `VITE_*` são embutidas no bundle no momento do build. Não coloqu
 - Telas: `/login` (usuário e senha; Google só se o backend tiver), `/ativar?token=` (criar senha pelo
   link do ADMIN), `/conta` (dados e troca de senha) e `/admin/usuarios` (participantes, com "copiar
   link" e "enviar no WhatsApp").
+- `src/auth/convitePendente.ts`: guarda em `localStorage` o convite de liga aberto sem login; o `RequireAuth`
+  o retoma quando o login cai em `/` (Google e ativação).
 - `src/components/UserMenu.tsx`: foto/iniciais e nome (link para `/conta`) e botão Sair.
 - O `apiFetch` aceita `json` (corpo JSON) e o `ApiError` traz o `detail` do Problem Details em
   `detalhe`; `mensagemDeErro(erro, padrao)` escolhe a mensagem para o usuário.
@@ -70,7 +72,7 @@ frontend/
 └── src/
     ├── main.tsx            # fontes (@fontsource), CSS global e render
     ├── App.tsx             # QueryClientProvider + RouterProvider
-    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /conta, /admin, /admin/usuarios e 404
+    ├── routes.tsx          # rotas: /login e /ativar (PublicLayout) e, no AppShell, /, /mercado, /escalacao, /parciais, /liga, /liga/times/:id, /liga/convite/:token, /liga/gestao (ADMIN), /conta, /admin, /admin/usuarios e 404
     ├── index.css           # Tailwind + mapeamento dos tokens (@theme)
     ├── styles/tokens.css   # GERADO, não edite (veja abaixo)
     ├── api/                # cliente HTTP (apiFetch, getHealth, conta, usuarios) e QueryClient
@@ -96,6 +98,12 @@ Componentes para as telas: `PageHeader`, `Card` e `SplitView` (duas colunas na w
 O menu do usuário entra por `<AppShell userMenu={...} />`. O `/login` usa o `PublicLayout` (página
 cheia, fora do shell). Patrimônio e saldo vêm de `src/mocks/patrimonio.ts` até a #19.
 Nos testes, `mockViewport(largura)` (`src/test/viewport.ts`) simula a largura e o redimensionamento.
+
+## Liga (#24)
+
+`src/api/ligas.ts` tem as consultas. `/` resume a primeira liga do usuário; `/liga` tem as abas Geral e Rodada
+(lista no celular, tabela na web); `/liga/times/:id?rodada=` mostra o time de um participante (a escalação fica
+escondida com o mercado aberto); `/liga/gestao` é do ADMIN (criar, link de convite e membros).
 
 ## Tokens de design
 
