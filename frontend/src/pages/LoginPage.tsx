@@ -1,6 +1,6 @@
 import { LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router';
 import { ApiError, mensagemDeErro } from '../api/client';
 import { URL_LOGIN_GOOGLE } from '../api/conta';
 import { useLogin, useMe, useOpcoesLogin } from '../auth/useMe';
@@ -100,6 +100,10 @@ export function LoginPage() {
           </a>
         </>
       )}
+
+      <Link to="/privacidade" className="text-sm text-text-muted underline">
+        Política de privacidade
+      </Link>
     </section>
   );
 }
