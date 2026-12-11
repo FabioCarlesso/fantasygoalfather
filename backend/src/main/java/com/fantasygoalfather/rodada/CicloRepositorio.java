@@ -32,10 +32,13 @@ class CicloRepositorio {
      * @param mapeada tem ID na API-Football (sem ID, os scouts só vêm do ADMIN)
      * @param convertida os scouts da API já foram convertidos ao menos uma vez
      * @param participacoes atletas com participação gravada (API ou manual)
+     * @param resultadoManual status e placar definidos pelo ADMIN (a sincronização não os altera)
+     * @param scoutsManuais o ADMIN deu a partida como pronta só com dados manuais
      */
     record PartidaCiclo(long id, StatusPartida status, Instant dataHora, long clubeCasaId, long clubeVisitanteId,
             Integer placarCasa, Integer placarVisitante, boolean mapeada, boolean convertida,
-            boolean eventosPendentes, boolean definitiva, int participacoes) {
+            boolean eventosPendentes, boolean definitiva, int participacoes, boolean resultadoManual,
+            boolean scoutsManuais, String casa, String visitante) {
     }
 
     /** Horários de cada passo do ciclo da rodada (nulos enquanto o passo não aconteceu). */
@@ -117,11 +120,14 @@ class CicloRepositorio {
     List<PartidaCiclo> partidas(long rodadaId) {
         return jdbc.query("""
                 SELECT p.id, p.status, p.data_hora, p.clube_casa_id, p.clube_visitante_id, p.placar_casa,
-                       p.placar_visitante, (m.id IS NOT NULL) AS mapeada,
+                       p.placar_visitante, p.resultado_manual, p.scouts_manuais, cc.abreviacao AS casa,
+                       cv.abreviacao AS visitante, (m.id IS NOT NULL) AS mapeada,
                        (i.convertida_em IS NOT NULL) AS convertida, COALESCE(i.eventos_pendentes, FALSE) AS pendentes,
                        COALESCE(i.definitiva, FALSE) AS definitiva,
                        (SELECT COUNT(*) FROM participacao_partida pp WHERE pp.partida_id = p.id) AS participacoes
                 FROM partida p
+                JOIN clube cc ON cc.id = p.clube_casa_id
+                JOIN clube cv ON cv.id = p.clube_visitante_id
                 LEFT JOIN mapeamento_externo m
                        ON m.entidade = 'PARTIDA' AND m.provedor = 'API_FOOTBALL' AND m.id_interno = p.id
                 LEFT JOIN ingestao_partida i ON i.partida_id = p.id
@@ -131,7 +137,9 @@ class CicloRepositorio {
                 StatusPartida.valueOf(rs.getString("status")), instante(rs, "data_hora"), rs.getLong("clube_casa_id"),
                 rs.getLong("clube_visitante_id"), (Integer) rs.getObject("placar_casa"),
                 (Integer) rs.getObject("placar_visitante"), rs.getBoolean("mapeada"), rs.getBoolean("convertida"),
-                rs.getBoolean("pendentes"), rs.getBoolean("definitiva"), rs.getInt("participacoes")));
+                rs.getBoolean("pendentes"), rs.getBoolean("definitiva"), rs.getInt("participacoes"),
+                rs.getBoolean("resultado_manual"), rs.getBoolean("scouts_manuais"), rs.getString("casa"),
+                rs.getString("visitante")));
     }
 
     /** Início do 1º jogo válido (nem adiado, nem cancelado) da rodada. */
@@ -266,6 +274,100 @@ class CicloRepositorio {
                 FROM base b LEFT JOIN desempenho d ON d.atleta_id = b.atleta_id
                 ON CONFLICT (rodada_id, atleta_id) DO UPDATE SET media = EXCLUDED.media, jogos = EXCLUDED.jogos
                 """, p);
+    }
+
+    /**
+     * Impede, até o fim da transação, que alguém salve uma escalação (o salvamento trava a linha do time antes de
+     * ler os preços): quem esperar lê os preços já recalculados. Leituras não esperam.
+     */
+    void travarEscalacoes() {
+        jdbc.update("LOCK TABLE \"time\" IN EXCLUSIVE MODE", new MapSqlParameterSource());
+    }
+
+    /**
+     * Volta as linhas de {@code atleta_rodada} da rodada {@code proxima} ao preço da {@code consolidada}, com
+     * variação 0: o ponto de partida que a {@link ValorizacaoPrecos} espera, sem resto de um cálculo anterior.
+     */
+    void desfazerValorizacao(long consolidadaId, long proximaId) {
+        jdbc.update("""
+                UPDATE atleta_rodada p SET preco = c.preco, variacao = 0
+                FROM atleta_rodada c
+                WHERE p.rodada_id = :proxima AND c.rodada_id = :consolidada AND c.atleta_id = p.atleta_id
+                """, new MapSqlParameterSource("proxima", proximaId).addValue("consolidada", consolidadaId));
+    }
+
+    /**
+     * Preço de compra das escalações já salvas (ou copiadas) na rodada = preço atual do mercado dela. Atleta sem
+     * preço na rodada fica como está.
+     *
+     * @return linhas alteradas
+     */
+    int atualizarPrecosDeCompra(long rodadaId) {
+        return jdbc.update("""
+                UPDATE escalacao_atleta ea SET preco_compra = ar.preco
+                FROM escalacao e, atleta_rodada ar
+                WHERE e.id = ea.escalacao_id AND e.rodada_id = :rodada AND ar.rodada_id = :rodada
+                  AND ar.atleta_id = ea.atleta_id AND ar.preco <> ea.preco_compra
+                """, new MapSqlParameterSource("rodada", rodadaId));
+    }
+
+    /** Rodada da partida. */
+    Optional<RodadaInfo> rodadaDaPartida(long partidaId) {
+        return jdbc.query(RODADA + " WHERE r.id = (SELECT rodada_id FROM partida WHERE id = :id)",
+                new MapSqlParameterSource("id", partidaId), CicloRepositorio::rodada).stream().findFirst();
+    }
+
+    /** Clube da partida, para a tela do ADMIN. */
+    record ClubeInfo(long id, String nome, String abreviacao) {
+    }
+
+    Map<Long, ClubeInfo> clubes(Collection<Long> ids) {
+        Map<Long, ClubeInfo> clubes = new HashMap<>();
+        jdbc.query("SELECT id, nome, abreviacao FROM clube WHERE id IN (:ids)", new MapSqlParameterSource("ids", ids),
+                rs -> {
+                    clubes.put(rs.getLong("id"),
+                            new ClubeInfo(rs.getLong("id"), rs.getString("nome"), rs.getString("abreviacao")));
+                });
+        return clubes;
+    }
+
+    /** Jogador que pode ter scouts na partida. */
+    record JogadorInfo(long id, String apelido, String posicao, Long clubeId) {
+    }
+
+    /** Jogadores (sem os técnicos) que hoje estão num dos clubes, na ordem das posições. */
+    List<JogadorInfo> jogadores(Collection<Long> clubes) {
+        return jdbc.query("""
+                SELECT a.id, a.apelido, po.codigo, a.clube_id FROM atleta a JOIN posicao po ON po.id = a.posicao_id
+                WHERE a.clube_id IN (:clubes) AND po.codigo <> 'TEC'
+                ORDER BY a.posicao_id, a.apelido, a.id
+                """, new MapSqlParameterSource("clubes", clubes), (rs, i) -> new JogadorInfo(rs.getLong("id"),
+                rs.getString("apelido"), rs.getString("codigo"), rs.getLong("clube_id")));
+    }
+
+    /** Status, placar e (se informada) data definidos pelo ADMIN: a sincronização deixa de alterar a partida. */
+    void definirResultadoManual(long partidaId, StatusPartida status, Integer casa, Integer visitante,
+            Instant dataHora) {
+        jdbc.update("""
+                UPDATE partida SET status = :status, placar_casa = :casa, placar_visitante = :visitante,
+                    data_hora = COALESCE(:dataHora, data_hora), resultado_manual = TRUE
+                WHERE id = :id
+                """, new MapSqlParameterSource("id", partidaId)
+                .addValue("status", status.name())
+                .addValue("casa", casa, java.sql.Types.INTEGER)
+                .addValue("visitante", visitante, java.sql.Types.INTEGER)
+                .addValue("dataHora", offset(dataHora), java.sql.Types.TIMESTAMP_WITH_TIMEZONE));
+    }
+
+    /** Devolve status, placar e data à sincronização (os valores ficam até a próxima). */
+    void devolverResultado(long partidaId) {
+        jdbc.update("UPDATE partida SET resultado_manual = FALSE WHERE id = :id",
+                new MapSqlParameterSource("id", partidaId));
+    }
+
+    void definirScoutsManuais(long partidaId, boolean manuais) {
+        jdbc.update("UPDATE partida SET scouts_manuais = :manuais WHERE id = :id",
+                new MapSqlParameterSource("id", partidaId).addValue("manuais", manuais));
     }
 
     /** IDs dos atletas suspensos (automático) para cumprir na rodada. */

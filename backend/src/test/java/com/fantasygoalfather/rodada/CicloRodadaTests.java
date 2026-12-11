@@ -423,7 +423,7 @@ class CicloRodadaTests {
     }
 
     @Test
-    void suspensaoPorCartoesApareceNaRodadaSeguinteEOManualPrevalece() {
+    void suspensaoPorCartoesApareceNaRodadaSeguinteEOManualPrevaleceAteLa() {
         jdbc.update("UPDATE config_jogo SET amarelos_para_suspensao = 2 WHERE temporada_id = ?", temporada2024());
         long interBahia = partida(INTER_BAHIA);
         fecharEIniciar(1);
@@ -432,20 +432,36 @@ class CicloRodadaTests {
         // Vermelho (lançado pelo ADMIN) para o Fernando, que também levou amarelo no jogo: suspenso por CV, e o
         // amarelo do jogo da expulsão não conta.
         ingestao.corrigirManual(interBahia, atleta(FERNANDO), Map.of("CV", 1), null, null);
-        // Maurício também é expulso, mas o ADMIN marcou dúvida (MANUAL): o status dele não muda.
+        // Maurício também é expulso. O ADMIN tinha marcado dúvida (MANUAL) na rodada 1: vale até a abertura da 2.
         ingestao.corrigirManual(interBahia, atleta(MAURICIO), Map.of("CV", 1), null, null);
         statusAtletas.definirManual(atleta(MAURICIO), StatusAtleta.DUVIDA);
+        ciclo.avancar(true);
+        assertThat(statusDoAtleta(MAURICIO)).containsExactly("DUVIDA", "MANUAL");
+        // Cai no meio da abertura da rodada 2; o ADMIN corrige o Bustos já para ela: a retomada não desfaz.
+        times.falharAbrir.set(true);
+        andar("2024-04-15T01:31:00Z");
+        assertThatThrownBy(() -> ciclo.avancar(true)).hasMessageContaining("queda simulada na abertura");
+        statusAtletas.definirManual(atleta(BUSTOS), StatusAtleta.DUVIDA);
         andar("2024-04-15T01:31:00Z");
         ciclo.avancar(true);
         assertThat(statusDa(1)).isEqualTo("CONSOLIDADA");
 
         assertThat(statusDoAtleta(FERNANDO)).containsExactly("SUSPENSO", "AUTOMATICO");
-        assertThat(statusDoAtleta(MAURICIO)).containsExactly("DUVIDA", "MANUAL");
+        assertThat(statusDoAtleta(MAURICIO)).containsExactly("SUSPENSO", "AUTOMATICO");
         assertThat(suspensao(FERNANDO, 2)).isEqualTo("CV");
         assertThat(suspensao(MAURICIO, 2)).isEqualTo("CV");
         // Bustos tem 1 amarelo de 2: ainda não suspenso.
-        assertThat(statusDoAtleta(BUSTOS)).containsExactly("PROVAVEL", "AUTOMATICO");
+        assertThat(statusDoAtleta(BUSTOS)).containsExactly("DUVIDA", "MANUAL");
         assertThat(suspensao(BUSTOS, 2)).isNull();
+
+        // O ADMIN libera o Maurício na rodada 2; ao devolvê-lo ao automático, volta a suspenso (cumpre nela).
+        statusAtletas.definirManual(atleta(MAURICIO), StatusAtleta.PROVAVEL);
+        assertThat(statusDoAtleta(MAURICIO)).containsExactly("PROVAVEL", "MANUAL");
+        statusAtletas.voltarAoAutomatico(atleta(MAURICIO));
+        assertThat(statusDoAtleta(MAURICIO)).containsExactly("SUSPENSO", "AUTOMATICO");
+        // Atualizar os contundidos no meio da rodada não tira a suspensão.
+        statusAtletas.atualizarContundidos(2024, 2);
+        assertThat(statusDoAtleta(MAURICIO)).containsExactly("SUSPENSO", "AUTOMATICO");
 
         // Rodada 2: Bustos leva o 2º amarelo.
         ingestao.corrigirManual(partida(INTER_BAHIA + DESLOCAMENTO_ID), atleta(BUSTOS), Map.of("CA", 1), true, 90);
@@ -455,7 +471,7 @@ class CicloRodadaTests {
         assertThat(statusDoAtleta(FERNANDO)).containsExactly("PROVAVEL", "AUTOMATICO");
         assertThat(statusDoAtleta(BUSTOS)).containsExactly("SUSPENSO", "AUTOMATICO");
         assertThat(suspensao(BUSTOS, 3)).isEqualTo("AMARELOS");
-        assertThat(statusDoAtleta(MAURICIO)).containsExactly("DUVIDA", "MANUAL");
+        assertThat(statusDoAtleta(MAURICIO)).containsExactly("PROVAVEL", "AUTOMATICO");
 
         // Rodada 3: novo amarelo do Bustos. A contagem recomeçou depois da suspensão: 1 de 2, não suspende.
         ingestao.corrigirManual(partida(INTER_BAHIA + 2 * DESLOCAMENTO_ID), atleta(BUSTOS), Map.of("CA", 1), true, 90);

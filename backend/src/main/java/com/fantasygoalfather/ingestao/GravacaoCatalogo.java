@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Grava no catálogo o que veio de um {@link ProvedorDados}, de forma idempotente: cada entidade é achada
  * pelo ID externo em {@code mapeamento_externo}; se já existe, é atualizada, senão é criada e mapeada.
  * <ul>
- *   <li>Partida remarcada: atualiza data, rodada, status e placar.</li>
+ *   <li>Partida remarcada: atualiza data, rodada, status e placar. A que tem resultado manual do ADMIN não muda.</li>
  *   <li>Atleta transferido: muda de clube mantendo o mesmo registro (e o histórico ligado a ele).</li>
  *   <li>Atleta que saiu do elenco e não está em outro clube sincronizado: fica sem clube. Um elenco vazio
  *   é tratado como falha do provedor e não tira ninguém do clube.</li>
@@ -89,14 +89,16 @@ public class GravacaoCatalogo {
             Clube casa = garantirClube(provedor, externa.casa());
             Clube visitante = garantirClube(provedor, externa.visitante());
             Partida partida = mapeado(Entidade.PARTIDA, provedor, externa.id())
-                    .flatMap(partidas::findById)
+                    .flatMap(partidas::travar)
                     .orElse(null);
             if (partida == null) {
                 partida = partidas.save(new Partida(rodada, casa, visitante, externa.dataHora(), externa.status()));
                 mapear(Entidade.PARTIDA, partida.getId(), provedor, externa.id());
             }
-            partida.atualizar(rodada, externa.dataHora(), externa.status(), externa.placarCasa(),
-                    externa.placarVisitante());
+            if (!partida.isResultadoManual()) {
+                partida.atualizar(rodada, externa.dataHora(), externa.status(), externa.placarCasa(),
+                        externa.placarVisitante());
+            }
         }
         return externas.size();
     }

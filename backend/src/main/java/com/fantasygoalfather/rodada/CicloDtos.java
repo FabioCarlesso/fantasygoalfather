@@ -24,11 +24,12 @@ public final class CicloDtos {
      * @param transicoesPermitidas destinos que o ADMIN pode forçar (só na rodada atual)
      * @param detalhes partidas com a situação de cada uma (só na consulta do ADMIN)
      * @param pendencias o que ainda impede a consolidação (só na consulta do ADMIN)
+     * @param podeReprocessar se o ADMIN pode reprocessar a rodada agora (só na consulta do ADMIN)
      */
     public record CicloDto(int temporada, int rodada, StatusRodada status, boolean atual, boolean mercadoAberto,
             Instant fechamentoMercado, boolean fechamentoCalculado, Instant agora, MarcosDto marcos,
             ResumoPartidasDto partidas, int pontuacoes, Set<StatusRodada> transicoesPermitidas,
-            List<PartidaCicloDto> detalhes, List<String> pendencias) {
+            List<PartidaCicloDto> detalhes, List<String> pendencias, Boolean podeReprocessar) {
     }
 
     /** Horários de cada passo do ciclo; nulos enquanto o passo não aconteceu. */
@@ -42,10 +43,14 @@ public final class CicloDtos {
     /**
      * Partida da rodada no ciclo.
      *
+     * @param casa abreviação do mandante
      * @param situacao PRONTA, FORA_DA_JANELA, NAO_ENCERRADA ou AGUARDANDO_SCOUTS
+     * @param resultadoManual status e placar definidos pelo ADMIN
+     * @param scoutsManuais dada como pronta pelo ADMIN só com dados manuais
      */
-    public record PartidaCicloDto(long id, Instant dataHora, StatusPartida status, String situacao,
-            int atletasComScouts, boolean buscaDefinitiva) {
+    public record PartidaCicloDto(long id, Instant dataHora, StatusPartida status, String casa, String visitante,
+            Integer placarCasa, Integer placarVisitante, String situacao, int atletasComScouts,
+            boolean buscaDefinitiva, boolean resultadoManual, boolean scoutsManuais) {
     }
 
     /**

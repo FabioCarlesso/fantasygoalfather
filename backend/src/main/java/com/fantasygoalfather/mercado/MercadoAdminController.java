@@ -1,5 +1,9 @@
 package com.fantasygoalfather.mercado;
 
+import com.fantasygoalfather.admin.Auditoria;
+import com.fantasygoalfather.catalogo.OrigemStatus;
+import com.fantasygoalfather.catalogo.StatusAtleta;
+import com.fantasygoalfather.mercado.MercadoDtos.AtletaStatusDto;
 import com.fantasygoalfather.mercado.MercadoDtos.AtualizarFaixaPrecoRequest;
 import com.fantasygoalfather.mercado.MercadoDtos.AtualizarStatusRequest;
 import com.fantasygoalfather.mercado.MercadoDtos.FaixaPrecoDto;
@@ -11,6 +15,10 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
+import org.springdoc.core.annotations.ParameterObject;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,14 +69,27 @@ public class MercadoAdminController {
         return precos.definirFaixa(temporada, posicao, req.preco());
     }
 
+    @GetMapping("/atletas")
+    @Operation(summary = "Atletas com o status e a origem dele, por apelido (paginado; o sort é ignorado)")
+    public Page<AtletaStatusDto> atletas(@RequestParam(required = false) Long clube,
+            @RequestParam(required = false) String posicao,
+            @RequestParam(required = false) StatusAtleta status,
+            @RequestParam(required = false) OrigemStatus origem,
+            @Parameter(description = "Trecho do apelido ou do nome") @RequestParam(required = false) String busca,
+            @ParameterObject @PageableDefault(size = 50) Pageable pageable) {
+        return this.status.listar(clube, posicao, status, origem, busca, pageable);
+    }
+
     @PutMapping("/atletas/{id}/status")
-    @Operation(summary = "Define o status do atleta (origem MANUAL): prevalece sobre o automático")
+    @Operation(summary = "Define o status do atleta (origem MANUAL): prevalece sobre o automático até a abertura da "
+            + "próxima rodada")
     public StatusAtletaDto definirStatus(@PathVariable Long id, @Valid @RequestBody AtualizarStatusRequest req) {
+        Auditoria.detalhar("status " + req.status());
         return status.definirManual(id, req.status());
     }
 
     @DeleteMapping("/atletas/{id}/status")
-    @Operation(summary = "Devolve o atleta ao status automático (padrão \"provável\")")
+    @Operation(summary = "Devolve o atleta ao status automático (suspenso, se cumpre suspensão; senão, provável)")
     public StatusAtletaDto voltarAoAutomatico(@PathVariable Long id) {
         return status.voltarAoAutomatico(id);
     }

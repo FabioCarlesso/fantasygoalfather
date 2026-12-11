@@ -13,7 +13,7 @@ import java.util.Set;
  *   └───────────┘ (reabrir o mercado: só o ADMIN)
  * </pre>
  * A volta de CONSOLIDADA não existe: a rodada seguinte já foi aberta em cima dos pontos consolidados (corrigir
- * depois disso é reprocessamento, #22).
+ * depois disso é {@link CicloRodadaService#reprocessar reprocessamento}, que mantém o status).
  */
 public final class MaquinaEstadosRodada {
 
