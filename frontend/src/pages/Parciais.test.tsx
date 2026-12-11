@@ -138,7 +138,9 @@ describe('ParciaisPage', () => {
       ...PARCIAIS,
       meuTime: {
         ...PARCIAIS.meuTime!,
-        reservas: [atleta({ id: 30, apelido: 'Banco', capitao: false, scouts: [] })],
+        // O backend move a braçadeira para quem entrou.
+        atletas: PARCIAIS.meuTime!.atletas.map((a) => ({ ...a, capitao: false })),
+        reservas: [atleta({ id: 30, apelido: 'Banco', capitao: true, scouts: [] })],
         substituicoes: [{ saiu: 1, entrou: 30 }],
       },
     };

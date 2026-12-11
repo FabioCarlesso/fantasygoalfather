@@ -88,6 +88,9 @@ public class EscalacaoService {
                 .findFirst().orElse(null);
         Set<Long> ids = new LinkedHashSet<>(request.atletas());
         ids.addAll(request.reservasOuVazio());
+        if (request.reservaLuxo() != null) {
+            ids.add(request.reservaLuxo());
+        }
         if (request.capitao() != null) {
             ids.add(request.capitao());
         }
