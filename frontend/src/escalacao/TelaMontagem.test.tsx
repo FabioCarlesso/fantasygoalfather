@@ -98,6 +98,7 @@ describe('montagem no celular', () => {
       atletas: TIME_COMPLETO.map((a) => a.id),
       capitao: 9,
       reservas: [],
+      reservaLuxo: null,
     });
   }, 20_000);
 
@@ -123,6 +124,12 @@ describe('montagem no celular', () => {
     await screen.findByRole('heading', { level: 1, name: 'Escalação' });
     expect(screen.getByText('Zagueirinho')).toBeInTheDocument();
     expect(botao('Tirar Zagueirinho do banco')).toBeInTheDocument();
+    // Reserva de luxo (#33): marca e desmarca com o mesmo botão.
+    await user.click(botao('Marcar Zagueirinho como reserva de luxo'));
+    expect(botao('Desmarcar Zagueirinho como reserva de luxo')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     // O reserva não entra no custo.
     await user.click(botao('Salvar time'));
     expect(await screen.findByText('Time salvo para a rodada 1.')).toBeInTheDocument();
@@ -131,6 +138,7 @@ describe('montagem no celular', () => {
       atletas: TIME_COMPLETO.map((a) => a.id),
       capitao: 9,
       reservas: [20],
+      reservaLuxo: 20,
     });
   }, 20_000);
 

@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { parciaisQuery, type Parciais } from '../api/parciais';
+import {
+  parciaisQuery,
+  type AtletaParcial,
+  type Parciais,
+  type TimeParcial,
+} from '../api/parciais';
 import { regrasQuery } from '../api/regras';
 import { EstadoSessao } from '../auth/RequireAuth';
 import { Abas } from '../components/Abas';
@@ -15,6 +20,16 @@ import { SplitView } from '../components/SplitView';
 import { formatarPontos } from '../lib/formato';
 
 const hora = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** O capitão, ou quem herdou a braçadeira dele ao entrar no seu lugar. */
+function textoCapitao(time: TimeParcial, capitao: AtletaParcial, multiplicador: number): string {
+  const vezes = `×${multiplicador.toLocaleString('pt-BR')}`;
+  const troca = (time.substituicoes ?? []).find((t) => t.saiu === capitao.id);
+  const herdeiro = troca && (time.reservas ?? []).find((r) => r.id === troca.entrou);
+  return herdeiro
+    ? `Braçadeira com ${herdeiro.apelido} ${vezes} (no lugar de ${capitao.apelido})`
+    : `Capitão ${capitao.apelido} ${vezes}`;
+}
 
 function MeuTime({ parciais }: { parciais: Parciais }) {
   const { data: regras } = useQuery(regrasQuery);
@@ -49,10 +64,8 @@ function MeuTime({ parciais }: { parciais: Parciais }) {
             {[
               `${meuTime.jogaram} de ${meuTime.atletas.length} jogaram`,
               capitao &&
-                ((meuTime.substituicoes ?? []).some((t) => t.saiu === capitao.id)
-                  ? `Capitão ${capitao.apelido} saiu: sem bônus`
-                  : regras &&
-                    `Capitão ${capitao.apelido} ×${regras.config.multiplicadorCapitao.toLocaleString('pt-BR')}`),
+                regras &&
+                textoCapitao(meuTime, capitao, regras.config.multiplicadorCapitao),
               posicao && `${posicao}º na rodada`,
             ]
               .filter(Boolean)

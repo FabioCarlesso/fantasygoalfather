@@ -12,9 +12,11 @@ export function ReservasParciais({ time }: { time: TimeParcial }) {
       <h2 className="font-bold">Banco de reservas</h2>
       {substituicoes.length > 0 ? (
         <ul className="flex flex-col gap-1 text-sm font-semibold text-success">
-          {substituicoes.map(({ saiu, entrou }) => (
+          {substituicoes.map(({ saiu, entrou, luxo }) => (
             <li key={entrou}>
-              {apelido(entrou)} entrou no lugar de {apelido(saiu)}
+              {luxo
+                ? `${apelido(entrou)} (reserva de luxo) fez mais pontos e entrou no lugar de ${apelido(saiu)}`
+                : `${apelido(entrou)} entrou no lugar de ${apelido(saiu)}`}
             </li>
           ))}
         </ul>

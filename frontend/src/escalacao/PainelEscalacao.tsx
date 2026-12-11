@@ -239,6 +239,8 @@ function BancoReservas({ montagem, onReserva, problemas, mensagens }: BancoReser
         O reserva entra no lugar do titular da posição que não entrar em campo, se fizer mais
         pontos. Pode custar até o preço do titular mais barato da posição e não entra no custo do
         time.
+        {montagem.luxoLigado &&
+          ' O reserva de luxo entra até no lugar de quem jogou: substitui o titular da posição que fizer menos pontos que ele.'}
       </p>
       <ul className="flex flex-col divide-y divide-border">
         {posicoes.map((posicao) => {
@@ -259,11 +261,15 @@ function BancoReservas({ montagem, onReserva, problemas, mensagens }: BancoReser
             ) : null;
           }
           const entrou = substituiu.get(reserva.id);
+          const luxo = reserva.id === montagem.reservaLuxo;
           return (
             <li key={posicao} className="flex items-center gap-3 py-2">
               <span className="w-8 shrink-0 text-xs font-bold text-text-muted">{posicao}</span>
               <div className="min-w-0 flex-1 text-sm">
-                <p className="truncate font-semibold text-text">{reserva.apelido}</p>
+                <p className="truncate font-semibold text-text">
+                  {reserva.apelido}
+                  {luxo && ' (luxo)'}
+                </p>
                 <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-muted tabular-nums">
                   <span>{reserva.clube?.abreviacao ?? 'sem clube'}</span>
                   <span>
@@ -277,7 +283,23 @@ function BancoReservas({ montagem, onReserva, problemas, mensagens }: BancoReser
                 {!aberto && entrou != null && (
                   <p className="text-xs font-semibold text-success">
                     Entrou no lugar de {nome(entrou)}
+                    {luxo && ' (reserva de luxo)'}
                   </p>
+                )}
+                {aberto && montagem.luxoLigado && (
+                  <button
+                    type="button"
+                    aria-pressed={luxo}
+                    aria-label={
+                      luxo
+                        ? `Desmarcar ${reserva.apelido} como reserva de luxo`
+                        : `Marcar ${reserva.apelido} como reserva de luxo`
+                    }
+                    className={`${CHIP} mt-1 ${luxo ? CHIP_ATIVO : CHIP_INATIVO}`}
+                    onClick={() => montagem.alternarLuxo(reserva.id)}
+                  >
+                    {luxo ? 'Reserva de luxo' : 'Tornar luxo'}
+                  </button>
                 )}
                 {mensagens(reserva.id).map((mensagem) => (
                   <p

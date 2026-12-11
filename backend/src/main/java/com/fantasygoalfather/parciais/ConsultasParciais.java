@@ -95,8 +95,12 @@ class ConsultasParciais {
                 rs.getBoolean("jogou"), rs.getBoolean("fora_da_janela")));
     }
 
-    /** Atleta escalado por um time; {@code reserva}: está no banco de reservas (#55). */
-    record Escalado(long timeId, String esquema, Long capitaoId, AtletaCatalogo atleta, boolean reserva) {
+    /**
+     * Atleta escalado por um time; {@code reserva}: está no banco de reservas (#55); {@code luxo}: é o reserva de
+     * luxo (#33), com a reserva de luxo ligada na temporada.
+     */
+    record Escalado(long timeId, String esquema, Long capitaoId, AtletaCatalogo atleta, boolean reserva,
+            boolean luxo) {
     }
 
     /**
@@ -105,12 +109,12 @@ class ConsultasParciais {
      */
     Map<Long, List<Escalado>> escalados(Long rodadaId) {
         Map<Long, List<Escalado>> porTime = new HashMap<>();
-        jdbc.query("SELECT e.time_id, es.codigo AS esquema, e.capitao_id, ea.reserva, " + ATLETA + """
+        jdbc.query("SELECT e.time_id, es.codigo AS esquema, e.capitao_id, ea.reserva, ea.luxo, " + ATLETA + """
                 FROM escalacao e
                 JOIN esquema es ON es.id = e.esquema_id
-                JOIN (SELECT escalacao_id, atleta_id, FALSE AS reserva FROM escalacao_atleta
+                JOIN (SELECT escalacao_id, atleta_id, FALSE AS reserva, FALSE AS luxo FROM escalacao_atleta
                       UNION ALL
-                      SELECT er.escalacao_id, er.atleta_id, TRUE FROM escalacao_reserva er
+                      SELECT er.escalacao_id, er.atleta_id, TRUE, er.luxo AND cj.reserva_luxo FROM escalacao_reserva er
                       JOIN escalacao e2 ON e2.id = er.escalacao_id
                       JOIN rodada r2 ON r2.id = e2.rodada_id
                       JOIN config_jogo cj ON cj.temporada_id = r2.temporada_id AND cj.reservas) ea
@@ -121,7 +125,7 @@ class ConsultasParciais {
                 ORDER BY ea.reserva, p.id, a.apelido, a.id
                 """, new MapSqlParameterSource("rodada", rodadaId), rs -> {
             Escalado e = new Escalado(rs.getLong("time_id"), rs.getString("esquema"),
-                    rs.getObject("capitao_id", Long.class), atleta(rs), rs.getBoolean("reserva"));
+                    rs.getObject("capitao_id", Long.class), atleta(rs), rs.getBoolean("reserva"), rs.getBoolean("luxo"));
             porTime.computeIfAbsent(e.timeId(), t -> new ArrayList<>()).add(e);
         });
         return porTime;

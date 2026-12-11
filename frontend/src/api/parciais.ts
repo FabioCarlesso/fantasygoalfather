@@ -58,8 +58,8 @@ export interface TimeParcial {
   atletas: AtletaParcial[];
   /** Banco de reservas (#55). */
   reservas: AtletaParcial[];
-  /** Reservas que já entraram no lugar de titulares. */
-  substituicoes: { saiu: number; entrou: number }[];
+  /** Reservas que já entraram no lugar de titulares; `luxo`: pela regra do reserva de luxo (#33). */
+  substituicoes: { saiu: number; entrou: number; luxo?: boolean }[];
 }
 
 export interface Parciais {

@@ -99,7 +99,7 @@ class ConsultasEscalacao {
     List<ReservaDto> reservas(Long escalacaoId, Long rodadaId) {
         return jdbc.query("""
                 SELECT a.id, a.apelido, a.foto_url, a.status, p.codigo AS posicao, ar.preco, ar.pontos,
-                       er.substituiu_id, c.id AS clube_id, c.nome AS clube_nome, c.abreviacao AS clube_abreviacao,
+                       er.substituiu_id, er.luxo, c.id AS clube_id, c.nome AS clube_nome, c.abreviacao AS clube_abreviacao,
                        c.escudo_url AS clube_escudo
                 FROM escalacao_reserva er
                 JOIN atleta a ON a.id = er.atleta_id
@@ -116,7 +116,7 @@ class ConsultasEscalacao {
                     return new ReservaDto(rs.getLong("id"), rs.getString("apelido"), rs.getString("posicao"), clube,
                             StatusAtleta.valueOf(rs.getString("status")), rs.getString("foto_url"),
                             rs.getBigDecimal("preco"), rs.getBigDecimal("pontos"),
-                            rs.getObject("substituiu_id", Long.class));
+                            rs.getObject("substituiu_id", Long.class), rs.getBoolean("luxo"));
                 });
     }
 
@@ -132,14 +132,14 @@ class ConsultasEscalacao {
 
     /** Reserva escalado na rodada, para a consolidação. */
     record ReservaConsolidacao(Long escalacaoId, Long timeId, Long atletaId, String posicao, BigDecimal pontos,
-            boolean jogou) {
+            boolean jogou, boolean luxo) {
     }
 
     /** Reservas de todas as escalações da rodada, na ordem das posições. */
     List<ReservaConsolidacao> reservasConsolidacao(Long rodadaId) {
         return jdbc.query("""
                 SELECT e.id AS escalacao_id, e.time_id, er.atleta_id, p.codigo AS posicao, ar.pontos,
-                       COALESCE(pa.jogou, FALSE) AS jogou
+                       COALESCE(pa.jogou, FALSE) AS jogou, er.luxo
                 FROM escalacao e
                 JOIN escalacao_reserva er ON er.escalacao_id = e.id
                 JOIN atleta a ON a.id = er.atleta_id
@@ -151,7 +151,7 @@ class ConsultasEscalacao {
                 """, new MapSqlParameterSource("rodada", rodadaId),
                 (rs, n) -> new ReservaConsolidacao(rs.getLong("escalacao_id"), rs.getLong("time_id"),
                         rs.getLong("atleta_id"), rs.getString("posicao"), rs.getBigDecimal("pontos"),
-                        rs.getBoolean("jogou")));
+                        rs.getBoolean("jogou"), rs.getBoolean("luxo")));
     }
 
     /** Grava quem cada reserva substituiu na rodada (regrava tudo: idempotente). */

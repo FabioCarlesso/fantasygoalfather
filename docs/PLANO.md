@@ -40,7 +40,7 @@ Fontes: `data/cartola/2026/api/atletas/pontuados/*.json` e `api/time/id/*`.
 **Ainda em aberto, a definir pelo grupo:**
 - Minutos mínimos para ganhar SG.
 - O que acontece com jogo adiado. No Cartola, o atleta não pontua e o preço não muda.
-- Reservas por posição: entram no lançamento se o grupo aprovar (#55, docs/REGRAS.md §1.1). Reserva de luxo: #33.
+- Reservas por posição: entram no lançamento se o grupo aprovar (#55, docs/REGRAS.md §1.1). Reserva de luxo também (#33, §1.2).
 
 Todas as regras ficam em tabela (`regra_scout`, `config_liga`), não no código.
 
@@ -142,7 +142,7 @@ Preços iniciais de 2027: usar o preço final de 2026 do arquivo para atletas qu
 | **F3 Liga e beta** | 18–26/jan | Liga de pontos corridos, ranking da rodada e geral, parciais ao vivo, tela de admin, **replay da temporada 2024 como ensaio**, convite aos amigos, assinatura do plano pago |
 | **🚀 Lançamento** | 27/jan | 1ª rodada do Brasileirão 2027 |
 | **F4 Pós-lançamento** | fev | Valorização (precisa estar pronta ao fim da 1ª rodada, ou o preço fica congelado na rodada 1), rankings por mês e turno, mata-mata |
-| **F5 Extras** | mar+ | Hall da fama com os 10+ anos de histórico do Cartola, estatísticas, notificações push, reserva de luxo |
+| **F5 Extras** | mar+ | Hall da fama com os 10+ anos de histórico do Cartola, estatísticas, notificações push |
 
 **Caminho crítico:** dados da API-Football → pontuação → fechamento de mercado. Se a API atrasar, o `ManualProvider` garante a rodada.
 

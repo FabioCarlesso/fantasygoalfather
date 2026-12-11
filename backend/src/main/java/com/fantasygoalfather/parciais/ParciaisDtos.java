@@ -70,8 +70,8 @@ public final class ParciaisDtos {
             List<AtletaParcialDto> atletas, List<AtletaParcialDto> reservas, List<SubstituicaoDto> substituicoes) {
     }
 
-    /** O titular {@code saiu} deu lugar ao reserva {@code entrou}. */
-    public record SubstituicaoDto(Long saiu, Long entrou) {
+    /** O titular {@code saiu} deu lugar ao reserva {@code entrou}; {@code luxo}: pela regra do reserva de luxo. */
+    public record SubstituicaoDto(Long saiu, Long entrou, boolean luxo) {
     }
 
     /**

@@ -22,6 +22,7 @@ import {
   rascunhoDaEscalacao,
   remover,
   removerReserva,
+  alternarLuxo,
   trocarEsquema,
   type Rascunho,
 } from './rascunho';
@@ -67,6 +68,7 @@ export function useMontagem() {
         atletas: pedido.atletas.map((a) => a.id),
         capitao: pedido.capitaoId,
         reservas: pedido.reservas.map((r) => r.id),
+        reservaLuxo: pedido.reservaLuxo ?? null,
       }),
     onSuccess: (salva, pedido) => {
       queryClient.setQueryData(minhaEscalacaoQuery.queryKey, salva);
@@ -123,6 +125,8 @@ export function useMontagem() {
   const { patrimonio } = escalacao;
   const { bloquearIndisponivel } = regras.config;
   const reservasLigadas = regras.config.reservas;
+  // `?? true`: backend anterior à reserva de luxo, durante o deploy.
+  const luxoLigado = reservasLigadas && (regras.config.reservaLuxo ?? true);
   const vagas = regras.esquemas.find((e) => e.codigo === base.esquema)?.vagas ?? null;
   const escalados = aberto && mercado ? atualizar(base.atletas, mercado) : base.atletas;
   const reservas = aberto && mercado ? atualizar(base.reservas, mercado) : base.reservas;
@@ -158,6 +162,9 @@ export function useMontagem() {
     /** Banco de reservas (#55). */
     reservas,
     reservasLigadas,
+    /** Reserva de luxo (#33): um dos reservas, ou nulo. */
+    reservaLuxo: luxoLigado ? (base.reservaLuxo ?? null) : null,
+    luxoLigado,
     capitaoId: base.capitaoId,
     patrimonio,
     custo,
@@ -187,6 +194,7 @@ export function useMontagem() {
     escalarReserva: (atleta: AtletaMercado) =>
       mudar(adicionarReserva(base, atletaDoMercado(atleta))),
     removerReserva: (id: number) => mudar(removerReserva(base, id)),
+    alternarLuxo: (id: number) => mudar(alternarLuxo(base, id)),
     remover: (id: number) => mudar(remover(base, id)),
     tornarCapitao: (id: number) => mudar(alternarCapitao(base, id)),
     mudarEsquema: (codigo: string) => {

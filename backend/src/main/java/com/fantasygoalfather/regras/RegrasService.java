@@ -65,6 +65,9 @@ public class RegrasService {
         if (req.reservas() != null) {
             config.definirReservas(req.reservas());
         }
+        if (req.reservaLuxo() != null) {
+            config.definirReservaLuxo(req.reservaLuxo());
+        }
         if (req.valorizacao() != null) {
             config.definirValorizacao(req.valorizacao().aplicarA(config.getValorizacao()));
         }

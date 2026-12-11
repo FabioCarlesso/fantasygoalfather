@@ -39,6 +39,10 @@ public enum RegraEscalacao {
     RESERVA_SEM_TITULAR,
     /** Reserva mais caro que o titular mais barato da posição. */
     RESERVA_CARO,
+    /** Reserva de luxo desligada na temporada ({@code config_jogo.reserva_luxo} ou as reservas). */
+    RESERVA_LUXO_DESATIVADA,
+    /** O reserva de luxo não está entre os reservas. */
+    RESERVA_LUXO_FORA_DO_BANCO,
     /** Mercado fechado: nenhuma alteração é aceita (HTTP 423). */
     MERCADO_FECHADO
 }

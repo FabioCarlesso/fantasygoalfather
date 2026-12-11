@@ -36,15 +36,21 @@ public final class EscalacaoDtos {
      * @param atletas IDs dos 11 jogadores e do técnico
      * @param capitao ID do capitão (um dos jogadores, não o técnico)
      * @param reservas IDs dos reservas, até um por posição de jogador (opcional)
+     * @param reservaLuxo ID do reserva de luxo, um dos reservas (opcional)
      */
     public record SalvarEscalacaoRequest(
             @NotBlank String esquema,
             @NotNull @Size(max = 30) List<@NotNull Long> atletas,
             Long capitao,
-            @Size(max = 10) List<@NotNull Long> reservas) {
+            @Size(max = 10) List<@NotNull Long> reservas,
+            Long reservaLuxo) {
 
         public SalvarEscalacaoRequest(String esquema, List<Long> atletas, Long capitao) {
-            this(esquema, atletas, capitao, null);
+            this(esquema, atletas, capitao, null, null);
+        }
+
+        public SalvarEscalacaoRequest(String esquema, List<Long> atletas, Long capitao, List<Long> reservas) {
+            this(esquema, atletas, capitao, reservas, null);
         }
 
         /** Reservas pedidos, sem nulo. */
@@ -91,9 +97,10 @@ public final class EscalacaoDtos {
      *
      * @param preco preço no mercado da rodada (nulo se não tem)
      * @param substituiu titular em cujo lugar entrou, depois da consolidação (nulo: não entrou)
+     * @param luxo reserva de luxo (#33)
      */
     public record ReservaDto(Long id, String apelido, String posicao, ClubeDto clube, StatusAtleta status,
-            String fotoUrl, BigDecimal preco, BigDecimal pontos, Long substituiu) {
+            String fotoUrl, BigDecimal preco, BigDecimal pontos, Long substituiu, boolean luxo) {
     }
 
     /** Atleta escalado: preço pago e, depois da consolidação, os pontos na rodada. */

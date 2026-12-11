@@ -48,6 +48,9 @@ public class ConfigJogo {
     @Column(nullable = false)
     private boolean reservas = true;
 
+    @Column(name = "reserva_luxo", nullable = false)
+    private boolean reservaLuxo = true;
+
     protected ConfigJogo() {
     }
 
@@ -68,6 +71,10 @@ public class ConfigJogo {
 
     public void definirReservas(boolean reservas) {
         this.reservas = reservas;
+    }
+
+    public void definirReservaLuxo(boolean reservaLuxo) {
+        this.reservaLuxo = reservaLuxo;
     }
 
     public void definirValorizacao(ParametrosValorizacao valorizacao) {
@@ -108,6 +115,11 @@ public class ConfigJogo {
 
     public boolean isReservas() {
         return reservas;
+    }
+
+    /** Reserva de luxo (#33): só vale com as reservas ligadas. */
+    public boolean isReservaLuxo() {
+        return reservaLuxo;
     }
 
     public ParametrosValorizacao getValorizacao() {

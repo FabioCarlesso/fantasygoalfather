@@ -24,6 +24,7 @@ export const REGRAS: Regras = {
     bloquearIndisponivel: false,
     amarelosParaSuspensao: 3,
     reservas: true,
+    reservaLuxo: true,
     valorizacao: {
       k: 0.22,
       limiar: 0.52,

@@ -4,6 +4,7 @@ import { filtrar, type FiltrosMercado } from './filtros';
 import {
   adicionar,
   adicionarReserva,
+  alternarLuxo,
   alternarCapitao,
   atletaDoMercado,
   atualizar,
@@ -29,6 +30,26 @@ describe('rascunho', () => {
     expect(trocarEsquema(comBanco, '3-5-2', vagas).reservas).toEqual([]);
     const semLat = remover(comBanco, 2);
     expect(adicionar(semLat, outroLat).reservas).toEqual([]);
+  });
+
+  it('reserva de luxo: só um dos reservas, e sai junto com ele do banco', () => {
+    const lat = atletaDoMercado(atletaMercado(40, 'LAT'));
+    const outroLat = atletaDoMercado(atletaMercado(41, 'LAT'));
+    const zag = atletaDoMercado(atletaMercado(42, 'ZAG'));
+    const comBanco = adicionarReserva(adicionarReserva(COMPLETO, lat), zag);
+    expect(alternarLuxo(comBanco, 99)).toBe(comBanco);
+    const comLuxo = alternarLuxo(comBanco, 40);
+    expect(comLuxo.reservaLuxo).toBe(40);
+    expect(alternarLuxo(comLuxo, 42).reservaLuxo).toBe(42);
+    expect(alternarLuxo(comLuxo, 40).reservaLuxo).toBeNull();
+    // Trocar o reserva da posição tira a marca de luxo.
+    expect(adicionarReserva(comLuxo, outroLat).reservaLuxo).toBeNull();
+    // O mesmo se o esquema não tem mais a posição.
+    const vagas = REGRAS.esquemas.find((e) => e.codigo === '3-5-2')!.vagas;
+    expect(trocarEsquema(comLuxo, '3-5-2', vagas).reservaLuxo).toBeNull();
+    expect(adicionarReserva(comLuxo, atletaDoMercado(atletaMercado(43, 'ZAG'))).reservaLuxo).toBe(
+      40,
+    );
   });
 
   it('trocar o esquema tira os excedentes de cada posição e o capitão que sobrou', () => {
