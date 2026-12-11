@@ -1,4 +1,5 @@
-import { formatarCartoletas, usePatrimonio } from '../mocks/patrimonio';
+import { formatarCartoletas } from '../lib/formato';
+import { usePatrimonio } from '../mocks/patrimonio';
 
 interface PatrimonioResumoProps {
   /** `compact`: só o patrimônio (cabeçalho do celular). `card`: patrimônio e saldo (barra lateral). */
