@@ -40,13 +40,17 @@ export function ConviteLigaPage() {
   }
   if (convite.isError) return <EstadoSessao erro onRetry={() => void convite.refetch()} />;
 
-  const { nome, membros, jaSouMembro } = convite.data;
+  const { nome, membros, jaSouMembro, vagas } = convite.data;
+  // Mata-mata (#29): as vagas são de quem aceitar primeiro.
+  const cheia = !jaSouMembro && vagas != null && membros >= vagas;
   return (
     <>
       <PageHeader title="Convite para a liga">
         {jaSouMembro
           ? `Você já está na liga ${nome}.`
-          : `Você foi convidado para a liga ${nome}, com ${membros} ${membros === 1 ? 'participante' : 'participantes'}.`}
+          : vagas != null
+            ? `Você foi convidado para o mata-mata ${nome}: ${membros} de ${vagas} vagas preenchidas. Entra quem aceitar primeiro.`
+            : `Você foi convidado para a liga ${nome}, com ${membros} ${membros === 1 ? 'participante' : 'participantes'}.`}
       </PageHeader>
       <div className="flex max-w-sm flex-col gap-4">
         {entrar.isError && (
@@ -54,11 +58,12 @@ export function ConviteLigaPage() {
             {mensagemDeErro(entrar.error, 'Não foi possível entrar na liga. Tente de novo.')}
           </Aviso>
         )}
+        {cheia && <Aviso tipo="erro">As vagas já foram preenchidas.</Aviso>}
         {jaSouMembro ? (
           <Link to="/liga" className={BOTAO_PRIMARIO}>
             Ver a liga
           </Link>
-        ) : (
+        ) : cheia ? null : (
           <button
             type="button"
             className={BOTAO_PRIMARIO}

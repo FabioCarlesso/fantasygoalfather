@@ -5,6 +5,7 @@ import com.fantasygoalfather.conta.UsuarioLogado;
 import com.fantasygoalfather.liga.LigaDtos.AdicionarMembroRequest;
 import com.fantasygoalfather.liga.LigaDtos.ConviteLinkDto;
 import com.fantasygoalfather.liga.LigaDtos.LigaAdminDto;
+import com.fantasygoalfather.liga.LigaDtos.MataMataDto;
 import com.fantasygoalfather.liga.LigaDtos.MembroDto;
 import com.fantasygoalfather.liga.LigaDtos.SalvarLigaRequest;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,10 +34,12 @@ public class LigaAdminController {
     private static final String TELA_CONVITE = "/liga/convite/";
 
     private final LigaService ligas;
+    private final MataMataService mataMata;
     private final LinksAcesso links;
 
-    LigaAdminController(LigaService ligas, LinksAcesso links) {
+    LigaAdminController(LigaService ligas, MataMataService mataMata, LinksAcesso links) {
         this.ligas = ligas;
+        this.mataMata = mataMata;
         this.links = links;
     }
 
@@ -48,16 +51,27 @@ public class LigaAdminController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Cria uma liga de pontos corridos; quem cria já entra nela")
+    @Operation(summary = "Cria uma liga",
+            description = "Pontos corridos: quem cria já entra nela. Mata-mata (tipo MATA_MATA): informe vagas (4, 8, 16"
+                    + " ou 32) e rodada inicial; as vagas são de quem aceitar o convite primeiro.")
     public LigaAdminDto criar(@Valid @RequestBody SalvarLigaRequest request,
             @AuthenticationPrincipal UsuarioLogado eu) {
         return ligas.criar(request, eu.id());
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Edita o nome e o desempate")
+    @Operation(summary = "Edita o nome e as opções",
+            description = "No mata-mata, depois do sorteio só o nome muda (409 para as opções).")
     public LigaAdminDto editar(@PathVariable Long id, @Valid @RequestBody SalvarLigaRequest request) {
         return ligas.editar(id, request);
+    }
+
+    @PostMapping("/{id}/mata-mata/sorteio")
+    @Operation(summary = "Sorteia a chave do mata-mata",
+            description = "Só com todas as vagas preenchidas, uma única vez e antes de o mercado da rodada inicial "
+                    + "fechar (409). Depois dele, membros e opções ficam travados.")
+    public MataMataDto sortear(@PathVariable Long id, @AuthenticationPrincipal UsuarioLogado eu) {
+        return mataMata.sortear(id, eu);
     }
 
     @PostMapping("/{id}/convite")
@@ -87,7 +101,8 @@ public class LigaAdminController {
 
     @DeleteMapping("/{id}/membros/{usuarioId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Tira um participante da liga (o time e os pontos dele continuam)")
+    @Operation(summary = "Tira um participante da liga (o time e os pontos dele continuam)",
+            description = "No mata-mata, depois do sorteio ninguém sai (409).")
     public void remover(@PathVariable Long id, @PathVariable Long usuarioId) {
         ligas.remover(id, usuarioId);
     }
