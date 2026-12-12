@@ -15,6 +15,8 @@ interface RankingLigaProps {
   rodada: number | null;
   /** Lista também na web, para colunas estreitas. */
   compacto?: boolean;
+  /** Título da coluna do total, na web (no turno ou mês, o nome dele). */
+  rotuloTotal?: string;
 }
 
 /** Destaque da linha do usuário logado. */
@@ -48,7 +50,13 @@ function detalhe(linha: LinhaRanking, rodada: number | null): string {
 }
 
 /** Classificação da liga, geral ou da rodada: lista no celular, tabela na web. */
-export function RankingLiga({ linhas, tipo, rodada, compacto = false }: RankingLigaProps) {
+export function RankingLiga({
+  linhas,
+  tipo,
+  rodada,
+  compacto = false,
+  rotuloTotal = 'Total',
+}: RankingLigaProps) {
   const isWeb = useIsWeb();
   const geral = tipo === 'geral';
   const posicao = (l: LinhaRanking) => (geral ? l.posicaoGeral : l.posicaoRodada);
@@ -72,7 +80,7 @@ export function RankingLiga({ linhas, tipo, rodada, compacto = false }: RankingL
                 Rodada
               </th>
               <th scope="col" className="px-2 py-3 text-right font-semibold">
-                Total
+                {rotuloTotal}
               </th>
               <th scope="col" className="px-2 py-3 text-right font-semibold">
                 Melhor rodada

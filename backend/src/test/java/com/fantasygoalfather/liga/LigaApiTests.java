@@ -255,6 +255,80 @@ class LigaApiTests {
         ver(ana, ranking("")).andExpect(jsonPath("$.linhas[0].participante").value("Beto"));
     }
 
+    // ---------------------------------------------------------------- turnos e meses (#28)
+
+    @Test
+    void rankingDoMesSoContaAsRodadasDoPeriodoEOVencedorFicaNoHistorico() throws Exception {
+        // Rodada 1 em abril; a 2 começa em 30/04 (termina em maio), então é de abril; a 3 é de maio.
+        jogo(r1, "2026-04-25T19:00:00-03:00");
+        jogo(r2, "2026-04-30T21:30:00-03:00");
+        jogo(r2, "2026-05-02T16:00:00-03:00");
+        jogo(r3, "2026-05-09T16:00:00-03:00");
+        resultado(timeDaAna, r1, "80.00", "120.00");
+        resultado(timeDoBeto, r1, "10.00", "90.00");
+        resultado(timeDaAna, r2, "10.00", "110.00");
+        resultado(timeDoBeto, r2, "30.00", "95.00");
+
+        // Sem a premiação mensal, só os turnos.
+        ver(ana, periodos()).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].codigo", contains("TURNO-1", "TURNO-2")));
+        ver(ana, ranking("?periodo=MES-2026-04")).andExpect(status().isNotFound());
+        chamar(chefe, put("/api/admin/ligas/" + liga), "{\"nome\": \"Garela\", \"premiacaoMensal\": true}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.premiacaoMensal").value(true))
+                .andExpect(jsonPath("$.desempate", contains("MAIOR_PONTUACAO", "PATRIMONIO")));
+
+        ver(ana, periodos()).andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].codigo", contains("TURNO-1", "TURNO-2", "MES-2026-04", "MES-2026-05")))
+                .andExpect(jsonPath("$[0].status").value("EM_ANDAMENTO"))
+                .andExpect(jsonPath("$[0].encerradas").value(2))
+                .andExpect(jsonPath("$[1].status").value("FUTURO"))
+                .andExpect(jsonPath("$[1].podio", hasSize(0)))
+                // Abril (rodadas 1 e 2) acabou: Ana 90 x Beto 40.
+                .andExpect(jsonPath("$[2].nome").value("Abril"))
+                .andExpect(jsonPath("$[2].rodadas", contains(1, 2)))
+                .andExpect(jsonPath("$[2].status").value("ENCERRADO"))
+                .andExpect(jsonPath("$[2].podio", hasSize(3)))
+                .andExpect(jsonPath("$[2].podio[0].participante").value("Ana"))
+                .andExpect(jsonPath("$[2].podio[0].pontos").value(90.0))
+                .andExpect(jsonPath("$[2].podio[0].eu").value(true))
+                .andExpect(jsonPath("$[2].podio[1].participante").value("Beto"))
+                .andExpect(jsonPath("$[3].status").value("FUTURO"));
+
+        // O ranking de abril soma só as rodadas 1 e 2; o de só a rodada 2 (abril, mas pedida) também funciona.
+        ver(ana, ranking("?periodo=MES-2026-04")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.periodo.codigo").value("MES-2026-04"))
+                .andExpect(jsonPath("$.rodada").value(2))
+                .andExpect(jsonPath("$.rodadas", contains(1, 2)))
+                .andExpect(jsonPath("$.linhas[0].participante").value("Ana"))
+                .andExpect(jsonPath("$.linhas[0].pontosGeral").value(90.0));
+        // Maio ainda sem rodada consolidada: todos com 0.
+        ver(ana, ranking("?periodo=MES-2026-05")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.rodada").value(nullValue()))
+                .andExpect(jsonPath("$.periodo.status").value("FUTURO"))
+                .andExpect(jsonPath("$.linhas[0].pontosGeral").value(0));
+
+        // A rodada 3 consolida: em maio dá Beto, embora a Ana lidere a temporada.
+        jdbc.update("UPDATE rodada SET status = 'CONSOLIDADA' WHERE id = ?", r3.getId());
+        resultado(timeDaAna, r3, "5.00", "100.00");
+        resultado(timeDoBeto, r3, "40.00", "100.00");
+        ver(ana, ranking("?periodo=MES-2026-05")).andExpect(jsonPath("$.rodada").value(3))
+                .andExpect(jsonPath("$.linhas[0].participante").value("Beto"))
+                .andExpect(jsonPath("$.linhas[0].pontosGeral").value(40.0));
+        ver(ana, ranking("")).andExpect(jsonPath("$.linhas[0].participante").value("Ana"))
+                .andExpect(jsonPath("$.periodo").value(nullValue()));
+        ver(ana, ranking("?periodo=TURNO-1")).andExpect(jsonPath("$.linhas[0].pontosGeral").value(95.0));
+
+        // Rodada fora do período e período que não existe: 404.
+        ver(ana, ranking("?periodo=MES-2026-05&rodada=1")).andExpect(status().isNotFound());
+        ver(ana, ranking("?periodo=TURNO-3")).andExpect(status().isNotFound());
+        ver(deFora, periodos()).andExpect(status().isNotFound());
+
+        // Desligar a premiação mensal tira os meses de novo.
+        chamar(chefe, put("/api/admin/ligas/" + liga), "{\"nome\": \"Garela\", \"premiacaoMensal\": false}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.premiacaoMensal").value(false));
+        ver(ana, periodos()).andExpect(jsonPath("$", hasSize(2)));
+    }
+
     // ---------------------------------------------------------------- destaques
 
     @Test
@@ -304,6 +378,15 @@ class LigaApiTests {
 
     private String ranking(String query) {
         return "/api/ligas/" + liga + "/ranking" + query;
+    }
+
+    private String periodos() {
+        return "/api/ligas/" + liga + "/periodos";
+    }
+
+    private void jogo(Rodada rodada, String dataHora) {
+        jdbc.update("INSERT INTO partida (rodada_id, clube_casa_id, clube_visitante_id, data_hora) VALUES (?, ?, ?, ?)",
+                rodada.getId(), clube(), clube(), OffsetDateTime.parse(dataHora));
     }
 
     private String destaques(String query) {

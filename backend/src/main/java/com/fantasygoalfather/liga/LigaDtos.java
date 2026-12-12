@@ -18,14 +18,16 @@ public final class LigaDtos {
     /**
      * @param membros quantos participantes a liga tem
      * @param mataMata opções do mata-mata (#29); nulo na liga de pontos corridos
+     * @param premiacaoMensal pontos corridos: mostra o ranking de cada mês (#28)
      */
     public record LigaDto(Long id, String nome, TipoLiga tipo, List<CriterioDesempate> desempate, int membros,
-            OpcoesMataMataDto mataMata) {
+            OpcoesMataMataDto mataMata, boolean premiacaoMensal) {
     }
 
     /** Liga no painel do ADMIN, com a situação do link de convite (o link em si só aparece ao ser gerado). */
     public record LigaAdminDto(Long id, String nome, TipoLiga tipo, List<CriterioDesempate> desempate, int membros,
-            OpcoesMataMataDto mataMata, boolean conviteAtivo, OffsetDateTime conviteCriadoEm) {
+            OpcoesMataMataDto mataMata, boolean premiacaoMensal, boolean conviteAtivo,
+            OffsetDateTime conviteCriadoEm) {
     }
 
     /**
@@ -46,14 +48,15 @@ public final class LigaDtos {
      * @param rodadaInicial mata-mata: rodada da 1ª fase
      * @param chaveamento mata-mata: nulo, aleatório
      * @param desempateMataMata mata-mata: nulo, pontos na temporada e depois patrimônio
+     * @param premiacaoMensal pontos corridos: liga o ranking de cada mês; nulo mantém (ao criar, desligada)
      */
     public record SalvarLigaRequest(@NotBlank @Size(max = 60) String nome, List<@NotNull CriterioDesempate> desempate,
             TipoLiga tipo, Integer vagas, Integer rodadaInicial, Chaveamento chaveamento,
-            List<@NotNull CriterioMataMata> desempateMataMata) {
+            List<@NotNull CriterioMataMata> desempateMataMata, Boolean premiacaoMensal) {
 
         /** Liga de pontos corridos. */
         public SalvarLigaRequest(String nome, List<CriterioDesempate> desempate) {
-            this(nome, desempate, null, null, null, null, null);
+            this(nome, desempate, null, null, null, null, null, null);
         }
     }
 
@@ -116,11 +119,30 @@ public final class LigaDtos {
      * Classificação da liga depois de uma rodada consolidada.
      *
      * @param rodada rodada de referência; nula se nenhuma foi consolidada (todos com 0 ponto)
-     * @param rodadas rodadas consolidadas da temporada, em ordem
-     * @param linhas membros, na ordem do geral
+     * @param rodadas rodadas consolidadas da temporada (ou do período), em ordem
+     * @param linhas membros, na ordem do geral (ou do período)
+     * @param periodo turno ou mês pedido (#28): o "geral" soma só as rodadas dele; nulo, a temporada toda
      */
     public record RankingDto(LigaDto liga, Integer temporada, Integer rodada, List<Integer> rodadas,
-            List<LinhaRankingDto> linhas) {
+            List<LinhaRankingDto> linhas, PeriodoDto periodo) {
+    }
+
+    /**
+     * Período de premiação (#28): um turno ou um mês.
+     *
+     * @param codigo para pedir o ranking dele: {@code TURNO-1}, {@code MES-2026-05}
+     * @param rodadas rodadas do período, em ordem
+     * @param encerradas quantas delas já foram consolidadas
+     * @param podio os 3 primeiros pelas rodadas consolidadas: vencedores se encerrado, parcial se em andamento,
+     *     vazio se futuro
+     */
+    public record PeriodoDto(TipoPeriodo tipo, String codigo, String nome, List<Integer> rodadas, int encerradas,
+            StatusPeriodo status, List<PodioDto> podio) {
+    }
+
+    /** Colocado no pódio de um período. */
+    public record PodioDto(int posicao, Long usuarioId, String participante, Long timeId, String time,
+            BigDecimal pontos, boolean eu) {
     }
 
     /**

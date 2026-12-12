@@ -74,6 +74,22 @@ class ConsultasLiga {
                 """, new MapSqlParameterSource("temporada", temporadaId), Integer.class);
     }
 
+    /** Data do 1º jogo de cada rodada da temporada que já tem jogo marcado (#28: define o mês da rodada). */
+    Map<Integer, OffsetDateTime> primeiroJogoPorRodada(Long temporadaId) {
+        Map<Integer, OffsetDateTime> datas = new HashMap<>();
+        jdbc.query("""
+                SELECT r.numero, MIN(p.data_hora) AS inicio
+                FROM rodada r
+                JOIN partida p ON p.rodada_id = r.id
+                WHERE r.temporada_id = :temporada AND p.data_hora IS NOT NULL
+                GROUP BY r.numero
+                """, new MapSqlParameterSource("temporada", temporadaId),
+                rs -> {
+                    datas.put(rs.getInt("numero"), rs.getObject("inicio", OffsetDateTime.class));
+                });
+        return datas;
+    }
+
     /** Todos os membros da liga com os resultados das rodadas consolidadas da temporada. */
     List<Participante> participantes(Long ligaId, Long temporadaId, BigDecimal cartoletasIniciais) {
         Map<Long, NavigableMap<Integer, Resultado>> porTime = new HashMap<>();

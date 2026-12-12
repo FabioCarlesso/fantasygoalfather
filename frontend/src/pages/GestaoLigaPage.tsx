@@ -263,10 +263,15 @@ function FormLiga({
 }) {
   const [nome, setNome] = useState(inicial.nome);
   const [desempate, setDesempate] = useState(inicial.desempate.join(','));
+  const [mensal, setMensal] = useState(inicial.premiacaoMensal === true);
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    onSalvar({ nome: nome.trim(), desempate: desempate.split(',') as CriterioDesempate[] });
+    onSalvar({
+      nome: nome.trim(),
+      desempate: desempate.split(',') as CriterioDesempate[],
+      premiacaoMensal: mensal,
+    });
   }
 
   return (
@@ -285,6 +290,21 @@ function FormLiga({
           </option>
         ))}
       </Selecao>
+      <label className="flex min-h-touch cursor-pointer items-start gap-3 text-sm">
+        <input
+          type="checkbox"
+          checked={mensal}
+          onChange={(e) => setMensal(e.target.checked)}
+          className="mt-0.5 size-5 shrink-0 accent-primary"
+        />
+        <span>
+          <span className="block font-semibold text-text">Premiação mensal</span>
+          <span className="block text-text-muted">
+            Mostra o ranking de cada mês, além dos turnos. A rodada entra no mês do seu primeiro
+            jogo.
+          </span>
+        </span>
+      </label>
       <button
         type="submit"
         className={BOTAO_PRIMARIO}

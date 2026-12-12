@@ -91,7 +91,7 @@ ABERTO ──(1º jogo − N min)──▶ FECHADO ──(jogos terminam / parci
 - `escalacao(time, rodada, esquema, capitao)`, `escalacao_atleta(atleta, preco_compra)`
 - `liga(tipo[PONTOS_CORRIDOS|MATA_MATA], config)`, `liga_membro`
 - `mata_mata(liga, temporada, rodada_inicial)` e `mata_mata_vaga(liga, posicao, semente, usuario)`: só o sorteio da chave; confrontos e vencedores são calculados das rodadas consolidadas, como o ranking (#29)
-- `premiacao_periodo(tipo[MES|TURNO], inicio, fim)`
+- Períodos de premiação (turnos 1–19 e 20–38; meses pelo 1º jogo da rodada) **sem tabela**: saem das rodadas e dos jogos, e o ranking e o pódio de cada um são calculados das rodadas consolidadas, como o ranking geral. A premiação mensal é uma opção em `liga.config` (#28)
 - `mapeamento_externo(entidade, id_interno, provedor, id_externo)`, para ligar atletas e clubes à API-Football
 
 ## 5. Dados: API-Football e riscos

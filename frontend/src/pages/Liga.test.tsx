@@ -344,7 +344,11 @@ describe('GestaoLigaPage', () => {
     await user.click(screen.getByRole('button', { name: 'Criar liga' }));
     const chamada = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST');
     expect(chamada?.[1]?.body).toBe(
-      JSON.stringify({ nome: 'Garela', desempate: ['MAIOR_PONTUACAO', 'PATRIMONIO'] }),
+      JSON.stringify({
+        nome: 'Garela',
+        desempate: ['MAIOR_PONTUACAO', 'PATRIMONIO'],
+        premiacaoMensal: false,
+      }),
     );
   });
 

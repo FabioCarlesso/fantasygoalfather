@@ -29,6 +29,37 @@ export interface Liga {
   membros: number;
   /** Nulo (ou ausente, backend anterior) na liga de pontos corridos. */
   mataMata?: OpcoesMataMata | null;
+  /** Pontos corridos: mostra o ranking de cada mês (#28). */
+  premiacaoMensal?: boolean;
+}
+
+/** Período de premiação (#28). */
+export type TipoPeriodo = 'TURNO' | 'MES';
+/** FUTURO: nenhuma rodada encerrada; EM_ANDAMENTO: pódio parcial; ENCERRADO: vencedores. */
+export type StatusPeriodo = 'FUTURO' | 'EM_ANDAMENTO' | 'ENCERRADO';
+
+export interface Podio {
+  posicao: number;
+  usuarioId: number;
+  participante: string;
+  timeId: number | null;
+  time: string | null;
+  pontos: number;
+  eu: boolean;
+}
+
+/** Turno (rodadas 1–19, 20–38) ou mês (a rodada entra no mês do 1º jogo). */
+export interface Periodo {
+  tipo: TipoPeriodo;
+  /** Para pedir o ranking: TURNO-1, MES-2026-05... */
+  codigo: string;
+  nome: string;
+  rodadas: number[];
+  /** Quantas rodadas do período já foram consolidadas. */
+  encerradas: number;
+  status: StatusPeriodo;
+  /** 3 primeiros: vencedores se encerrado, parcial se em andamento, vazio se futuro. */
+  podio: Podio[];
 }
 
 export interface LinhaRanking {
@@ -57,9 +88,11 @@ export interface Ranking {
   temporada: number;
   /** Nulo se nenhuma rodada foi consolidada. */
   rodada: number | null;
-  /** Rodadas consolidadas da temporada. */
+  /** Rodadas consolidadas da temporada (ou do período). */
   rodadas: number[];
   linhas: LinhaRanking[];
+  /** Turno ou mês pedido: o geral soma só as rodadas dele. */
+  periodo?: Periodo | null;
 }
 
 export interface Destaques {
@@ -169,12 +202,26 @@ export const minhasLigasQuery = queryOptions({
   queryFn: ({ signal }) => apiFetch<Liga[]>('/api/ligas', { signal }),
 });
 
-/** Classificação depois da rodada (sem ela, a última consolidada). */
-export function rankingQuery(ligaId: number, rodada?: number) {
-  const query = rodada ? `?rodada=${rodada}` : '';
+/**
+ * Classificação depois da rodada (sem ela, a última consolidada). Com `periodo` (TURNO-1, MES-2026-05...), o geral
+ * soma só as rodadas do turno ou do mês.
+ */
+export function rankingQuery(ligaId: number, rodada?: number, periodo?: string) {
+  const params = new URLSearchParams();
+  if (rodada) params.set('rodada', String(rodada));
+  if (periodo) params.set('periodo', periodo);
+  const query = params.toString() ? `?${params.toString()}` : '';
   return queryOptions({
-    queryKey: [...LIGAS_KEY, ligaId, 'ranking', rodada ?? 'ultima'],
+    queryKey: [...LIGAS_KEY, ligaId, 'ranking', rodada ?? 'ultima', periodo ?? 'temporada'],
     queryFn: ({ signal }) => apiFetch<Ranking>(`/api/ligas/${ligaId}/ranking${query}`, { signal }),
+  });
+}
+
+/** Turnos e (com a premiação mensal) meses da liga, com o pódio de cada um. */
+export function periodosQuery(ligaId: number) {
+  return queryOptions({
+    queryKey: [...LIGAS_KEY, ligaId, 'periodos'],
+    queryFn: ({ signal }) => apiFetch<Periodo[]>(`/api/ligas/${ligaId}/periodos`, { signal }),
   });
 }
 
@@ -245,6 +292,8 @@ export interface DadosLiga {
   rodadaInicial?: number;
   chaveamento?: Chaveamento;
   desempateMataMata?: CriterioMataMata[];
+  /** Pontos corridos: ranking de cada mês. */
+  premiacaoMensal?: boolean;
 }
 
 export function criarLiga(dados: DadosLiga): Promise<LigaAdmin> {

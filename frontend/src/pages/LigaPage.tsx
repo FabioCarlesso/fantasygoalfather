@@ -9,11 +9,15 @@ import { ChaveMataMata } from '../components/ChaveMataMata';
 import { DestaquesRodada } from '../components/DestaquesRodada';
 import { Selecao } from '../components/Form';
 import { PageHeader } from '../components/PageHeader';
+import { PremiacaoPeriodo } from '../components/PremiacaoPeriodo';
 import { RankingLiga, type TipoRanking } from '../components/RankingLiga';
 import { SemLiga } from '../components/SemLiga';
 
+/** Abas da classificação: temporada, rodada e os períodos de premiação (#28). */
+type Aba = TipoRanking | 'turno' | 'mes';
+
 function Classificacao({ liga }: { liga: Liga }) {
-  const [aba, setAba] = useState<TipoRanking>('geral');
+  const [aba, setAba] = useState<Aba>('geral');
   const [escolhida, setEscolhida] = useState<number | undefined>();
   // O geral é sempre o atual; a escolha da rodada só vale na aba Rodada.
   const rodadaPedida = aba === 'rodada' ? escolhida : undefined;
@@ -24,37 +28,47 @@ function Classificacao({ liga }: { liga: Liga }) {
   if (ranking.isError) return <EstadoSessao erro onRetry={() => void ranking.refetch()} />;
 
   const { linhas, rodada, rodadas, temporada } = ranking.data;
+  const mensal = liga.premiacaoMensal === true;
   return (
     <div className="flex flex-col gap-4">
       <Abas
         rotulo="Tipo de classificação"
         opcoes={[
-          { valor: 'geral', texto: `Geral ${temporada}` },
+          // Com quatro abas, o ano não cabe no celular.
+          { valor: 'geral', texto: mensal ? 'Geral' : `Geral ${temporada}` },
           { valor: 'rodada', texto: aba === 'rodada' && rodada ? `Rodada ${rodada}` : 'Rodada' },
+          { valor: 'turno', texto: 'Turno' },
+          ...(mensal ? [{ valor: 'mes' as const, texto: 'Mês' }] : []),
         ]}
         valor={aba}
         onMudar={setAba}
       />
-      {aba === 'rodada' && rodada !== null && (
-        <Selecao
-          label="Rodada"
-          value={rodada}
-          onChange={(e) => setEscolhida(Number(e.target.value))}
-        >
-          {[...rodadas].reverse().map((n) => (
-            <option key={n} value={n}>
-              Rodada {n}
-            </option>
-          ))}
-        </Selecao>
+      {aba === 'turno' || aba === 'mes' ? (
+        <PremiacaoPeriodo key={aba} liga={liga} tipo={aba === 'turno' ? 'TURNO' : 'MES'} />
+      ) : (
+        <>
+          {aba === 'rodada' && rodada !== null && (
+            <Selecao
+              label="Rodada"
+              value={rodada}
+              onChange={(e) => setEscolhida(Number(e.target.value))}
+            >
+              {[...rodadas].reverse().map((n) => (
+                <option key={n} value={n}>
+                  Rodada {n}
+                </option>
+              ))}
+            </Selecao>
+          )}
+          {rodada === null && (
+            <p className="text-sm text-text-muted">
+              Nenhuma rodada encerrada ainda: todos começam com 0 ponto.
+            </p>
+          )}
+          <RankingLiga linhas={linhas} tipo={aba} rodada={rodada} />
+          {destaques.data && <DestaquesRodada destaques={destaques.data} />}
+        </>
       )}
-      {rodada === null && (
-        <p className="text-sm text-text-muted">
-          Nenhuma rodada encerrada ainda: todos começam com 0 ponto.
-        </p>
-      )}
-      <RankingLiga linhas={linhas} tipo={aba} rodada={rodada} />
-      {destaques.data && <DestaquesRodada destaques={destaques.data} />}
     </div>
   );
 }
