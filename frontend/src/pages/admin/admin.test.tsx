@@ -119,6 +119,7 @@ describe('acesso ao painel', () => {
     '/admin/rodada',
     '/admin/partidas/7',
     '/admin/atletas',
+    '/admin/patrimonio',
     '/admin/saude',
     '/admin/auditoria',
   ])('USER não entra em %s nem chama a API do painel', async (rota) => {
@@ -140,6 +141,7 @@ describe('acesso ao painel', () => {
     ).toEqual([
       '/admin/rodada',
       '/admin/atletas',
+      '/admin/patrimonio',
       '/admin/usuarios',
       '/liga/gestao',
       '/admin/saude',
@@ -485,5 +487,110 @@ describe('SaudeAdminPage e AuditoriaAdminPage', () => {
         '/api/admin/auditoria?resultado=FALHA&page=1',
       ),
     );
+  });
+});
+
+describe('PatrimonioAdminPage', () => {
+  const CREDITO = {
+    id: 1,
+    valor: 10,
+    motivo: 'Patrocínio Empresa XYZ',
+    rodada: 5,
+    criadoPor: 'Chefe',
+    criadoEm: '2027-03-01T12:00:00Z',
+    estornadoEm: null,
+    situacao: 'VALE' as const,
+  };
+  const CREDITOS = '/api/admin/patrimonio/creditos';
+
+  beforeEach(() => mockViewport(1366));
+
+  it('mostra a prévia, confirma na própria tela e dá o crédito', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockLogado('ADMIN', {
+      [CREDITOS]: { body: { temporada: 2027, rodadaDoNovo: 5, times: 14, creditos: [] } },
+      [`POST ${CREDITOS}`]: { status: 201, body: CREDITO },
+    });
+    renderRoute('/admin/patrimonio');
+
+    expect(await screen.findByText('Nenhum crédito dado nesta temporada.')).toBeInTheDocument();
+    const dar = screen.getByRole('button', { name: 'Dar crédito' });
+    expect(dar).toBeDisabled();
+
+    await user.type(screen.getByLabelText('Valor (C$)'), '10,5');
+    await user.type(screen.getByLabelText('Motivo'), '  Patrocínio Empresa XYZ ');
+    expect(screen.getByText('+C$ 10,50 para 14 times a partir da rodada 5.')).toBeInTheDocument();
+    await user.click(dar);
+
+    const dialogo = screen.getByRole('alertdialog', { name: 'Dar crédito a todos os times?' });
+    expect(dialogo).toHaveTextContent('“Patrocínio Empresa XYZ”');
+    expect(enviados(fetchMock, 'POST', CREDITOS)).toHaveLength(0);
+    await user.click(within(dialogo).getByRole('button', { name: 'Dar crédito' }));
+
+    expect(
+      await screen.findByText(/dado a todos os times a partir da rodada 5/),
+    ).toBeInTheDocument();
+    expect(enviados(fetchMock, 'POST', CREDITOS)).toEqual([
+      { valor: 10.5, motivo: 'Patrocínio Empresa XYZ' },
+    ]);
+  });
+
+  it('recusa valor inválido sem chamar a API', async () => {
+    const user = userEvent.setup();
+    mockLogado('ADMIN', {
+      [CREDITOS]: { body: { temporada: 2027, rodadaDoNovo: 5, times: 14, creditos: [] } },
+    });
+    renderRoute('/admin/patrimonio');
+
+    await user.type(await screen.findByLabelText('Motivo'), 'Bônus');
+    for (const valor of ['0', '-5', '1,234', 'abc']) {
+      await user.clear(screen.getByLabelText('Valor (C$)'));
+      await user.type(screen.getByLabelText('Valor (C$)'), valor);
+      expect(screen.getByRole('button', { name: 'Dar crédito' })).toBeDisabled();
+    }
+  });
+
+  it('estorna com confirmação e mostra a recusa do backend', async () => {
+    const user = userEvent.setup();
+    const fetchMock = mockLogado('ADMIN', {
+      [CREDITOS]: {
+        body: {
+          temporada: 2027,
+          rodadaDoNovo: 5,
+          times: 14,
+          creditos: [
+            CREDITO,
+            { ...CREDITO, id: 2, motivo: 'Antigo', situacao: 'CONSOLIDADO', rodada: 2 },
+          ],
+        },
+      },
+      [`POST ${CREDITOS}/1/estorno`]: {
+        status: 409,
+        body: { detail: 'A rodada 5 já foi consolidada com este crédito' },
+      },
+    });
+    renderRoute('/admin/patrimonio');
+
+    const lista = await screen.findByRole('list', { name: 'Créditos' });
+    expect(within(lista).getByText('Valendo')).toBeInTheDocument();
+    expect(within(lista).getByText('Consolidado')).toBeInTheDocument();
+    // Só o que ainda vale pode ser estornado.
+    expect(within(lista).getAllByRole('button', { name: /^Estornar/ })).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Estornar Patrocínio Empresa XYZ' }));
+    const dialogo = screen.getByRole('alertdialog', { name: 'Estornar o crédito?' });
+    await user.click(within(dialogo).getByRole('button', { name: 'Estornar' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('já foi consolidada');
+    expect(enviados(fetchMock, 'POST', `${CREDITOS}/1/estorno`)).toHaveLength(1);
+  });
+
+  it('temporada encerrada não oferece novo crédito', async () => {
+    mockLogado('ADMIN', {
+      [CREDITOS]: { body: { temporada: 2027, rodadaDoNovo: null, times: 14, creditos: [] } },
+    });
+    renderRoute('/admin/patrimonio');
+    expect(await screen.findByText(/já terminou/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Dar crédito' })).not.toBeInTheDocument();
   });
 });

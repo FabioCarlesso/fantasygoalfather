@@ -7,6 +7,7 @@ import com.fantasygoalfather.catalogo.Rodada;
 import com.fantasygoalfather.catalogo.RodadaRepository;
 import com.fantasygoalfather.catalogo.Temporada;
 import com.fantasygoalfather.escalacao.ConsultasEscalacao.AtletaBase;
+import com.fantasygoalfather.escalacao.CreditoDtos.CreditoRodadaDto;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.AtletaEscaladoDto;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.ErroEscalacao;
 import com.fantasygoalfather.escalacao.EscalacaoDtos.EscalacaoDto;
@@ -46,11 +47,12 @@ public class EscalacaoService {
     private final MercadoService mercado;
     private final TimeService timeService;
     private final ConsultasEscalacao consultas;
+    private final CreditoPatrimonioService creditos;
     private final Clock relogio;
 
     public EscalacaoService(TimeRepository times, EscalacaoRepository escalacoes, EsquemaRepository esquemas,
             RodadaRepository rodadas, CatalogoService catalogo, MercadoService mercado, TimeService timeService,
-            ConsultasEscalacao consultas, Clock relogio) {
+            ConsultasEscalacao consultas, CreditoPatrimonioService creditos, Clock relogio) {
         this.times = times;
         this.escalacoes = escalacoes;
         this.esquemas = esquemas;
@@ -59,6 +61,7 @@ public class EscalacaoService {
         this.mercado = mercado;
         this.timeService = timeService;
         this.consultas = consultas;
+        this.creditos = creditos;
         this.relogio = relogio;
     }
 
@@ -143,11 +146,12 @@ public class EscalacaoService {
         boolean aberto = mercado.mercadoAberto(rodada);
         BigDecimal patrimonio = timeService.patrimonioAntes(time, rodada);
         BigDecimal pontos = consultas.pontos(time.getId(), rodada.getId()).orElse(null);
+        List<CreditoRodadaDto> creditosDaRodada = creditos.daRodada(rodada);
         Escalacao escalacao = escalacoes.findByTimeIdAndRodadaId(time.getId(), rodada.getId()).orElse(null);
         if (escalacao == null) {
             return new EscalacaoDto(rodada.getTemporada().getAno(), rodada.getNumero(), rodada.getStatus(), aberto,
                     TimeResumoDto.de(time), null, null, false, null, patrimonio, BigDecimal.ZERO, patrimonio,
-                    pontos, List.of(), List.of(), List.of());
+                    pontos, List.of(), List.of(), List.of(), creditosDaRodada);
         }
         List<AtletaEscaladoDto> atletas = consultas.atletasEscalados(escalacao.getId(), rodada.getId(),
                 escalacao.getCapitaoId());
@@ -164,6 +168,6 @@ public class EscalacaoService {
         return new EscalacaoDto(rodada.getTemporada().getAno(), rodada.getNumero(), rodada.getStatus(), aberto,
                 TimeResumoDto.de(time), escalacao.getEsquema().getCodigo(), escalacao.getCapitaoId(),
                 escalacao.isCopiada(), escalacao.getAtualizadaEm(), patrimonio, custo, patrimonio.subtract(custo),
-                pontos, atletas, List.copyOf(avisos), reservas);
+                pontos, atletas, List.copyOf(avisos), reservas, creditosDaRodada);
     }
 }

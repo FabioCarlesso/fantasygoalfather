@@ -64,6 +64,8 @@ export interface Escalacao {
   atletas: AtletaEscalado[];
   avisos: ErroEscalacao[];
   reservas: ReservaEscalada[];
+  /** Créditos de patrimônio (#64) que passam a valer nesta rodada, já somados ao patrimônio. Ausente em backend antigo. */
+  creditos?: { valor: number; motivo: string }[];
 }
 
 /** O participante ainda não criou o time? */

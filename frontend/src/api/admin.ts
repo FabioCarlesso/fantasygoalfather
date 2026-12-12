@@ -312,3 +312,44 @@ export const auditoriaQuery = (pagina: number, resultado: string) =>
     // O log muda a cada ação: sempre busca de novo ao abrir a tela.
     staleTime: 0,
   });
+
+// Patrimônio (#64) --------------------------------------------------------------------------------
+
+export type SituacaoCredito = 'VALE' | 'ESTORNADO' | 'CONSOLIDADO';
+
+export interface CreditoPatrimonio {
+  id: number;
+  valor: number;
+  motivo: string;
+  /** Primeira rodada em que o crédito vale. */
+  rodada: number;
+  criadoPor: string | null;
+  criadoEm: string;
+  estornadoEm: string | null;
+  situacao: SituacaoCredito;
+}
+
+/** Créditos da temporada (`GET /api/admin/patrimonio/creditos`). */
+export interface CreditosPatrimonio {
+  temporada: number;
+  /** Rodada em que um crédito dado agora vale; nulo com a temporada encerrada. */
+  rodadaDoNovo: number | null;
+  /** Quantos times recebem um crédito novo. */
+  times: number;
+  creditos: CreditoPatrimonio[];
+}
+
+const CREDITOS = '/api/admin/patrimonio/creditos';
+
+export const creditosQuery = queryOptions({
+  queryKey: [...ADMIN_KEY, 'creditos'],
+  queryFn: ({ signal }) => apiFetch<CreditosPatrimonio>(CREDITOS, { signal }),
+});
+
+export function criarCredito(valor: number, motivo: string): Promise<CreditoPatrimonio> {
+  return apiFetch<CreditoPatrimonio>(CREDITOS, { method: 'POST', json: { valor, motivo } });
+}
+
+export function estornarCredito(id: number): Promise<CreditoPatrimonio> {
+  return apiFetch<CreditoPatrimonio>(`${CREDITOS}/${id}/estorno`, { method: 'POST' });
+}

@@ -72,6 +72,12 @@ export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacao
         })}
       </div>
 
+      {(escalacao.creditos ?? []).map(({ valor, motivo }) => (
+        <Aviso key={`${motivo}-${valor}`} tipo="sucesso">
+          +{formatarCartoletas(valor)} no patrimônio: {motivo} (rodada {escalacao.rodada})
+        </Aviso>
+      ))}
+
       <dl className="grid grid-cols-3 gap-2 rounded-md border border-border bg-surface p-3 text-sm tabular-nums">
         {(
           [
