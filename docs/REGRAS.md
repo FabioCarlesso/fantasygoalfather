@@ -15,6 +15,7 @@
 | Cartoletas iniciais | C$ 100,00 | ✅ |
 | Orçamento | O custo da escalação (soma dos preços do mercado da rodada) não pode passar do patrimônio | ✅ |
 | Patrimônio | Começa com as cartoletas iniciais a cada temporada. Na consolidação da rodada, soma a valorização dos atletas escalados: preço na rodada seguinte − preço pago | ✅ |
+| Crédito de patrimônio | O ADMIN pode dar o mesmo valor (positivo, com motivo) a **todos os times** da temporada, por exemplo um patrocínio. Vale a partir da rodada atual se o mercado estiver aberto, ou da seguinte se estiver fechado, e entra no patrimônio gravado na consolidação dessa rodada (uma única vez). Quem cria o time depois também recebe. Pode ser estornado até a rodada em que vale ser consolidada | ✅ #64 |
 | Escalação não alterada | Repete a da rodada anterior (com os mesmos atletas, mesmo que agora indisponíveis ou sem clube) | ✅ |
 | Escalação com atleta inválido (sem preço, fora do clube) | Atleta pontua 0; o restante vale | 🗳️ |
 | Escalar atleta indisponível (contundido, suspenso, nulo) | **Permitido.** Se o atleta não jogar, pontua 0 (ou entra o reserva da posição, §1.1). O mercado mostra o status e um aviso, mas não bloqueia | ✅ decidido em 09/12/2026 |

@@ -2,6 +2,7 @@ import {
   Activity,
   CalendarClock,
   ChevronRight,
+  Coins,
   HeartPulse,
   ScrollText,
   Trophy,
@@ -23,6 +24,12 @@ const ITENS: { para: string; icone: LucideIcon; titulo: string; texto: string }[
     icone: HeartPulse,
     titulo: 'Status dos atletas',
     texto: 'Corrigir provável, dúvida, suspenso e contundido',
+  },
+  {
+    para: '/admin/patrimonio',
+    icone: Coins,
+    titulo: 'Patrimônio',
+    texto: 'Dar cartoletas extras a todos os times (patrocínio) e estornar',
   },
   {
     para: '/admin/usuarios',

@@ -370,6 +370,22 @@ describe('montagem no celular', () => {
     expect(screen.queryByRole('button', { name: /^Ações de ATA 10/ })).not.toBeInTheDocument();
   });
 
+  it('mostra o crédito de patrimônio da rodada', async () => {
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(TIME_COMPLETO, 9, {
+          patrimonio: 110,
+          saldo: 14,
+          creditos: [{ valor: 10, motivo: 'Patrocínio Empresa XYZ' }],
+        }),
+      }),
+    });
+    renderRoute('/escalacao');
+    expect(
+      await screen.findByText('+C$ 10,00 no patrimônio: Patrocínio Empresa XYZ (rodada 1)'),
+    ).toBeInTheDocument();
+  });
+
   it('menu do técnico: sem a opção de capitão', async () => {
     const user = userEvent.setup();
     mockLogado('USER', COMPLETO);

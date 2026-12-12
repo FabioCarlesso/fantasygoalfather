@@ -85,11 +85,13 @@ public final class EscalacaoDtos {
      * @param pontos pontos do time na rodada, depois da consolidação (nulo antes)
      * @param avisos atletas indisponíveis escalados (não impedem salvar)
      * @param reservas reservas por posição, fora do custo; {@code substituiu} preenchido depois da consolidação
+     * @param creditos créditos de patrimônio (#64) que passam a valer nesta rodada, já somados ao patrimônio
      */
     public record EscalacaoDto(Integer temporada, Integer rodada, StatusRodada statusRodada, boolean mercadoAberto,
             TimeResumoDto time, String esquema, Long capitaoId, boolean copiada, OffsetDateTime atualizadaEm,
             BigDecimal patrimonio, BigDecimal custo, BigDecimal saldo, BigDecimal pontos,
-            List<AtletaEscaladoDto> atletas, List<ErroEscalacao> avisos, List<ReservaDto> reservas) {
+            List<AtletaEscaladoDto> atletas, List<ErroEscalacao> avisos, List<ReservaDto> reservas,
+            List<CreditoDtos.CreditoRodadaDto> creditos) {
     }
 
     /**

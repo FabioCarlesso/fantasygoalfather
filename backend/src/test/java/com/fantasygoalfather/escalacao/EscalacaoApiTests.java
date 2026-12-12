@@ -124,6 +124,7 @@ class EscalacaoApiTests {
     void limpar() {
         jdbc.execute("TRUNCATE time_rodada, escalacao_atleta, escalacao, time, atleta_rodada, partida, atleta, rodada,"
                 + " clube CASCADE");
+        jdbc.update("DELETE FROM credito_patrimonio");
         jdbc.update("DELETE FROM usuario WHERE email LIKE '%@escalacao.test'");
         jdbc.update("UPDATE config_jogo SET bloquear_indisponivel = FALSE");
         relogio.ajustar(INICIO);
@@ -253,6 +254,26 @@ class EscalacaoApiTests {
                 .andExpect(jsonPath("$.capitaoId").value(ata1.getId()))
                 .andExpect(jsonPath("$.atletas", hasSize(12)))
                 .andExpect(jsonPath("$.avisos", hasSize(0)));
+    }
+
+    @Test
+    void creditoDePatrimonioAumentaOLimiteDaEscalacao() throws Exception {
+        criarTime(ana, "Time da Ana");
+        // Base (C$ 76) com o Craque (C$ 40) no lugar do Atacante 3 (C$ 7): C$ 109, acima dos C$ 100 iniciais.
+        String caro = corpo("4-3-3", ata1, trocar(timeBase(), 10, craque));
+        assertErro(caro, "PATRIMONIO_INSUFICIENTE", null, null);
+
+        jdbc.update("""
+                INSERT INTO credito_patrimonio (temporada_id, rodada_numero, valor, motivo, criado_em)
+                VALUES (?, 1, 10, 'Patrocínio', now())
+                """, rodada.getTemporada().getId());
+        salvarEscalacao(ana, caro)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.patrimonio").value(110.0))
+                .andExpect(jsonPath("$.custo").value(109.0))
+                .andExpect(jsonPath("$.saldo").value(1.0))
+                .andExpect(jsonPath("$.creditos[0].motivo").value("Patrocínio"))
+                .andExpect(jsonPath("$.creditos[0].valor").value(10.0));
     }
 
     @Test

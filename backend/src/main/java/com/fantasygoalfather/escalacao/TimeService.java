@@ -69,12 +69,19 @@ public class TimeService {
 
     /**
      * Patrimônio do time para escalar na rodada: o gravado na última rodada consolidada antes dela, na mesma
-     * temporada, ou as cartoletas iniciais da temporada.
+     * temporada (ou as cartoletas iniciais), mais os créditos de patrimônio (#64) das rodadas seguintes a essa até
+     * esta. A consolidação parte deste valor, então cada crédito entra no patrimônio gravado uma única vez.
      */
     BigDecimal patrimonioAntes(Time time, Rodada rodada) {
-        Temporada temporada = rodada.getTemporada();
-        return consultas.patrimonioAntes(time.getId(), temporada.getId(), rodada.getNumero())
+        return patrimonio(time, rodada.getTemporada(), rodada.getNumero());
+    }
+
+    private BigDecimal patrimonio(Time time, Temporada temporada, int antesDaRodada) {
+        var gravado = consultas.patrimonioGravadoAntes(time.getId(), temporada.getId(), antesDaRodada);
+        BigDecimal base = gravado.map(ConsultasEscalacao.PatrimonioGravado::patrimonio)
                 .orElseGet(() -> config(temporada).getCartoletasIniciais());
+        int ultima = gravado.map(ConsultasEscalacao.PatrimonioGravado::rodada).orElse(0);
+        return base.add(consultas.creditos(temporada.getId(), ultima, antesDaRodada));
     }
 
     ConfigJogo config(Temporada temporada) {
@@ -85,8 +92,7 @@ public class TimeService {
 
     private TimeDto dto(Time time, Integer ano) {
         Temporada temporada = catalogo.temporada(ano);
-        BigDecimal patrimonio = consultas.patrimonioAntes(time.getId(), temporada.getId(), Integer.MAX_VALUE)
-                .orElseGet(() -> config(temporada).getCartoletasIniciais());
+        BigDecimal patrimonio = patrimonio(time, temporada, Integer.MAX_VALUE);
         return new TimeDto(time.getId(), time.getNome(), time.getEscudo(), temporada.getAno(), patrimonio);
     }
 }

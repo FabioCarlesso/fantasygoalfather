@@ -25,19 +25,34 @@ class ConsultasEscalacao {
         this.jdbc = jdbc;
     }
 
+    /** Patrimônio gravado na consolidação de uma rodada. */
+    record PatrimonioGravado(BigDecimal patrimonio, int rodada) {
+    }
+
     /**
-     * Patrimônio gravado na última rodada consolidada da temporada antes da rodada {@code numero}; vazio se o
-     * time ainda não tem rodada consolidada na temporada (vale então {@code cartoletas_iniciais}).
+     * Patrimônio gravado na última rodada consolidada da temporada antes da rodada {@code numero}, com o número dela;
+     * vazio se o time ainda não tem rodada consolidada na temporada (vale então {@code cartoletas_iniciais}).
      */
-    Optional<BigDecimal> patrimonioAntes(Long timeId, Long temporadaId, int numero) {
-        List<BigDecimal> valores = jdbc.queryForList("""
-                SELECT tr.patrimonio FROM time_rodada tr
+    Optional<PatrimonioGravado> patrimonioGravadoAntes(Long timeId, Long temporadaId, int numero) {
+        return jdbc.query("""
+                SELECT tr.patrimonio, r.numero FROM time_rodada tr
                 JOIN rodada r ON r.id = tr.rodada_id
                 WHERE tr.time_id = :time AND r.temporada_id = :temporada AND r.numero < :numero
                 ORDER BY r.numero DESC LIMIT 1
                 """, new MapSqlParameterSource("time", timeId).addValue("temporada", temporadaId)
-                .addValue("numero", numero), BigDecimal.class);
-        return valores.stream().findFirst();
+                .addValue("numero", numero),
+                (rs, i) -> new PatrimonioGravado(rs.getBigDecimal("patrimonio"), rs.getInt("numero")))
+                .stream().findFirst();
+    }
+
+    /** Soma dos créditos de patrimônio (#64) não estornados que valem a partir de uma rodada em (depoisDe, ate]. */
+    BigDecimal creditos(Long temporadaId, int depoisDe, int ate) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(valor), 0) FROM credito_patrimonio
+                WHERE temporada_id = :temporada AND estornado_em IS NULL
+                  AND rodada_numero > :depoisDe AND rodada_numero <= :ate
+                """, new MapSqlParameterSource("temporada", temporadaId).addValue("depoisDe", depoisDe)
+                .addValue("ate", ate), BigDecimal.class);
     }
 
     /** Pontos do time na rodada, se já consolidada. */

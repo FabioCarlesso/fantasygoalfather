@@ -7,6 +7,7 @@ import { UserMenu } from './components/UserMenu';
 import { AtletasAdminPage } from './pages/admin/AtletasAdminPage';
 import { AuditoriaAdminPage } from './pages/admin/AuditoriaAdminPage';
 import { PartidaAdminPage } from './pages/admin/PartidaAdminPage';
+import { PatrimonioAdminPage } from './pages/admin/PatrimonioAdminPage';
 import { RodadaAdminPage } from './pages/admin/RodadaAdminPage';
 import { SaudeAdminPage } from './pages/admin/SaudeAdminPage';
 import { AdminPage } from './pages/AdminPage';
@@ -63,6 +64,7 @@ export const routes: RouteObject[] = [
               { path: 'admin/rodada', element: <RodadaAdminPage /> },
               { path: 'admin/partidas/:id', element: <PartidaAdminPage /> },
               { path: 'admin/atletas', element: <AtletasAdminPage /> },
+              { path: 'admin/patrimonio', element: <PatrimonioAdminPage /> },
               { path: 'admin/saude', element: <SaudeAdminPage /> },
               { path: 'admin/auditoria', element: <AuditoriaAdminPage /> },
               { path: 'liga/gestao', element: <GestaoLigaPage /> },
