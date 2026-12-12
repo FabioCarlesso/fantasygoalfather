@@ -278,6 +278,18 @@ class MataMataApiTests {
     }
 
     @Test
+    void rodadaInicialForaDoCalendarioQueJaPassouNaoSorteia() throws Exception {
+        long liga = criar(OITO_VAGAS_RANKING);
+        encher(liga);
+        // A rodada 1 não está no calendário, mas a 2 já foi consolidada.
+        jdbc.update("DELETE FROM rodada WHERE id = ?", r1.getId());
+        rodadas.save(new Rodada(temporada, 2, StatusRodada.CONSOLIDADA, AGORA.minusDays(1)));
+        chamar(chefe, post(ADMIN + "/" + liga + "/mata-mata/sorteio"), null)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(containsString("já fechou")));
+    }
+
+    @Test
     void chaveSoParaMembroOuAdminESoEmMataMata() throws Exception {
         long liga = criar(OITO_VAGAS_RANKING);
         ver(nono, "/api/ligas/" + liga + "/mata-mata").andExpect(status().isNotFound());

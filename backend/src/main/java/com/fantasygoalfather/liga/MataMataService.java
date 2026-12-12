@@ -151,7 +151,10 @@ public class MataMataService {
         }
         Temporada temporada = catalogo.temporada(null);
         Optional<Rodada> inicial = rodadas.findByTemporadaAndNumero(temporada, config.rodadaInicial());
-        if (inicial.isPresent() && !mercado.mercadoAberto(inicial.get())) {
+        // Fora do calendário, ela já passou se alguma rodada dali em diante foi consolidada.
+        boolean comecou = inicial.isPresent() ? !mercado.mercadoAberto(inicial.get())
+                : consultas.rodadasConsolidadas(temporada.getId()).stream().anyMatch(n -> n >= config.rodadaInicial());
+        if (comecou) {
             throw conflito("O mercado da rodada " + config.rodadaInicial()
                     + " já fechou: escolha uma rodada inicial que ainda não começou");
         }
