@@ -90,7 +90,7 @@ ABERTO ──(1º jogo − N min)──▶ FECHADO ──(jogos terminam / parci
 - `usuario`, `time(usuario, nome, escudo)`, `time_rodada(pontos, patrimonio, valor_time)`
 - `escalacao(time, rodada, esquema, capitao)`, `escalacao_atleta(atleta, preco_compra)`
 - `liga(tipo[PONTOS_CORRIDOS|MATA_MATA], config)`, `liga_membro`
-- `confronto_mata_mata(liga, fase, time_a, time_b, rodada, vencedor)`
+- `mata_mata(liga, temporada, rodada_inicial)` e `mata_mata_vaga(liga, posicao, semente, usuario)`: só o sorteio da chave; confrontos e vencedores são calculados das rodadas consolidadas, como o ranking (#29)
 - `premiacao_periodo(tipo[MES|TURNO], inicio, fim)`
 - `mapeamento_externo(entidade, id_interno, provedor, id_externo)`, para ligar atletas e clubes à API-Football
 

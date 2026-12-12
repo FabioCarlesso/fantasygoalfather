@@ -164,7 +164,7 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 | Premiação por turno | 1º a 3º lugar no 1º turno (rodadas 1–19) e no 2º turno (20–38) | 🗳️ |
 | Premiação mensal | Não há hoje; opcional (#28) | 🗳️ |
 | Desempate | 1) maior pontuação em uma rodada; 2) maior patrimônio | 🗳️ |
-| Mata-mata | Opcional (#29): formato, nº de times e rodada inicial a definir | 🗳️ |
+| Mata-mata | Liga própria, criada pelo ADMIN com 4, 8, 16 ou 32 vagas, preenchidas por quem aceitar o convite primeiro. Chave sorteada pelo ADMIN (aleatória ou pela classificação na temporada, 1º x último) antes do fechamento da rodada inicial; depois do sorteio ninguém entra nem sai. Cada fase é uma rodada (jogo único): passa quem fizer mais pontos; quem não escalou perde para quem escalou; empate: os critérios escolhidos pelo ADMIN (pontos na temporada, maior pontuação em uma rodada, patrimônio) e, por último, o melhor cabeça de chave | ✅ #29 |
 | Valores e pagamentos | Ficam **fora do sistema** (continuam no site e na planilha da liga) | 🗳️ |
 
 ## 7. Decisões pendentes (checklist para a votação)
@@ -174,7 +174,7 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 - [ ] Manter a regra de partida inválida do Cartola
 - [ ] Fechamento do mercado: 1 min antes ou outro intervalo
 - [ ] Premiação mensal: sim ou não
-- [ ] Mata-mata: sim ou não, e formato
+- [x] Mata-mata: liga opcional, jogo único por fase e vagas pelo convite (decidido em 12/12/2026, #29)
 - [ ] Critérios de desempate
 - [ ] Reservas por posição (§1.1): manter ligadas no lançamento e limite de preço
 - [ ] Reserva de luxo (§1.2): manter ligada no lançamento

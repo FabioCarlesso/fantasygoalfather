@@ -15,17 +15,46 @@ public final class LigaDtos {
     private LigaDtos() {
     }
 
-    /** @param membros quantos participantes a liga tem */
-    public record LigaDto(Long id, String nome, TipoLiga tipo, List<CriterioDesempate> desempate, int membros) {
+    /**
+     * @param membros quantos participantes a liga tem
+     * @param mataMata opções do mata-mata (#29); nulo na liga de pontos corridos
+     */
+    public record LigaDto(Long id, String nome, TipoLiga tipo, List<CriterioDesempate> desempate, int membros,
+            OpcoesMataMataDto mataMata) {
     }
 
     /** Liga no painel do ADMIN, com a situação do link de convite (o link em si só aparece ao ser gerado). */
     public record LigaAdminDto(Long id, String nome, TipoLiga tipo, List<CriterioDesempate> desempate, int membros,
-            boolean conviteAtivo, OffsetDateTime conviteCriadoEm) {
+            OpcoesMataMataDto mataMata, boolean conviteAtivo, OffsetDateTime conviteCriadoEm) {
     }
 
-    /** @param desempate nulo: o padrão (maior pontuação em uma rodada e depois patrimônio) */
-    public record SalvarLigaRequest(@NotBlank @Size(max = 60) String nome, List<@NotNull CriterioDesempate> desempate) {
+    /**
+     * Opções do mata-mata.
+     *
+     * @param sorteado a chave já foi sorteada: membros e opções ficam travados
+     */
+    public record OpcoesMataMataDto(int vagas, int rodadaInicial, Chaveamento chaveamento,
+            List<CriterioMataMata> desempate, boolean sorteado) {
+    }
+
+    /**
+     * Cria ou edita uma liga. Os campos do mata-mata só valem com {@code tipo = MATA_MATA}; ao editar, o tipo não muda.
+     *
+     * @param desempate nulo: o padrão (maior pontuação em uma rodada e depois patrimônio)
+     * @param tipo nulo: pontos corridos
+     * @param vagas mata-mata: 4, 8, 16 ou 32
+     * @param rodadaInicial mata-mata: rodada da 1ª fase
+     * @param chaveamento mata-mata: nulo, aleatório
+     * @param desempateMataMata mata-mata: nulo, pontos na temporada e depois patrimônio
+     */
+    public record SalvarLigaRequest(@NotBlank @Size(max = 60) String nome, List<@NotNull CriterioDesempate> desempate,
+            TipoLiga tipo, Integer vagas, Integer rodadaInicial, Chaveamento chaveamento,
+            List<@NotNull CriterioMataMata> desempateMataMata) {
+
+        /** Liga de pontos corridos. */
+        public SalvarLigaRequest(String nome, List<CriterioDesempate> desempate) {
+            this(nome, desempate, null, null, null, null, null);
+        }
     }
 
     public record AdicionarMembroRequest(
@@ -38,8 +67,49 @@ public final class LigaDtos {
     public record ConviteLinkDto(String url) {
     }
 
-    /** Liga para a qual um link de convite aponta. */
-    public record ConviteDto(Long ligaId, String nome, int membros, boolean jaSouMembro) {
+    /**
+     * Liga para a qual um link de convite aponta.
+     *
+     * @param vagas mata-mata: limite de membros (entra quem aceitar primeiro); nulo sem limite
+     */
+    public record ConviteDto(Long ligaId, String nome, TipoLiga tipo, int membros, Integer vagas,
+            boolean jaSouMembro) {
+    }
+
+    /**
+     * Chave do mata-mata.
+     *
+     * @param inscritos antes do sorteio: quem já entrou, por ordem de entrada
+     * @param fases depois do sorteio: da primeira à final
+     * @param campeao nulo até a final ser decidida
+     */
+    public record MataMataDto(LigaDto liga, Integer temporada, boolean sorteado, List<InscritoDto> inscritos,
+            List<FaseDto> fases, LadoDto campeao) {
+    }
+
+    public record InscritoDto(Long usuarioId, String participante, String time, boolean eu) {
+    }
+
+    /** @param status da rodada; nulo se ela ainda não existe no calendário */
+    public record FaseDto(int numero, int rodada, StatusRodada status, List<ConfrontoDto> confrontos) {
+    }
+
+    /**
+     * Confronto. Lado nulo: depende do vencedor da fase anterior.
+     *
+     * @param vencedor usuário que passou; nulo até a rodada ser consolidada
+     * @param criterio o critério de desempate que decidiu, com {@code motivo = DESEMPATE}
+     */
+    public record ConfrontoDto(int numero, LadoDto a, LadoDto b, Long vencedor, CalculadoraMataMata.Motivo motivo,
+            CriterioMataMata criterio) {
+    }
+
+    /**
+     * @param pontos na rodada da fase; nulo até ela ser consolidada
+     * @param escalou tem escalação na rodada (só informado depois de consolidada)
+     */
+    public record LadoDto(Long usuarioId, String participante, Long timeId, String time, int semente,
+            BigDecimal pontos, boolean escalou, boolean eu) {
     }
 
     /**

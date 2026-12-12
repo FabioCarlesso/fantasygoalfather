@@ -4,6 +4,7 @@ import com.fantasygoalfather.conta.UsuarioLogado;
 import com.fantasygoalfather.liga.LigaDtos.ConviteDto;
 import com.fantasygoalfather.liga.LigaDtos.DestaquesDto;
 import com.fantasygoalfather.liga.LigaDtos.LigaDto;
+import com.fantasygoalfather.liga.LigaDtos.MataMataDto;
 import com.fantasygoalfather.liga.LigaDtos.RankingDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,10 +29,12 @@ public class LigaController {
 
     private final LigaService ligas;
     private final RankingService rankings;
+    private final MataMataService mataMata;
 
-    LigaController(LigaService ligas, RankingService rankings) {
+    LigaController(LigaService ligas, RankingService rankings, MataMataService mataMata) {
         this.ligas = ligas;
         this.rankings = rankings;
+        this.mataMata = mataMata;
     }
 
     @GetMapping
@@ -57,6 +60,14 @@ public class LigaController {
             @Parameter(description = DESC_TEMPORADA) @RequestParam(required = false) Integer temporada,
             @Parameter(description = DESC_RODADA) @RequestParam(required = false) Integer rodada) {
         return rankings.destaques(id, eu, temporada, rodada);
+    }
+
+    @GetMapping("/{id}/mata-mata")
+    @Operation(summary = "Chave do mata-mata",
+            description = "Antes do sorteio, os inscritos; depois, as fases com os confrontos. Só contam as rodadas "
+                    + "consolidadas. 404 se a liga não for um mata-mata.")
+    public MataMataDto chave(@AuthenticationPrincipal UsuarioLogado eu, @PathVariable Long id) {
+        return mataMata.chave(id, eu);
     }
 
     @GetMapping("/convites/{token}")

@@ -5,6 +5,7 @@ import { destaquesQuery, minhasLigasQuery, rankingQuery, type Liga } from '../ap
 import { EstadoSessao } from '../auth/RequireAuth';
 import { useMe } from '../auth/useMe';
 import { Abas } from '../components/Abas';
+import { ChaveMataMata } from '../components/ChaveMataMata';
 import { DestaquesRodada } from '../components/DestaquesRodada';
 import { Selecao } from '../components/Form';
 import { PageHeader } from '../components/PageHeader';
@@ -84,7 +85,14 @@ export function LigaPage() {
           </Selecao>
         </div>
       )}
-      {ligas.data && (liga ? <Classificacao key={liga.id} liga={liga} /> : <SemLiga />)}
+      {ligas.data &&
+        (!liga ? (
+          <SemLiga />
+        ) : liga.tipo === 'MATA_MATA' ? (
+          <ChaveMataMata key={liga.id} liga={liga} />
+        ) : (
+          <Classificacao key={liga.id} liga={liga} />
+        ))}
       {eu?.papel === 'ADMIN' && liga && (
         <Link
           to="/liga/gestao"

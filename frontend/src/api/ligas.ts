@@ -5,14 +5,30 @@ import type { Posicao } from './regras';
 import type { Time } from './times';
 
 export type CriterioDesempate = 'MAIOR_PONTUACAO' | 'PATRIMONIO';
+export type TipoLiga = 'PONTOS_CORRIDOS' | 'MATA_MATA';
+export type Chaveamento = 'ALEATORIO' | 'RANKING';
+/** Desempate do confronto do mata-mata; no fim, passa o melhor cabeça de chave. */
+export type CriterioMataMata = 'PONTOS_TEMPORADA' | 'MAIOR_PONTUACAO' | 'PATRIMONIO';
+
+/** Opções do mata-mata (#29). */
+export interface OpcoesMataMata {
+  vagas: number;
+  rodadaInicial: number;
+  chaveamento: Chaveamento;
+  desempate: CriterioMataMata[];
+  /** Chave sorteada: membros e opções ficam travados. */
+  sorteado: boolean;
+}
 
 export interface Liga {
   id: number;
   nome: string;
-  tipo: 'PONTOS_CORRIDOS';
+  tipo: TipoLiga;
   desempate: CriterioDesempate[];
   /** Quantos participantes. */
   membros: number;
+  /** Nulo (ou ausente, backend anterior) na liga de pontos corridos. */
+  mataMata?: OpcoesMataMata | null;
 }
 
 export interface LinhaRanking {
@@ -77,8 +93,57 @@ export interface Destaques {
 export interface Convite {
   ligaId: number;
   nome: string;
+  tipo?: TipoLiga;
   membros: number;
+  /** Mata-mata: limite de membros (entra quem aceitar primeiro); nulo sem limite. */
+  vagas?: number | null;
   jaSouMembro: boolean;
+}
+
+/** Um lado do confronto do mata-mata. */
+export interface LadoMataMata {
+  usuarioId: number;
+  participante: string;
+  timeId: number | null;
+  time: string | null;
+  /** 1 = melhor cabeça de chave. */
+  semente: number;
+  /** Nulo até a rodada da fase ser consolidada. */
+  pontos: number | null;
+  /** Escalou na rodada (só informado depois de consolidada). */
+  escalou: boolean;
+  eu: boolean;
+}
+
+export type MotivoVitoria = 'PONTOS' | 'NAO_ESCALOU' | 'DESEMPATE' | 'CABECA_DE_CHAVE';
+
+export interface ConfrontoMataMata {
+  numero: number;
+  /** Nulo enquanto depende do vencedor da fase anterior. */
+  a: LadoMataMata | null;
+  b: LadoMataMata | null;
+  /** Usuário que passou; nulo até a rodada ser consolidada. */
+  vencedor: number | null;
+  motivo: MotivoVitoria | null;
+  criterio: CriterioMataMata | null;
+}
+
+export interface FaseMataMata {
+  numero: number;
+  rodada: number;
+  /** Nulo se a rodada ainda não está no calendário. */
+  status: StatusRodada | null;
+  confrontos: ConfrontoMataMata[];
+}
+
+/** Chave do mata-mata: antes do sorteio, os inscritos; depois, as fases. */
+export interface MataMata {
+  liga: Liga;
+  temporada: number | null;
+  sorteado: boolean;
+  inscritos: { usuarioId: number; participante: string; time: string | null; eu: boolean }[];
+  fases: FaseMataMata[];
+  campeao: LadoMataMata | null;
 }
 
 /** Liga no painel do ADMIN. */
@@ -120,6 +185,14 @@ export function destaquesQuery(ligaId: number, rodada?: number) {
     queryKey: [...LIGAS_KEY, ligaId, 'destaques', rodada ?? 'ultima'],
     queryFn: ({ signal }) =>
       apiFetch<Destaques>(`/api/ligas/${ligaId}/destaques${query}`, { signal }),
+  });
+}
+
+/** Chave do mata-mata da liga. */
+export function mataMataQuery(ligaId: number) {
+  return queryOptions({
+    queryKey: [...LIGAS_KEY, ligaId, 'mata-mata'],
+    queryFn: ({ signal }) => apiFetch<MataMata>(`/api/ligas/${ligaId}/mata-mata`, { signal }),
   });
 }
 
@@ -166,6 +239,12 @@ export function membrosQuery(ligaId: number) {
 export interface DadosLiga {
   nome: string;
   desempate: CriterioDesempate[];
+  /** Só ao criar; ausente: pontos corridos. */
+  tipo?: TipoLiga;
+  vagas?: number;
+  rodadaInicial?: number;
+  chaveamento?: Chaveamento;
+  desempateMataMata?: CriterioMataMata[];
 }
 
 export function criarLiga(dados: DadosLiga): Promise<LigaAdmin> {
@@ -191,4 +270,9 @@ export function adicionarMembro(id: number, usuarioId: number): Promise<Membro[]
 
 export function removerMembro(id: number, usuarioId: number): Promise<void> {
   return apiFetch<void>(`${ADMIN}/${id}/membros/${usuarioId}`, { method: 'DELETE' });
+}
+
+/** Sorteia a chave do mata-mata (só com todas as vagas preenchidas). */
+export function sortearMataMata(id: number): Promise<MataMata> {
+  return apiFetch<MataMata>(`${ADMIN}/${id}/mata-mata/sorteio`, { method: 'POST' });
 }
