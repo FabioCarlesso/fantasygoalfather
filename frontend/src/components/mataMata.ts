@@ -52,8 +52,24 @@ const SITUACAO: Record<StatusRodada, string> = {
   CONSOLIDADA: 'encerrada',
 };
 
+/** "a jogar", "em andamento" ou "encerrada" (rodada fora do calendário: a jogar). */
+export function situacaoFase(status: StatusRodada | null): string {
+  return status ? SITUACAO[status] : 'a jogar';
+}
+
 /** "Quartas de final · rodada 5 · a jogar". */
 export function tituloFase(fase: FaseMataMata): string {
-  const situacao = fase.status ? SITUACAO[fase.status] : 'a jogar';
-  return `${nomeFase(fase.confrontos.length)} · rodada ${fase.rodada} · ${situacao}`;
+  return `${nomeFase(fase.confrontos.length)} · rodada ${fase.rodada} · ${situacaoFase(fase.status)}`;
+}
+
+/** Fase em disputa agora: a primeira ainda não encerrada; nula se todas acabaram. */
+export function faseAtual(fases: FaseMataMata[]): FaseMataMata | null {
+  return fases.find((f) => f.status !== 'CONSOLIDADA') ?? null;
+}
+
+/** Agrupa os confrontos em pares: os dois de cada par se cruzam na fase seguinte. */
+export function emPares<T>(itens: T[]): T[][] {
+  const pares: T[][] = [];
+  for (let i = 0; i < itens.length; i += 2) pares.push(itens.slice(i, i + 2));
+  return pares;
 }

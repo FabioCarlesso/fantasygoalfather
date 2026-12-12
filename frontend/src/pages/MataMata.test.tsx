@@ -141,7 +141,7 @@ describe('mata-mata na tela da liga', () => {
     const inscritos = within(screen.getByRole('list', { name: 'Inscritos' })).getAllByRole(
       'listitem',
     );
-    expect(inscritos.map((i) => i.textContent)).toEqual(['Alfa (você)Ana', 'BetoBeto']);
+    expect(inscritos.map((i) => i.textContent)).toEqual(['1Alfa (você)Ana', '2BetoBeto']);
     expect(screen.getByText(/A 1ª fase é a rodada 5/)).toBeInTheDocument();
   });
 });
