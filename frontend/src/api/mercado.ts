@@ -79,6 +79,9 @@ export function partidasRodadaQuery(rodada: number | undefined) {
           ).then((pagina) => pagina.content)
       : skipToken,
     staleTime: 5 * 60_000,
+    // Com jogo em andamento, o placar se atualiza a cada minuto.
+    refetchInterval: (query) =>
+      query.state.data?.some((p) => p.status === 'EM_ANDAMENTO') ? 60_000 : false,
   });
 }
 
