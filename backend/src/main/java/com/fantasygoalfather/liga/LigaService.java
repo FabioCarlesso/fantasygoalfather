@@ -98,7 +98,7 @@ public class LigaService {
     public LigaAdminDto criar(SalvarLigaRequest request, Long adminId) {
         TipoLiga tipo = request.tipo() == null ? TipoLiga.PONTOS_CORRIDOS : request.tipo();
         ConfigLiga config = tipo == TipoLiga.MATA_MATA ? configMataMata(request, 0)
-                : new ConfigLiga(request.desempate());
+                : new ConfigLiga(request.desempate(), request.premiacaoMensal());
         Liga liga = ligas.saveAndFlush(new Liga(request.nome().strip(), tipo, config, adminId, agora()));
         if (tipo == TipoLiga.PONTOS_CORRIDOS) {
             consultas.incluir(liga.getId(), adminId, agora());
@@ -107,7 +107,7 @@ public class LigaService {
     }
 
     /**
-     * Edita o nome e, se informado, o desempate (nulo mantém o atual). No mata-mata, também as opções dele, até o
+     * Edita o nome e, se informados, o desempate e a premiação mensal (nulos mantêm os atuais). No mata-mata, também as opções dele, até o
      * sorteio; depois, mudar qualquer opção dá 409.
      */
     @Transactional
@@ -120,7 +120,9 @@ public class LigaService {
                 throw conflito("A chave já foi sorteada: só dá para mudar o nome do mata-mata");
             }
         } else {
-            config = request.desempate() == null ? liga.getConfig() : new ConfigLiga(request.desempate());
+            ConfigLiga atual = liga.getConfig();
+            config = new ConfigLiga(Objects.requireNonNullElse(request.desempate(), atual.desempate()),
+                    Objects.requireNonNullElse(request.premiacaoMensal(), atual.mensal()));
         }
         liga.editar(request.nome().strip(), config);
         return adminDto(liga);
@@ -171,12 +173,13 @@ public class LigaService {
 
     LigaDto dto(Liga liga) {
         return new LigaDto(liga.getId(), liga.getNome(), liga.getTipo(), liga.getConfig().desempate(),
-                consultas.contarMembros(liga.getId()), opcoes(liga));
+                consultas.contarMembros(liga.getId()), opcoes(liga), liga.getConfig().mensal());
     }
 
     private LigaAdminDto adminDto(Liga liga) {
         return new LigaAdminDto(liga.getId(), liga.getNome(), liga.getTipo(), liga.getConfig().desempate(),
-                consultas.contarMembros(liga.getId()), opcoes(liga), liga.getConviteCriadoEm() != null,
+                consultas.contarMembros(liga.getId()), opcoes(liga), liga.getConfig().mensal(),
+                liga.getConviteCriadoEm() != null,
                 liga.getConviteCriadoEm());
     }
 
@@ -208,7 +211,7 @@ public class LigaService {
         }
         ConfigLiga config = new ConfigLiga(r.desempate(), r.vagas(), r.rodadaInicial(),
                 Objects.requireNonNullElse(r.chaveamento(), Chaveamento.ALEATORIO),
-                Objects.requireNonNullElse(r.desempateMataMata(), ConfigLiga.DESEMPATE_MATA_MATA));
+                Objects.requireNonNullElse(r.desempateMataMata(), ConfigLiga.DESEMPATE_MATA_MATA), null);
         if (r.rodadaInicial() == null || r.rodadaInicial() < 1
                 || r.rodadaInicial() + config.fases() - 1 > RODADAS_TEMPORADA) {
             throw invalido("Com " + r.vagas() + " vagas são " + config.fases()

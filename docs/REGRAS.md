@@ -161,8 +161,8 @@ Proposta baseada no formato atual da liga **#Garela_afc** (campeonato + dois tur
 |---|---|---|
 | Liga principal | Pontos corridos, soma das 38 rodadas | 🗳️ |
 | Premiação do campeonato | 1º a 4º lugar | 🗳️ |
-| Premiação por turno | 1º a 3º lugar no 1º turno (rodadas 1–19) e no 2º turno (20–38) | 🗳️ |
-| Premiação mensal | Não há hoje; opcional (#28) | 🗳️ |
+| Premiação por turno | 1º a 3º lugar no 1º turno (rodadas 1–19) e no 2º turno (20–38). O sistema mostra o ranking de cada turno (só as rodadas dele; desempate da liga dentro do turno) e o pódio dos que acabaram | 🗳️ (ranking ✅ #28) |
+| Premiação mensal | Não há hoje; opcional. O ADMIN liga o ranking mensal liga a liga. A rodada entra no mês do seu **1º jogo** (horário de Brasília), mesmo que termine no mês seguinte | 🗳️ (ranking ✅ #28; regra do mês decidida em 12/12/2026) |
 | Desempate | 1) maior pontuação em uma rodada; 2) maior patrimônio | 🗳️ |
 | Mata-mata | Liga própria, criada pelo ADMIN com 4, 8, 16 ou 32 vagas, preenchidas por quem aceitar o convite primeiro. Chave sorteada pelo ADMIN (aleatória ou pela classificação na temporada, 1º x último) antes do fechamento da rodada inicial; depois do sorteio ninguém entra nem sai. Cada fase é uma rodada (jogo único): passa quem fizer mais pontos; quem não escalou perde para quem escalou; empate: os critérios escolhidos pelo ADMIN (pontos na temporada, maior pontuação em uma rodada, patrimônio) e, por último, o melhor cabeça de chave | ✅ #29 |
 | Valores e pagamentos | Ficam **fora do sistema** (continuam no site e na planilha da liga) | 🗳️ |

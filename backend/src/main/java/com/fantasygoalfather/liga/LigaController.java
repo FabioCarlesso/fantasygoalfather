@@ -5,6 +5,7 @@ import com.fantasygoalfather.liga.LigaDtos.ConviteDto;
 import com.fantasygoalfather.liga.LigaDtos.DestaquesDto;
 import com.fantasygoalfather.liga.LigaDtos.LigaDto;
 import com.fantasygoalfather.liga.LigaDtos.MataMataDto;
+import com.fantasygoalfather.liga.LigaDtos.PeriodoDto;
 import com.fantasygoalfather.liga.LigaDtos.RankingDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -44,12 +45,26 @@ public class LigaController {
     }
 
     @GetMapping("/{id}/ranking")
-    @Operation(summary = "Classificação geral e da rodada",
-            description = "Só contam as rodadas consolidadas. 404 se a rodada pedida ainda não foi consolidada.")
+    @Operation(summary = "Classificação geral e da rodada, na temporada ou num turno/mês",
+            description = "Só contam as rodadas consolidadas. Com `periodo`, o geral soma só as rodadas do turno ou "
+                    + "do mês (#28). 404 se a rodada pedida ainda não foi consolidada, não é do período, ou se a "
+                    + "liga não tem o período (o mês só existe com a premiação mensal ligada).")
     public RankingDto ranking(@AuthenticationPrincipal UsuarioLogado eu, @PathVariable Long id,
             @Parameter(description = DESC_TEMPORADA) @RequestParam(required = false) Integer temporada,
-            @Parameter(description = DESC_RODADA) @RequestParam(required = false) Integer rodada) {
-        return rankings.ranking(id, eu, temporada, rodada);
+            @Parameter(description = DESC_RODADA) @RequestParam(required = false) Integer rodada,
+            @Parameter(description = "Turno ou mês, como `GET /periodos` lista: TURNO-1, TURNO-2, MES-2026-05...")
+            @RequestParam(required = false) String periodo) {
+        return rankings.ranking(id, eu, temporada, rodada, periodo);
+    }
+
+    @GetMapping("/{id}/periodos")
+    @Operation(summary = "Turnos e meses da liga, com o pódio de cada um",
+            description = "Turnos: rodadas 1 a 19 e 20 a 38. Meses, só com a premiação mensal ligada: a rodada entra "
+                    + "no mês do seu 1º jogo. O pódio (3 primeiros) sai das rodadas consolidadas: vencedores se o "
+                    + "período acabou, parcial se está em andamento. Vazio no mata-mata.")
+    public List<PeriodoDto> periodos(@AuthenticationPrincipal UsuarioLogado eu, @PathVariable Long id,
+            @Parameter(description = DESC_TEMPORADA) @RequestParam(required = false) Integer temporada) {
+        return rankings.periodos(id, eu, temporada);
     }
 
     @GetMapping("/{id}/destaques")
