@@ -1,9 +1,10 @@
 import { ArrowLeftRight, Crown, Trash2, X } from 'lucide-react';
-import { useEffect, useId, useRef, type CSSProperties, type KeyboardEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { AtletaMercado } from '../api/mercado';
 import { AvatarIniciais } from '../components/AvatarIniciais';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatarCartoletas } from '../lib/formato';
+import { posicaoPopover } from './posicaoPopover';
 import type { AtletaRascunho } from './rascunho';
 
 /** Mensagem do validador sobre o atleta: erro (impede salvar) ou aviso. */
@@ -32,22 +33,6 @@ interface MenuAtletaProps {
   onFechar: () => void;
 }
 
-/** Largura do popover na web (w-72), para mantê-lo dentro da tela. */
-const LARGURA_POPOVER = 288;
-/** Altura aproximada do popover: abaixo do jogador se couber; senão, acima. */
-const ALTURA_POPOVER = 300;
-const MARGEM = 8;
-
-function posicaoPopover(ancora: DOMRect): CSSProperties {
-  const left = Math.min(
-    Math.max(ancora.left + ancora.width / 2 - LARGURA_POPOVER / 2, MARGEM),
-    window.innerWidth - LARGURA_POPOVER - MARGEM,
-  );
-  return ancora.bottom + MARGEM + ALTURA_POPOVER <= window.innerHeight
-    ? { left, top: ancora.bottom + MARGEM }
-    : { left, bottom: window.innerHeight - ancora.top + MARGEM };
-}
-
 const ACAO =
   'flex min-h-touch w-full items-center gap-3 rounded-md px-3 text-left font-semibold transition-colors hover:bg-surface-2';
 
@@ -71,6 +56,12 @@ export function MenuAtleta({
 }: MenuAtletaProps) {
   const id = useId();
   const caixa = useRef<HTMLDivElement>(null);
+  const popover = formato === 'popover' && ancora !== null;
+  // Altura real do popover, medida antes de o navegador pintar: a posição se corrige sem piscar.
+  const [altura, setAltura] = useState(0);
+  useLayoutEffect(() => {
+    if (popover && caixa.current) setAltura(caixa.current.offsetHeight);
+  }, [popover, mensagens.length]);
 
   useEffect(() => {
     const anterior = document.activeElement;
@@ -120,7 +111,6 @@ export function MenuAtleta({
     .filter(Boolean)
     .join(' · ');
 
-  const popover = formato === 'popover' && ancora !== null;
   return (
     <div className="fixed inset-0 z-50">
       <div
@@ -135,10 +125,10 @@ export function MenuAtleta({
         aria-modal="true"
         aria-labelledby={`${id}-titulo`}
         onKeyDown={aoTeclar}
-        style={popover ? posicaoPopover(ancora) : undefined}
+        style={popover ? posicaoPopover(ancora, altura) : undefined}
         className={`absolute flex flex-col gap-3 border border-border bg-surface p-4 shadow-md ${
           popover
-            ? 'w-72 rounded-lg'
+            ? 'w-72 overflow-y-auto rounded-lg'
             : 'inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-lg pb-[max(1rem,env(safe-area-inset-bottom))]'
         }`}
       >
