@@ -50,6 +50,41 @@ export const statusMercadoQuery = queryOptions({
   refetchInterval: 60_000,
 });
 
+export type StatusPartida = 'AGENDADA' | 'EM_ANDAMENTO' | 'ENCERRADA' | 'ADIADA' | 'CANCELADA';
+
+/** Jogo do Brasileirão (`GET /api/rodadas/{n}/partidas`). */
+export interface Partida {
+  id: number;
+  rodada: number;
+  casa: Clube | null;
+  visitante: Clube | null;
+  placarCasa: number | null;
+  placarVisitante: number | null;
+  /** Nulo se ainda sem data marcada. */
+  dataHora: string | null;
+  status: StatusPartida;
+}
+
+/** Jogos da rodada, por data e hora (uma rodada tem 10; a página cobre com folga). */
+export function partidasRodadaQuery(rodada: number | undefined) {
+  return queryOptions({
+    queryKey: ['partidas', rodada],
+    queryFn: rodada
+      ? ({ signal }) =>
+          apiFetch<{ content: Partida[] }>(
+            `/api/rodadas/${rodada}/partidas?size=50&sort=dataHora`,
+            {
+              signal,
+            },
+          ).then((pagina) => pagina.content)
+      : skipToken,
+    staleTime: 5 * 60_000,
+    // Com jogo em andamento, o placar se atualiza a cada minuto.
+    refetchInterval: (query) =>
+      query.state.data?.some((p) => p.status === 'EM_ANDAMENTO') ? 60_000 : false,
+  });
+}
+
 /** Máximo de itens por página aceito pelo backend (`max-page-size` do application.yml). */
 const TAMANHO_PAGINA = 200;
 
