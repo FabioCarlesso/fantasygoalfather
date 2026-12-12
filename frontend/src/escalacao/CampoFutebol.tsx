@@ -15,7 +15,8 @@ interface CampoFutebolProps {
   /** Posições cujas vagas vazias o backend apontou como erro. */
   vagasComErro: ReadonlySet<Posicao>;
   onVaga: (posicao: Posicao) => void;
-  onAtleta: (id: number) => void;
+  /** Toque num jogador: abre o menu de ações (#62) junto dele. */
+  onAtleta: (id: number, ancora: DOMRect) => void;
 }
 
 interface Vaga {
@@ -105,7 +106,7 @@ export function CampoFutebol({
       </>
     );
 
-    if (posicao === TECNICO || somenteLeitura) {
+    if (somenteLeitura) {
       return (
         <div
           key={chave}
@@ -122,9 +123,9 @@ export function CampoFutebol({
         key={chave}
         type="button"
         className={SLOT}
-        aria-pressed={capitao}
-        aria-label={`Capitão: ${atleta.apelido}${erro ? ' (com erro)' : ''}`}
-        onClick={() => onAtleta(atleta.id)}
+        aria-haspopup="dialog"
+        aria-label={`Ações de ${atleta.apelido}${capitao ? ' (capitão)' : ''}${erro ? ' (com erro)' : ''}`}
+        onClick={(evento) => onAtleta(atleta.id, evento.currentTarget.getBoundingClientRect())}
       >
         {conteudo}
       </button>
