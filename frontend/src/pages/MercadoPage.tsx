@@ -1,10 +1,10 @@
-import { PageHeader } from '../components/PageHeader';
+import { CabecalhoMontagem } from '../escalacao/CabecalhoMontagem';
 import { TelaMontagem } from '../escalacao/TelaMontagem';
 
 export function MercadoPage() {
   return (
     <>
-      <PageHeader title="Mercado" />
+      <CabecalhoMontagem titulo="Mercado" />
       <TelaMontagem foco="mercado" />
     </>
   );

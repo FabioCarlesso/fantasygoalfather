@@ -3,7 +3,6 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { AtletaMercado, StatusAtleta } from '../api/mercado';
 import { POSICOES, type Posicao } from '../api/regras';
 import { AvatarIniciais } from '../components/AvatarIniciais';
-import { ContagemFechamento } from '../components/ContagemFechamento';
 import { ErroCarregar } from '../components/ErroCarregar';
 import { Esqueleto } from '../components/Esqueleto';
 import { BOTAO_SECUNDARIO, Campo, Selecao } from '../components/Form';
@@ -109,7 +108,7 @@ export function PainelMercado({
         key={texto}
         type="button"
         aria-pressed={ativo}
-        className={`${CHIP} px-3 ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`}
+        className={`${CHIP} ${formato === 'tabela' ? 'flex-1 px-1.5 text-xs whitespace-nowrap' : 'px-3 text-sm'} ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`}
         onClick={() => onPosicao(valor)}
       >
         {texto}
@@ -120,15 +119,16 @@ export function PainelMercado({
   return (
     <div className="@container flex flex-col gap-4">
       {formato === 'cards' && (
-        <>
-          <ContagemFechamento status={montagem.status} aberto={aberto} fechaEm={montagem.fechaEm} />
-          <p className={`font-bold tabular-nums ${saldo < 0 ? 'text-danger' : 'text-success'}`}>
-            Saldo {formatarCartoletas(saldo)}
-          </p>
-        </>
+        <p className={`font-bold tabular-nums ${saldo < 0 ? 'text-danger' : 'text-success'}`}>
+          Saldo {formatarCartoletas(saldo)}
+        </p>
       )}
 
-      <div role="group" aria-label="Filtrar por posição" className="flex flex-wrap gap-2">
+      <div
+        role="group"
+        aria-label="Filtrar por posição"
+        className={`flex flex-wrap ${formato === 'tabela' ? 'gap-1.5' : 'gap-2'}`}
+      >
         {chip(null, 'Todos')}
         {POSICOES.filter((p) => vagas?.[p] || p === posicao).map((p) =>
           chip(p, `${p} ${escalados.filter((a) => a.posicao === p).length}/${vagas?.[p] ?? 0}`),

@@ -1,10 +1,10 @@
-import { PageHeader } from '../components/PageHeader';
+import { CabecalhoMontagem } from '../escalacao/CabecalhoMontagem';
 import { TelaMontagem } from '../escalacao/TelaMontagem';
 
 export function EscalacaoPage() {
   return (
     <>
-      <PageHeader title="Escalação" />
+      <CabecalhoMontagem titulo="Escalação" />
       <TelaMontagem foco="campo" />
     </>
   );

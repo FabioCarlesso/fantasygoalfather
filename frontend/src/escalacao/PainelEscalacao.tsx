@@ -1,16 +1,16 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { POSICOES, type Posicao } from '../api/regras';
 import type { ErroEscalacao } from '../api/times';
 import { Card } from '../components/Card';
-import { ContagemFechamento } from '../components/ContagemFechamento';
-import { Aviso, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../components/Form';
+import { Aviso, BOTAO_PRIMARIO, BOTAO_SECUNDARIO, Selecao } from '../components/Form';
 import { StatusBadge } from '../components/StatusBadge';
 import { useIsWeb } from '../layout/useMediaQuery';
 import { formatarCartoletas, formatarPontos } from '../lib/formato';
 import { CampoFutebol } from './CampoFutebol';
 import { CHIP, CHIP_ATIVO, CHIP_INATIVO } from './estilos';
 import { MenuAtleta } from './MenuAtleta';
+import { textoSaidas, type Rascunho } from './rascunho';
 import type { Montagem } from './useMontagem';
 import { TECNICO } from './validador';
 
@@ -26,6 +26,13 @@ const multiplicador = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 
 
 function semRepetidas(erros: ErroEscalacao[]): string[] {
   return [...new Set(erros.map((e) => e.mensagem))];
+}
+
+/** Troca de esquema que tirou alguém: o aviso vale enquanto o rascunho for o da troca. */
+interface TrocaDesfazivel {
+  texto: string;
+  depois: Rascunho;
+  desfazer: () => void;
 }
 
 /** Campo, saldo, pendências e o botão de salvar. */
@@ -46,58 +53,84 @@ export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacao
   const [menu, setMenu] = useState<{ id: number; ancora: DOMRect } | null>(null);
   const fecharMenu = useCallback(() => setMenu(null), []);
   const noMenu = aberto && menu ? escalados.find((a) => a.id === menu.id) : undefined;
+  const [troca, setTroca] = useState<TrocaDesfazivel | null>(null);
+  const trocaVisivel = troca && troca.depois === montagem.atual ? troca : null;
+  const comPendencia = ordenados.filter((a) => doAtleta(a.id).length > 0);
+  const comErro = comPendencia.some((a) => problemas.some((e) => e.atletaId === a.id));
+
+  function mudarEsquema(codigo: string) {
+    const resultado = montagem.mudarEsquema(codigo);
+    const saiu = resultado && resultado.atletas.length + resultado.reservas.length > 0;
+    setTroca(
+      saiu
+        ? {
+            texto: textoSaidas(resultado.atletas, resultado.reservas),
+            depois: resultado.depois,
+            desfazer: resultado.desfazer,
+          }
+        : null,
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
-      <ContagemFechamento status={montagem.status} aberto={aberto} fechaEm={montagem.fechaEm} />
       {!aberto && escalados.length === 0 && (
         <Aviso tipo="erro">Você não escalou nesta rodada. Espere o mercado reabrir.</Aviso>
       )}
 
-      <div role="group" aria-label="Esquema" className="grid grid-cols-4 gap-2">
-        {regras.esquemas.map(({ codigo }) => {
-          const ativo = codigo === montagem.esquema;
-          return (
-            <button
-              key={codigo}
-              type="button"
-              aria-pressed={ativo}
-              disabled={!aberto}
-              className={`${CHIP} px-2 ${ativo ? CHIP_ATIVO : CHIP_INATIVO}`}
-              onClick={() => montagem.mudarEsquema(codigo)}
-            >
-              {codigo}
-            </button>
-          );
-        })}
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between gap-3">
+          <Selecao
+            label="Esquema"
+            inline
+            className="w-auto font-bold"
+            value={montagem.esquema}
+            disabled={!aberto}
+            onChange={(e) => mudarEsquema(e.target.value)}
+          >
+            {regras.esquemas.map(({ codigo }) => (
+              <option key={codigo} value={codigo}>
+                {codigo}
+              </option>
+            ))}
+          </Selecao>
+          <p className="flex flex-col items-end tabular-nums">
+            <span className="text-xs text-text-muted">Saldo</span>
+            <strong className={`text-lg ${saldo < 0 ? 'text-danger' : 'text-success'}`}>
+              {formatarCartoletas(saldo)}
+            </strong>
+          </p>
+        </div>
+        <p className="text-xs text-text-muted tabular-nums">
+          Patrimônio {formatarCartoletas(montagem.patrimonio)} · Time{' '}
+          {formatarCartoletas(montagem.custo)}
+        </p>
       </div>
+
+      {trocaVisivel && (
+        <div
+          role="status"
+          className="flex items-center gap-3 rounded-lg border border-warning bg-surface p-3 text-sm text-text shadow-sm"
+        >
+          <p className="min-w-0 flex-1">{trocaVisivel.texto}</p>
+          <button
+            type="button"
+            className={BOTAO_SECUNDARIO}
+            onClick={() => {
+              trocaVisivel.desfazer();
+              setTroca(null);
+            }}
+          >
+            Desfazer
+          </button>
+        </div>
+      )}
 
       {(escalacao.creditos ?? []).map(({ valor, motivo }) => (
         <Aviso key={`${motivo}-${valor}`} tipo="sucesso">
           +{formatarCartoletas(valor)} no patrimônio: {motivo} (rodada {escalacao.rodada})
         </Aviso>
       ))}
-
-      <dl className="grid grid-cols-3 gap-2 rounded-md border border-border bg-surface p-3 text-sm tabular-nums">
-        {(
-          [
-            ['Patrimônio', montagem.patrimonio],
-            ['Time', montagem.custo],
-            ['Saldo', saldo],
-          ] as const
-        ).map(([rotulo, valor]) => (
-          <div key={rotulo} className="min-w-0">
-            <dt className="text-xs text-text-muted">{rotulo}</dt>
-            <dd
-              className={`font-bold ${
-                rotulo !== 'Saldo' ? 'text-text' : saldo < 0 ? 'text-danger' : 'text-success'
-              }`}
-            >
-              {formatarCartoletas(valor)}
-            </dd>
-          </div>
-        ))}
-      </dl>
 
       {!aberto && escalacao.pontos !== null && (
         <p className="font-semibold text-text">
@@ -162,9 +195,9 @@ export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacao
       {aberto && (
         <>
           <p className="text-xs text-text-muted">
-            Toque num espaço vazio para abrir o mercado da posição. Toque num jogador para torná-lo
-            capitão (×{multiplicador.format(regras.config.multiplicadorCapitao)}), removê-lo ou
-            trocá-lo.
+            Toque num espaço vazio para abrir o mercado da posição. Toque num jogador para ver as
+            ações: capitão (×{multiplicador.format(regras.config.multiplicadorCapitao)}), remover ou
+            trocar.
           </p>
           {escalacao.copiada && !montagem.alterado && (
             <p className="text-sm text-text-muted">
@@ -211,8 +244,21 @@ export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacao
       {!aberto && montagem.erroSalvar && <Aviso tipo="erro">{montagem.erroSalvar}</Aviso>}
 
       {ordenados.length > 0 && (
-        <Card title={`Escalados (${ordenados.length})`}>
-          <ul className="flex flex-col divide-y divide-border">
+        <Card as="details" className="group">
+          <summary className="flex min-h-touch cursor-pointer list-none items-center gap-2 text-lg font-semibold text-text [&::-webkit-details-marker]:hidden">
+            <span className="flex-1">Escalados ({ordenados.length})</span>
+            {comPendencia.length > 0 && (
+              <span className={`text-sm font-semibold ${comErro ? 'text-danger' : 'text-warning'}`}>
+                {comPendencia.length} com pendência
+              </span>
+            )}
+            <ChevronDown
+              size={20}
+              aria-hidden="true"
+              className="shrink-0 text-text-muted transition-transform group-open:rotate-180"
+            />
+          </summary>
+          <ul className="mt-2 flex flex-col divide-y divide-border">
             {ordenados.map((atleta) => (
               <li key={atleta.id} className="flex items-center gap-3 py-2">
                 <span className="w-8 shrink-0 text-xs font-bold text-text-muted">
@@ -342,7 +388,7 @@ function BancoReservas({ montagem, onReserva, problemas, mensagens }: BancoReser
                         ? `Desmarcar ${reserva.apelido} como reserva de luxo`
                         : `Marcar ${reserva.apelido} como reserva de luxo`
                     }
-                    className={`${CHIP} mt-1 ${luxo ? CHIP_ATIVO : CHIP_INATIVO}`}
+                    className={`${CHIP} mt-1 px-3 text-sm ${luxo ? CHIP_ATIVO : CHIP_INATIVO}`}
                     onClick={() => montagem.alternarLuxo(reserva.id)}
                   >
                     {luxo ? 'Reserva de luxo' : 'Tornar luxo'}
