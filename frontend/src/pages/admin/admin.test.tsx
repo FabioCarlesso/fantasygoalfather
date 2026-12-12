@@ -500,6 +500,7 @@ describe('PatrimonioAdminPage', () => {
     criadoEm: '2027-03-01T12:00:00Z',
     estornadoEm: null,
     situacao: 'VALE' as const,
+    estornavel: true,
   };
   const CREDITOS = '/api/admin/patrimonio/creditos';
 
@@ -560,7 +561,15 @@ describe('PatrimonioAdminPage', () => {
           times: 14,
           creditos: [
             CREDITO,
-            { ...CREDITO, id: 2, motivo: 'Antigo', situacao: 'CONSOLIDADO', rodada: 2 },
+            {
+              ...CREDITO,
+              id: 2,
+              motivo: 'Antigo',
+              situacao: 'CONSOLIDADO',
+              rodada: 2,
+              estornavel: false,
+            },
+            { ...CREDITO, id: 3, motivo: 'Em apuração', rodada: 4, estornavel: false },
           ],
         },
       },
@@ -572,7 +581,7 @@ describe('PatrimonioAdminPage', () => {
     renderRoute('/admin/patrimonio');
 
     const lista = await screen.findByRole('list', { name: 'Créditos' });
-    expect(within(lista).getByText('Valendo')).toBeInTheDocument();
+    expect(within(lista).getAllByText('Valendo')).toHaveLength(2);
     expect(within(lista).getByText('Consolidado')).toBeInTheDocument();
     // Só o que ainda vale pode ser estornado.
     expect(within(lista).getAllByRole('button', { name: /^Estornar/ })).toHaveLength(1);

@@ -51,7 +51,8 @@ public class CreditoPatrimonioAdminController {
     }
 
     @PostMapping("/{id}/estorno")
-    @Operation(summary = "Estorna o crédito de todos os times. Já estornado ou rodada consolidada: 409")
+    @Operation(summary = "Estorna o crédito de todos os times. Já estornado ou rodada em apuração ou consolidada: "
+            + "409")
     public CreditoDto estornar(@PathVariable Long id) {
         return creditos.estornar(id);
     }

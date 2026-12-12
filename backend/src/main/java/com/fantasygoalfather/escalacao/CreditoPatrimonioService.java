@@ -34,8 +34,8 @@ public class CreditoPatrimonioService {
 
     private static final String SELECT = """
             SELECT c.id, c.valor, c.motivo, c.rodada_numero, u.nome AS criado_por, c.criado_em, c.estornado_em,
-                   EXISTS (SELECT 1 FROM rodada r WHERE r.temporada_id = c.temporada_id
-                           AND r.numero = c.rodada_numero AND r.status = 'CONSOLIDADA') AS consolidada
+                   (SELECT r.status FROM rodada r WHERE r.temporada_id = c.temporada_id
+                    AND r.numero = c.rodada_numero) AS status_rodada
             FROM credito_patrimonio c LEFT JOIN usuario u ON u.id = c.criado_por
             """;
 
@@ -81,7 +81,10 @@ public class CreditoPatrimonioService {
         return buscar(id);
     }
 
-    /** Tira o crédito do patrimônio de todos; só antes de a rodada em que ele vale ser consolidada. */
+    /**
+     * Tira o crédito do patrimônio de todos; só antes de a rodada em que ele vale entrar em apuração. A consolidação
+     * roda durante a apuração: um estorno nesse meio deixaria o crédito gravado para uns times e não para outros.
+     */
     @Transactional
     public CreditoDto estornar(Long id) {
         // Trava a linha: dois estornos ao mesmo tempo não passam juntos pela verificação.
@@ -92,8 +95,14 @@ public class CreditoPatrimonioService {
             case ESTORNADO -> throw new ResponseStatusException(HttpStatus.CONFLICT, "O crédito já foi estornado");
             case CONSOLIDADO -> throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A rodada " + credito.rodada() + " já foi consolidada com este crédito: não dá mais para estornar");
-            case VALE -> jdbc.update("UPDATE credito_patrimonio SET estornado_em = :agora WHERE id = :id",
-                    new MapSqlParameterSource("id", id).addValue("agora", OffsetDateTime.now(relogio)));
+            case VALE -> {
+                if (!credito.estornavel()) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "A rodada " + credito.rodada()
+                            + " está em apuração e pode consolidar a qualquer momento: não dá mais para estornar");
+                }
+                jdbc.update("UPDATE credito_patrimonio SET estornado_em = :agora WHERE id = :id",
+                        new MapSqlParameterSource("id", id).addValue("agora", OffsetDateTime.now(relogio)));
+            }
         }
         return buscar(id);
     }
@@ -132,10 +141,14 @@ public class CreditoPatrimonioService {
 
     private static CreditoDto credito(ResultSet rs, int linha) throws SQLException {
         OffsetDateTime estornado = rs.getObject("estornado_em", OffsetDateTime.class);
+        String statusRodada = rs.getString("status_rodada");
         SituacaoCredito situacao = estornado != null ? SituacaoCredito.ESTORNADO
-                : rs.getBoolean("consolidada") ? SituacaoCredito.CONSOLIDADO : SituacaoCredito.VALE;
+                : StatusRodada.CONSOLIDADA.name().equals(statusRodada) ? SituacaoCredito.CONSOLIDADO
+                        : SituacaoCredito.VALE;
+        boolean estornavel = situacao == SituacaoCredito.VALE
+                && !StatusRodada.EM_APURACAO.name().equals(statusRodada);
         return new CreditoDto(rs.getLong("id"), rs.getBigDecimal("valor"), rs.getString("motivo"),
                 rs.getInt("rodada_numero"), rs.getString("criado_por"),
-                rs.getObject("criado_em", OffsetDateTime.class), estornado, situacao);
+                rs.getObject("criado_em", OffsetDateTime.class), estornado, situacao, estornavel);
     }
 }

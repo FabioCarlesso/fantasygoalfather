@@ -31,9 +31,10 @@ public final class CreditoDtos {
      *
      * @param rodada primeira rodada em que o crédito vale
      * @param criadoPor nome de quem deu (nulo se a conta foi apagada)
+     * @param estornavel ainda dá para estornar: valendo e com a rodada antes da apuração
      */
     public record CreditoDto(Long id, BigDecimal valor, String motivo, int rodada, String criadoPor,
-            OffsetDateTime criadoEm, OffsetDateTime estornadoEm, SituacaoCredito situacao) {
+            OffsetDateTime criadoEm, OffsetDateTime estornadoEm, SituacaoCredito situacao, boolean estornavel) {
     }
 
     /**

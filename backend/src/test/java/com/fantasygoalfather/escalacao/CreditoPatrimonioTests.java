@@ -187,6 +187,20 @@ class CreditoPatrimonioTests {
     }
 
     @Test
+    void comARodadaEmApuracaoNaoDaMaisParaEstornar() throws Exception {
+        Long id = idDe(criar("{\"valor\": 10, \"motivo\": \"Patrocínio\"}"));
+        mvc.perform(get(CREDITOS).with(como(chefe))).andExpect(jsonPath("$.creditos[0].estornavel").value(true));
+
+        // A consolidação roda durante a apuração: estornar agora poderia valer só para parte dos times.
+        jdbc.update("UPDATE rodada SET status = 'EM_APURACAO' WHERE id = ?", r1.getId());
+        mvc.perform(get(CREDITOS).with(como(chefe)))
+                .andExpect(jsonPath("$.creditos[0].situacao").value("VALE"))
+                .andExpect(jsonPath("$.creditos[0].estornavel").value(false));
+        estornar(id).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("em apuração")));
+    }
+
+    @Test
     void temporadaEncerradaNaoAceitaCredito() throws Exception {
         jdbc.update("UPDATE rodada SET status = 'CONSOLIDADA'");
         mvc.perform(get(CREDITOS).with(como(chefe))).andExpect(jsonPath("$.rodadaDoNovo").doesNotExist());

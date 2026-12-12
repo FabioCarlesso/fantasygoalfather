@@ -177,7 +177,7 @@ export function PatrimonioAdminPage() {
                         {credito.estornadoEm && ` · estornado em ${dataHora(credito.estornadoEm)}`}
                       </p>
                     </div>
-                    {credito.situacao === 'VALE' && (
+                    {credito.estornavel && (
                       <button
                         type="button"
                         className={`${BOTAO_SECUNDARIO} text-danger`}

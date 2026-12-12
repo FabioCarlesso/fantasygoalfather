@@ -327,6 +327,8 @@ export interface CreditoPatrimonio {
   criadoEm: string;
   estornadoEm: string | null;
   situacao: SituacaoCredito;
+  /** Ainda dá para estornar: valendo e com a rodada antes da apuração. */
+  estornavel: boolean;
 }
 
 /** Créditos da temporada (`GET /api/admin/patrimonio/creditos`). */
