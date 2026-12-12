@@ -142,4 +142,20 @@ describe('filtrar', () => {
       ocultos: 0,
     });
   });
+
+  it('quem está no time não some pelo status nem pelo bloqueio, só pela posição e pela busca', () => {
+    const noTime = (a: { id: number }) => a.id === 3; // Arias, em dúvida
+    const todos = () => true;
+    const nomesCom = (filtros: Partial<FiltrosMercado>) =>
+      filtrar(
+        ATLETAS,
+        { ...TODOS, status: 'PROVAVEL', soEscalaveis: true, ...filtros },
+        todos,
+        noTime,
+      ).lista.map((a) => a.apelido);
+
+    expect(nomesCom({})).toEqual(['Arias']);
+    expect(nomesCom({ posicao: 'ATA' })).toEqual([]);
+    expect(nomesCom({ busca: 'pedro' })).toEqual([]);
+  });
 });

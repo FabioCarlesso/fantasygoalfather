@@ -256,6 +256,17 @@ describe('montagem no celular', () => {
     expect(screen.queryByText('Sobrando')).not.toBeInTheDocument();
   });
 
+  it('escalado que virou dúvida continua no mercado padrão, para ser tirado', async () => {
+    const user = userEvent.setup();
+    const duvida = { ...TIME_COMPLETO[9]!, status: 'DUVIDA' as const };
+    const time = TIME_COMPLETO.map((a) => (a.id === duvida.id ? duvida : a));
+    mockLogado('USER', { ...rotasDoJogo({ escalacao: escalacaoCom(time, 9), atletas: time }) });
+    renderRoute('/mercado');
+
+    await user.click(await acharBotao(`Tirar ${duvida.apelido}`));
+    expect(screen.queryByText(duvida.apelido)).not.toBeInTheDocument();
+  });
+
   it('busca respeita o filtro e diz quando só há atletas ocultos', async () => {
     const user = userEvent.setup();
     mockLogado('USER', {

@@ -92,8 +92,9 @@ export function PainelMercado({
       ordem,
       soEscalaveis,
     },
-    // Quem já está no time ou no banco nunca some: é por aqui que se tira com o "−".
     (atleta) => bloqueio(atleta) !== null,
+    // Quem já está no time ou no banco nunca some por status ou bloqueio: é por aqui que se tira com o "−".
+    dentro,
   );
   const filtrosAtivos = [busca.trim(), clube, status].filter(Boolean).length;
   const timeCompleto =
