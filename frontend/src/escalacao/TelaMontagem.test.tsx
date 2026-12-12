@@ -117,8 +117,11 @@ describe('montagem no celular', () => {
     renderRoute('/escalacao');
 
     await user.click(await acharBotao('Adicionar reserva de ZAG'));
-    // Mercado da posição em modo reserva: o caro (acima do titular mais barato, C$ 8) não pode.
-    expect(await acharBotao('Pôr Zagueirão no banco')).toBeDisabled();
+    // Mercado da posição em modo reserva: o caro (acima do titular mais barato, C$ 8) não pode e começa oculto.
+    expect(await screen.findByText(/não pode escalar agora estão ocultos/)).toBeInTheDocument();
+    expect(screen.queryByText('Zagueirão')).not.toBeInTheDocument();
+    await user.click(botao('Mostrar todos'));
+    expect(botao('Pôr Zagueirão no banco')).toBeDisabled();
     expect(card('Zagueirão')).toHaveTextContent('pode custar até C$ 8.00');
     await user.click(botao('Pôr Zagueirinho no banco'));
 
@@ -158,6 +161,7 @@ describe('montagem no celular', () => {
   });
 
   it('mostra antes do toque por que o atleta não pode ser escalado', async () => {
+    const user = userEvent.setup();
     const semTecnicoNemAtaque = TIME_COMPLETO.filter((a) => a.id < 11); // custa 80
     mockLogado('USER', {
       ...rotasDoJogo({
@@ -172,6 +176,14 @@ describe('montagem no celular', () => {
     });
     renderRoute('/mercado');
 
+    // Por padrão, só prováveis que dá para escalar (#63).
+    expect(await acharBotao('Escalar TEC 12')).toBeEnabled();
+    expect(screen.queryByText('Sobrando')).not.toBeInTheDocument();
+    expect(screen.queryByText('Caro')).not.toBeInTheDocument();
+    expect(screen.queryByText('Machucado')).not.toBeInTheDocument();
+    await user.click(botao('Mostrar todos'));
+    await user.selectOptions(screen.getByLabelText('Status'), '');
+
     expect(await acharBotao('Escalar Sobrando')).toBeDisabled();
     expect(card('Sobrando')).toHaveTextContent('Posição completa no 4-3-3');
     expect(botao('Escalar Caro')).toBeDisabled();
@@ -180,6 +192,87 @@ describe('montagem no celular', () => {
     expect(card('Machucado')).toHaveTextContent('pontua 0 se não jogar');
     expect(botao('Escalar TEC 12')).toBeEnabled();
     expect(botao('Tirar GOL 1')).toBeEnabled();
+  });
+
+  it('mercado abre só com prováveis que dá para escalar; tirar alguém libera quem passa a caber', async () => {
+    const user = userEvent.setup();
+    const semAta11 = TIME_COMPLETO.filter((a) => a.id !== 11); // custa 88: saldo 12
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(semAta11, 9),
+        atletas: [
+          ...TIME_COMPLETO,
+          atletaMercado(20, 'ATA', { apelido: 'Caro', preco: 19 }),
+          atletaMercado(21, 'ATA', { apelido: 'Duvidoso', status: 'DUVIDA' }),
+        ],
+      }),
+    });
+    renderRoute('/mercado');
+
+    expect(await screen.findByLabelText('Status')).toHaveValue('PROVAVEL');
+    expect(screen.getByText(/^Filtros e ordenação/)).toHaveTextContent('Filtros e ordenação (1)');
+    expect(await acharBotao('Escalar ATA 11')).toBeEnabled();
+    expect(screen.queryByText('Caro')).not.toBeInTheDocument();
+    expect(screen.queryByText('Duvidoso')).not.toBeInTheDocument();
+    // Quem já está no time continua na lista, para sair pelo "−".
+    expect(botao('Tirar ATA 10')).toBeEnabled();
+
+    // "Mostrar todos" desliga o filtro de escaláveis, e dá para religar.
+    await user.click(botao('Mostrar todos'));
+    expect(botao('Escalar Caro')).toBeDisabled();
+    await user.click(botao('Mostrar só quem posso escalar'));
+    expect(screen.queryByText('Caro')).not.toBeInTheDocument();
+
+    // Com o ATA 10 fora, o saldo vai a C$ 20 e o Caro (C$ 19) passa a caber: ninguém mais oculto.
+    await user.click(botao('Tirar ATA 10'));
+    expect(await acharBotao('Escalar Caro')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Mostrar todos' })).not.toBeInTheDocument();
+  });
+
+  it('time completo: avisa como trocar e os filtros voltam ao padrão na próxima visita', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(TIME_COMPLETO, 9),
+        atletas: [...TIME_COMPLETO, atletaMercado(20, 'MEI', { apelido: 'Sobrando' })],
+      }),
+    });
+    const { unmount } = renderRoute('/mercado');
+
+    expect(
+      await screen.findByText('Seu time está completo. Toque num jogador do campo para trocar.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('1 atleta que você não pode escalar agora está oculto.'),
+    ).toBeInTheDocument();
+    await user.click(botao('Mostrar todos'));
+    await user.selectOptions(screen.getByLabelText('Status'), '');
+    expect(screen.getByText('Sobrando')).toBeInTheDocument();
+    unmount();
+
+    renderRoute('/mercado');
+    expect(await screen.findByLabelText('Status')).toHaveValue('PROVAVEL');
+    expect(await acharBotao('Mostrar todos')).toBeInTheDocument();
+    expect(screen.queryByText('Sobrando')).not.toBeInTheDocument();
+  });
+
+  it('busca respeita o filtro e diz quando só há atletas ocultos', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(TIME_COMPLETO, 9),
+        atletas: [...TIME_COMPLETO, atletaMercado(20, 'MEI', { apelido: 'Sobrando' })],
+      }),
+    });
+    renderRoute('/mercado');
+
+    await user.type(await screen.findByLabelText('Buscar'), 'sobra');
+    expect(
+      await screen.findByText('Nenhum atleta que você possa escalar com esses filtros.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/^Filtros e ordenação/)).toHaveTextContent('(2)');
+    await user.click(botao('Mostrar todos'));
+    expect(botao('Escalar Sobrando')).toBeDisabled();
   });
 
   it.each(REGRAS.esquemas.map((e) => e.codigo))('mostra as 12 vagas do %s', async (codigo) => {

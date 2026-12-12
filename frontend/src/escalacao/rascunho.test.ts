@@ -111,9 +111,10 @@ describe('filtrar', () => {
     status: null,
     busca: '',
     ordem: 'preco',
+    soEscalaveis: false,
   };
   const nomes = (filtros: Partial<FiltrosMercado>) =>
-    filtrar(ATLETAS, { ...TODOS, ...filtros }).map((a) => a.apelido);
+    filtrar(ATLETAS, { ...TODOS, ...filtros }).lista.map((a) => a.apelido);
 
   it('combina filtros, busca sem acento e ordena', () => {
     expect(nomes({})).toEqual(['Pedro', 'Arias', 'Kaio César']);
@@ -122,5 +123,23 @@ describe('filtrar', () => {
     expect(nomes({ status: 'DUVIDA' })).toEqual(['Arias']);
     expect(nomes({ clubeId: 99 })).toEqual([]);
     expect(nomes({ ordem: 'ultima' })[0]).toBe('Pedro');
+  });
+
+  it('só quem pode ser escalado: esconde os bloqueados e conta os ocultos (#63)', () => {
+    const caro = (a: { preco: number }) => a.preco > 12;
+    const resultado = (filtros: Partial<FiltrosMercado>) =>
+      filtrar(ATLETAS, { ...TODOS, soEscalaveis: true, ...filtros }, caro);
+
+    expect(resultado({})).toEqual({ lista: [ATLETAS[0]], ocultos: 2 });
+    // Os ocultos contam só quem passaria pelos outros filtros.
+    expect(resultado({ posicao: 'ATA' }).ocultos).toBe(1);
+    expect(resultado({ status: 'PROVAVEL' })).toEqual({ lista: [ATLETAS[0]], ocultos: 1 });
+    // A busca pelo nome respeita o filtro.
+    expect(resultado({ busca: 'pedro' })).toEqual({ lista: [], ocultos: 1 });
+    // Desligado, ninguém se esconde.
+    expect(resultado({ soEscalaveis: false })).toEqual({
+      lista: [ATLETAS[1], ATLETAS[2], ATLETAS[0]],
+      ocultos: 0,
+    });
   });
 });

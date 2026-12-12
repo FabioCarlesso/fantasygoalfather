@@ -17,6 +17,17 @@ export interface FiltrosMercado {
   status: StatusAtleta | null;
   busca: string;
   ordem: Ordem;
+  /** Esconde quem não pode ser escalado agora (#63). */
+  soEscalaveis: boolean;
+}
+
+/** Filtros com que o mercado abre a cada visita (#63): só prováveis e só quem dá para escalar. */
+export const FILTROS_PADRAO = { status: 'PROVAVEL', soEscalaveis: true } as const;
+
+export interface ResultadoFiltro {
+  lista: AtletaMercado[];
+  /** Quantos passariam pelos outros filtros, mas estão escondidos por não poderem ser escalados. */
+  ocultos: number;
 }
 
 const VALOR: Record<Exclude<Ordem, 'nome'>, (a: AtletaMercado) => number> = {
@@ -30,13 +41,21 @@ function semAcento(texto: string): string {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 }
 
-/** Filtra e ordena o mercado. Números do maior para o menor; empates pelo nome. */
-export function filtrar(atletas: AtletaMercado[], filtros: FiltrosMercado): AtletaMercado[] {
-  const { posicao, clubeId, status, ordem } = filtros;
+/**
+ * Filtra e ordena o mercado. Números do maior para o menor; empates pelo nome. Com `soEscalaveis`, quem
+ * `naoEscalavel` aponta sai da lista e entra na contagem de ocultos.
+ */
+export function filtrar(
+  atletas: AtletaMercado[],
+  filtros: FiltrosMercado,
+  naoEscalavel: (atleta: AtletaMercado) => boolean = () => false,
+): ResultadoFiltro {
+  const { posicao, clubeId, status, ordem, soEscalaveis } = filtros;
   const busca = semAcento(filtros.busca.trim());
   const porNome = (a: AtletaMercado, b: AtletaMercado) =>
     a.apelido.localeCompare(b.apelido, 'pt-BR');
-  return atletas
+  let ocultos = 0;
+  const lista = atletas
     .filter(
       (a) =>
         (!posicao || a.posicao === posicao) &&
@@ -44,9 +63,15 @@ export function filtrar(atletas: AtletaMercado[], filtros: FiltrosMercado): Atle
         (!status || a.status === status) &&
         (!busca || semAcento(`${a.apelido} ${a.nome}`).includes(busca)),
     )
+    .filter((a) => {
+      const esconde = soEscalaveis && naoEscalavel(a);
+      if (esconde) ocultos++;
+      return !esconde;
+    })
     .sort((a, b) => {
       if (ordem === 'nome') return porNome(a, b);
       const [va, vb] = [VALOR[ordem](a), VALOR[ordem](b)];
       return va === vb ? porNome(a, b) : vb - va;
     });
+  return { lista, ocultos };
 }
