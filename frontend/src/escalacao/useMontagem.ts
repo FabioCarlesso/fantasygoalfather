@@ -23,6 +23,7 @@ import {
   remover,
   removerReserva,
   alternarLuxo,
+  saidas,
   trocarEsquema,
   type Rascunho,
 } from './rascunho';
@@ -197,9 +198,28 @@ export function useMontagem() {
     alternarLuxo: (id: number) => mudar(alternarLuxo(base, id)),
     remover: (id: number) => mudar(remover(base, id)),
     tornarCapitao: (id: number) => mudar(alternarCapitao(base, id)),
+    /** O rascunho em uso: muda de identidade a cada alteração. */
+    atual: base,
+    /**
+     * Troca o esquema. Devolve quem saiu e como desfazer (volta ao rascunho de antes, ou à escalação
+     * salva), ou `null` se nada mudou.
+     */
     mudarEsquema: (codigo: string) => {
       const novas = regras.esquemas.find((e) => e.codigo === codigo)?.vagas;
-      if (novas && codigo !== base.esquema) mudar(trocarEsquema(base, codigo, novas));
+      if (!aberto || !novas || codigo === base.esquema) return null;
+      const anterior = rascunho;
+      const novo = trocarEsquema(base, codigo, novas);
+      mudar(novo);
+      return {
+        ...saidas(base, novo),
+        depois: novo,
+        desfazer: () => {
+          // Só se nada mudou desde a troca.
+          if (ler() !== novo) return;
+          salvamento.reset();
+          gravar(anterior);
+        },
+      };
     },
     limpar: () => mudar(limpar(base)),
     salvar: () => salvamento.mutate(base),

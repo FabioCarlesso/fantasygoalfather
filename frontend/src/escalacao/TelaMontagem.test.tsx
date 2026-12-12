@@ -29,6 +29,12 @@ const botao = (name: string | RegExp) => screen.getByRole('button', { name });
 const acharBotao = (name: string | RegExp) => screen.findByRole('button', { name });
 const campo = () => screen.getByRole('group', { name: 'Campo' });
 const card = (apelido: string) => screen.getByText(apelido).closest('li')!;
+const esquema = () => screen.getByRole('combobox', { name: 'Esquema' });
+const acharEsquema = () => screen.findByRole('combobox', { name: 'Esquema' });
+/** O card "Escalados" começa recolhido (#65). */
+async function abrirEscalados(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByText(/^Escalados \(/));
+}
 
 describe('montagem no celular', () => {
   beforeEach(() => {
@@ -291,7 +297,8 @@ describe('montagem no celular', () => {
     mockLogado('USER', rotasDoJogo());
     renderRoute('/escalacao');
 
-    await user.click(await acharBotao(codigo));
+    await user.selectOptions(await acharEsquema(), codigo);
+    expect(esquema()).toHaveValue(codigo);
     expect(within(campo()).getAllByRole('button', { name: /^Escolher/ })).toHaveLength(12);
   });
 
@@ -300,13 +307,71 @@ describe('montagem no celular', () => {
     mockLogado('USER', COMPLETO);
     renderRoute('/escalacao');
 
-    await user.click(await acharBotao('4-4-2'));
+    expect(await acharEsquema()).toHaveValue('4-3-3');
+    await user.selectOptions(esquema(), '4-4-2');
     expect(screen.queryByRole('button', { name: /^Ações de ATA 11/ })).not.toBeInTheDocument();
     expect(within(campo()).getAllByRole('button', { name: 'Escolher MEI' })).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent('Saiu ATA 11 (ATA)');
 
+    await abrirEscalados(user);
     await user.click(botao('Tirar ATA 10 do time'));
     expect(screen.getByText('Saldo').nextSibling).toHaveTextContent('C$ 20,00');
     expect(screen.getByText(/ainda não foram salvas/)).toBeInTheDocument();
+    // Mexeu depois da troca: o Desfazer some.
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).not.toBeInTheDocument();
+  });
+
+  it('desfazer a troca de esquema devolve esquema, atletas e capitão', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', rotasDoJogo({ escalacao: escalacaoCom(TIME_COMPLETO, 11) }));
+    renderRoute('/escalacao');
+
+    await user.selectOptions(await acharEsquema(), '5-4-1');
+    // 5-4-1 tem só 1 ATA: saem o ATA 10 e o capitão ATA 11.
+    expect(screen.getByRole('status')).toHaveTextContent('Saíram ATA 10 (ATA) e ATA 11 (ATA)');
+    expect(screen.queryByRole('button', { name: /^Ações de ATA 11/ })).not.toBeInTheDocument();
+
+    await user.click(botao('Desfazer'));
+    expect(esquema()).toHaveValue('4-3-3');
+    expect(botao('Ações de ATA 11 (capitão)')).toBeInTheDocument();
+    expect(botao('Ações de ATA 10')).toBeInTheDocument();
+    expect(screen.queryByText('Saíram ATA 10 (ATA) e ATA 11 (ATA)')).not.toBeInTheDocument();
+    // Voltou à escalação salva: nada a salvar.
+    expect(screen.queryByText(/ainda não foram salvas/)).not.toBeInTheDocument();
+  });
+
+  it('trocar para um esquema que não tira ninguém não mostra aviso', async () => {
+    const user = userEvent.setup();
+    mockLogado(
+      'USER',
+      rotasDoJogo({
+        escalacao: escalacaoCom(
+          TIME_COMPLETO.filter((a) => a.posicao !== 'LAT'),
+          null,
+        ),
+      }),
+    );
+    renderRoute('/escalacao');
+
+    await user.selectOptions(await acharEsquema(), '3-4-3');
+    expect(esquema()).toHaveValue('3-4-3');
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).not.toBeInTheDocument();
+  });
+
+  it('o card Escalados começa recolhido e mostra quem tem pendência', async () => {
+    const user = userEvent.setup();
+    const atletas = TIME_COMPLETO.map((a) =>
+      a.id === 2 ? { ...a, status: 'SUSPENSO' as const } : a,
+    );
+    mockLogado('USER', rotasDoJogo({ escalacao: escalacaoCom(atletas, 9), atletas }));
+    renderRoute('/escalacao');
+
+    const resumo = await screen.findByText('Escalados (12)');
+    const detalhes = resumo.closest('details')!;
+    expect(detalhes).not.toHaveAttribute('open');
+    expect(within(detalhes).getByText('1 com pendência')).toBeInTheDocument();
+    await abrirEscalados(user);
+    expect(detalhes).toHaveAttribute('open');
   });
 
   it('menu do jogador: troca o capitão sem mudar nada ao abrir', async () => {
@@ -503,7 +568,8 @@ describe('montagem no celular', () => {
     expect(
       within(await screen.findByRole('group', { name: 'Campo' })).queryByRole('button'),
     ).toBeNull();
-    expect(botao('4-4-2')).toBeDisabled();
+    expect(esquema()).toBeDisabled();
+    expect(esquema()).toHaveValue('4-3-3');
     expect(screen.queryByRole('button', { name: /Salvar|Limpar|Tirar/ })).not.toBeInTheDocument();
     unmount();
 

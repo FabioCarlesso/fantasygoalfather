@@ -11,6 +11,8 @@ import {
   rascunhoDaEscalacao,
   rascunhoVale,
   remover,
+  saidas,
+  textoSaidas,
   trocarEsquema,
 } from './rascunho';
 
@@ -157,5 +159,33 @@ describe('filtrar', () => {
     expect(nomesCom({})).toEqual(['Arias']);
     expect(nomesCom({ posicao: 'ATA' })).toEqual([]);
     expect(nomesCom({ busca: 'pedro' })).toEqual([]);
+  });
+});
+
+describe('saidas e textoSaidas', () => {
+  const vagas = (codigo: string) => REGRAS.esquemas.find((e) => e.codigo === codigo)!.vagas;
+
+  it('lista os titulares e reservas que a troca de esquema tirou', () => {
+    const antes = adicionarReserva(COMPLETO, atletaDoMercado(atletaMercado(40, 'LAT')));
+    // 3-5-2: sem laterais (titulares e reserva) e com 2 atacantes.
+    const { atletas, reservas } = saidas(antes, trocarEsquema(antes, '3-5-2', vagas('3-5-2')));
+    expect(atletas.map((a) => a.id)).toEqual([2, 3, 11]);
+    expect(reservas.map((r) => r.id)).toEqual([40]);
+    expect(textoSaidas(atletas, reservas)).toBe(
+      'Saíram LAT 2 (LAT), LAT 3 (LAT), ATA 11 (ATA) e LAT 40 (reserva de LAT)',
+    );
+    expect(textoSaidas(atletas.slice(2), [])).toBe('Saiu ATA 11 (ATA)');
+  });
+
+  it('esquema que comporta todos: ninguém sai', () => {
+    // GOL, ZAG, MEI e ATA cabem em qualquer esquema.
+    const antes = {
+      ...COMPLETO,
+      atletas: COMPLETO.atletas.filter((a) => [1, 4, 6, 9].includes(a.id)),
+    };
+    expect(saidas(antes, trocarEsquema(antes, '5-4-1', vagas('5-4-1')))).toEqual({
+      atletas: [],
+      reservas: [],
+    });
   });
 });

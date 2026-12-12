@@ -197,3 +197,28 @@ export function trocarEsquema(
   const reservas = rascunho.reservas.filter(({ posicao }) => vagas[posicao] > 0);
   return { ...comReservas(comAtletas(rascunho, atletas), reservas), esquema };
 }
+
+/** Quem estava em `antes` e não está em `depois` (ex.: os que `trocarEsquema` tirou), titulares e reservas. */
+export function saidas(
+  antes: Rascunho,
+  depois: Rascunho,
+): { atletas: AtletaRascunho[]; reservas: AtletaRascunho[] } {
+  const ficaram = (lista: AtletaRascunho[]) => new Set(lista.map((a) => a.id));
+  const titulares = ficaram(depois.atletas);
+  const banco = ficaram(depois.reservas);
+  return {
+    atletas: antes.atletas.filter((a) => !titulares.has(a.id)),
+    reservas: antes.reservas.filter((r) => !banco.has(r.id)),
+  };
+}
+
+const lista = new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' });
+
+/** "Saiu ATA 10 (ATA)" / "Saíram ATA 10 (ATA) e Zagueiro (reserva de ZAG)". */
+export function textoSaidas(atletas: AtletaRascunho[], reservas: AtletaRascunho[]): string {
+  const nomes = [
+    ...atletas.map((a) => `${a.apelido} (${a.posicao})`),
+    ...reservas.map((r) => `${r.apelido} (reserva de ${r.posicao})`),
+  ];
+  return `${nomes.length === 1 ? 'Saiu' : 'Saíram'} ${lista.format(nomes)}`;
+}

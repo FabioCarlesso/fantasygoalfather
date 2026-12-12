@@ -35,12 +35,17 @@ export function Campo({ label, dica, className, ...props }: CampoProps) {
   );
 }
 
-type SelecaoProps = { label: string; children: ReactNode } & ComponentPropsWithoutRef<'select'>;
+type SelecaoProps = {
+  label: string;
+  /** Rótulo ao lado do campo, numa linha só. */
+  inline?: boolean;
+  children: ReactNode;
+} & ComponentPropsWithoutRef<'select'>;
 
-export function Selecao({ label, children, className, ...props }: SelecaoProps) {
+export function Selecao({ label, inline, children, className, ...props }: SelecaoProps) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1">
+    <div className={inline ? 'flex items-center gap-2' : 'flex flex-col gap-1'}>
       <label htmlFor={id} className="text-sm font-semibold text-text">
         {label}
       </label>
