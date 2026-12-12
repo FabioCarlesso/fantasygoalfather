@@ -317,6 +317,9 @@ class LigaApiTests {
         ver(ana, ranking("")).andExpect(jsonPath("$.linhas[0].participante").value("Ana"))
                 .andExpect(jsonPath("$.periodo").value(nullValue()));
         ver(ana, ranking("?periodo=TURNO-1")).andExpect(jsonPath("$.linhas[0].pontosGeral").value(95.0));
+        // Com uma rodada antiga pedida, as linhas são dela, mas o pódio do turno é o de agora.
+        ver(ana, ranking("?periodo=TURNO-1&rodada=1")).andExpect(jsonPath("$.linhas[0].pontosGeral").value(80.0))
+                .andExpect(jsonPath("$.periodo.podio[0].pontos").value(95.0));
 
         // Rodada fora do período e período que não existe: 404.
         ver(ana, ranking("?periodo=MES-2026-05&rodada=1")).andExpect(status().isNotFound());

@@ -97,9 +97,13 @@ public class RankingService {
         }
         List<Linha> linhas = CalculadoraRanking.calcular(participantes, referencia,
                 anterior(consolidadas, referencia), liga.getConfig().desempate());
+        // O pódio é sempre o de agora (última rodada consolidada do período), mesmo com outra rodada pedida.
+        List<Linha> atuais = consolidadas.isEmpty() || consolidadas.getLast().equals(referencia) ? linhas
+                : CalculadoraRanking.calcular(participantes, consolidadas.getLast(), null,
+                        liga.getConfig().desempate());
         return new RankingDto(ligas.dto(liga), temporada.getAno(), referencia, consolidadas,
                 dtos(linhas, temporada, referencia, eu),
-                periodo == null ? null : periodoDto(periodo, todas, linhas, eu));
+                periodo == null ? null : periodoDto(periodo, todas, atuais, eu));
     }
 
     /**
