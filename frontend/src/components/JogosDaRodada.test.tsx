@@ -76,8 +76,8 @@ describe('JogosDaRodada', () => {
       'Flamengo x Palmeiras',
       'Santos x Bahia',
     ]);
-    // 19:00 UTC = 16:00 em Brasília.
-    expect(jogos[0]).toHaveTextContent('16:00FLAxPAL');
+    // 19:00 UTC = 16:00 em Brasília. Sem escudo, a sigla aparece no lugar dele (PAL).
+    expect(jogos[0]).toHaveTextContent('16:00FLAFlamengoxPALPALPalmeiras');
     expect(jogos[1]).toHaveTextContent('Ao vivo');
     expect(jogos[1]).toHaveTextContent('1 x 0');
     // 23:30 UTC de segunda = 20:30 de segunda em Brasília.

@@ -23,6 +23,17 @@ function Escudo({ clube }: { clube: Clube | null }) {
   );
 }
 
+/** Sigla no celular; o nome inteiro a partir de telas médias, onde cabe. */
+function NomeClube({ clube, nome }: { clube: Clube | null; nome: string }) {
+  if (!clube) return <span className="truncate text-text-muted">{nome}</span>;
+  return (
+    <span className="min-w-0 truncate font-semibold" title={nome}>
+      <span className="md:hidden">{clube.abreviacao}</span>
+      <span className="hidden md:inline">{nome}</span>
+    </span>
+  );
+}
+
 /** Placar, "x" antes do jogo, ou a situação de um jogo que não vai acontecer no horário. */
 function Meio({ jogo }: { jogo: Partida }) {
   if (jogo.status === 'ADIADA' || jogo.status === 'CANCELADA') {
@@ -64,9 +75,7 @@ function LinhaJogo({ jogo }: { jogo: Partida }) {
         )}
       </span>
       <span className="flex min-w-0 items-center justify-end gap-2 text-right">
-        <span className="truncate font-semibold" title={casa}>
-          {jogo.casa?.abreviacao ?? casa}
-        </span>
+        <NomeClube clube={jogo.casa} nome={casa} />
         <Escudo clube={jogo.casa} />
       </span>
       <span className="flex min-w-10 justify-center">
@@ -74,9 +83,7 @@ function LinhaJogo({ jogo }: { jogo: Partida }) {
       </span>
       <span className="flex min-w-0 items-center gap-2">
         <Escudo clube={jogo.visitante} />
-        <span className="truncate font-semibold" title={visitante}>
-          {jogo.visitante?.abreviacao ?? visitante}
-        </span>
+        <NomeClube clube={jogo.visitante} nome={visitante} />
       </span>
     </li>
   );
