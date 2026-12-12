@@ -88,8 +88,9 @@ describe('montagem no celular', () => {
     );
     expect(botao('Salvar time')).toBeDisabled();
 
-    await user.click(botao('Capitão: ATA 9'));
-    expect(botao('Capitão: ATA 9')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(botao('Ações de ATA 9'));
+    await user.click(botao(/^Tornar capitão/));
+    expect(botao('Ações de ATA 9 (capitão)')).toBeInTheDocument();
     await user.click(botao('Salvar time'));
 
     expect(await screen.findByText('Time salvo para a rodada 1.')).toBeInTheDocument();
@@ -196,7 +197,7 @@ describe('montagem no celular', () => {
     renderRoute('/escalacao');
 
     await user.click(await acharBotao('4-4-2'));
-    expect(screen.queryByRole('button', { name: 'Capitão: ATA 11' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ações de ATA 11/ })).not.toBeInTheDocument();
     expect(within(campo()).getAllByRole('button', { name: 'Escolher MEI' })).toHaveLength(1);
 
     await user.click(botao('Tirar ATA 10 do time'));
@@ -204,11 +205,99 @@ describe('montagem no celular', () => {
     expect(screen.getByText(/ainda não foram salvas/)).toBeInTheDocument();
   });
 
-  it('o técnico não vira capitão', async () => {
+  it('menu do jogador: troca o capitão sem mudar nada ao abrir', async () => {
+    const user = userEvent.setup();
     mockLogado('USER', COMPLETO);
     renderRoute('/escalacao');
-    expect(await screen.findByRole('img', { name: 'TEC 12, TEC' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Capitão: TEC 12' })).not.toBeInTheDocument();
+
+    // Tocar no jogador só abre o menu: o capitão continua o ATA 9.
+    await user.click(await acharBotao('Ações de ATA 10'));
+    const menu = screen.getByRole('dialog', { name: 'ATA 10' });
+    expect(botao('Ações de ATA 9 (capitão)')).toBeInTheDocument();
+    expect(within(menu).getByText(/ATA · C\$/)).toBeInTheDocument();
+
+    await user.click(within(menu).getByRole('button', { name: /^Tornar capitão/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(botao('Ações de ATA 10 (capitão)')).toBeInTheDocument();
+    expect(botao('Ações de ATA 9')).toBeInTheDocument();
+
+    // No capitão, a mesma opção tira a braçadeira.
+    await user.click(botao('Ações de ATA 10 (capitão)'));
+    await user.click(botao('Tirar braçadeira'));
+    expect(botao('Ações de ATA 10')).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Pendências' })).toHaveTextContent('Escolha o capitão');
+  });
+
+  it('menu do jogador: remover tira o capitão do time e devolve o saldo', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', COMPLETO);
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Ações de ATA 9 (capitão)'));
+    await user.click(botao('Remover do time'));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ações de ATA 9/ })).not.toBeInTheDocument();
+    expect(within(campo()).getByRole('button', { name: 'Escolher ATA' })).toBeInTheDocument();
+    expect(screen.getByText('Saldo').nextSibling).toHaveTextContent('C$ 12,00');
+    expect(screen.getByRole('list', { name: 'Pendências' })).toHaveTextContent('Escolha o capitão');
+  });
+
+  it('menu do jogador: trocar abre o mercado da posição e volta ao campo ao escalar', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', {
+      ...rotasDoJogo({
+        escalacao: escalacaoCom(TIME_COMPLETO, 9),
+        atletas: [...TIME_COMPLETO, atletaMercado(20, 'ATA', { apelido: 'Reforço', preco: 11 })],
+      }),
+    });
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Ações de ATA 10'));
+    await user.click(botao('Trocar'));
+
+    // Saiu antes de escolher: com o saldo liberado (C$ 12), o Reforço de C$ 11 cabe.
+    expect(await acharBotao('ATA 2/3')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText('GOL 1')).not.toBeInTheDocument();
+    await user.click(botao('Escalar Reforço'));
+
+    await screen.findByRole('heading', { level: 1, name: 'Escalação' });
+    expect(within(campo()).getByRole('button', { name: 'Ações de Reforço' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ações de ATA 10/ })).not.toBeInTheDocument();
+  });
+
+  it('menu do técnico: sem a opção de capitão', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', COMPLETO);
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Ações de TEC 12'));
+    const menu = screen.getByRole('dialog', { name: 'TEC 12' });
+    expect(within(menu).queryByRole('button', { name: /capitão|braçadeira/ })).toBeNull();
+    expect(within(menu).getByRole('button', { name: 'Trocar' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Remover do time' })).toBeInTheDocument();
+  });
+
+  it('menu do jogador: fecha com Esc, com o botão e com toque fora, devolvendo o foco', async () => {
+    const user = userEvent.setup();
+    mockLogado('USER', COMPLETO);
+    renderRoute('/escalacao');
+
+    const jogador = await acharBotao('Ações de GOL 1');
+    await user.click(jogador);
+    expect(botao(/^Tornar capitão/)).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(jogador).toHaveFocus();
+
+    await user.click(jogador);
+    await user.click(botao('Fechar'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(jogador);
+    await user.click(screen.getByTestId('fundo-menu-atleta'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(botao('Ações de ATA 9 (capitão)')).toBeInTheDocument();
   });
 
   it('aponta o atleta repetido da rodada anterior que saiu do mercado', async () => {
@@ -223,7 +312,7 @@ describe('montagem no celular', () => {
     expect(await screen.findByRole('list', { name: 'Pendências' })).toHaveTextContent(
       'GOL 1 não está à venda no mercado da rodada',
     );
-    expect(botao('Capitão: GOL 1 (com erro)')).toBeInTheDocument();
+    expect(botao('Ações de GOL 1 (com erro)')).toBeInTheDocument();
     expect(botao('Salvar time')).toBeDisabled();
   });
 
@@ -248,8 +337,12 @@ describe('montagem no celular', () => {
 
     await user.click(await acharBotao('Salvar time'));
     expect(await screen.findByRole('alert')).toHaveTextContent('A escalação tem 2 problemas');
-    expect(botao('Capitão: ATA 10 (com erro)')).toBeInTheDocument();
+    expect(botao('Ações de ATA 10 (com erro)')).toBeInTheDocument();
     expect(screen.getAllByText(mensagem)).toHaveLength(2); // nas pendências e no atleta
+    // O menu do atleta com erro mostra o motivo.
+    await user.click(botao('Ações de ATA 10 (com erro)'));
+    expect(within(screen.getByRole('dialog')).getByText(mensagem)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
     expect(screen.getByText('Falta ZAG')).toBeInTheDocument();
     expect(botao('Salvar time')).toBeEnabled();
 
@@ -337,10 +430,23 @@ describe('montagem na web', () => {
     expect(within(mercado).getAllByRole('row')).toHaveLength(2); // cabeçalho + GOL 1
     await user.click(await acharBotao('Escalar GOL 1'));
 
-    expect(within(campo()).getByRole('button', { name: 'Capitão: GOL 1' })).toBeInTheDocument();
+    expect(within(campo()).getByRole('button', { name: 'Ações de GOL 1' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Escalação' })).toBeInTheDocument();
     await waitFor(() =>
       expect(within(screen.getByRole('complementary')).getByText('C$ 92,00')).toBeInTheDocument(),
     );
+  });
+
+  it('o menu do jogador abre como popover junto dele', async () => {
+    mockViewport(1366);
+    const user = userEvent.setup();
+    mockLogado('USER', COMPLETO);
+    renderRoute('/escalacao');
+
+    await user.click(await acharBotao('Ações de ATA 10'));
+    const menu = screen.getByRole('dialog', { name: 'ATA 10' });
+    expect(menu.style.left).not.toBe('');
+    await user.click(within(menu).getByRole('button', { name: /^Tornar capitão/ }));
+    expect(botao('Ações de ATA 10 (capitão)')).toBeInTheDocument();
   });
 });

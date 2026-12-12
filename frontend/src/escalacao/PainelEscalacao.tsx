@@ -1,14 +1,18 @@
 import { Plus, Trash2 } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import { POSICOES, type Posicao } from '../api/regras';
 import type { ErroEscalacao } from '../api/times';
 import { Card } from '../components/Card';
 import { ContagemFechamento } from '../components/ContagemFechamento';
 import { Aviso, BOTAO_PRIMARIO, BOTAO_SECUNDARIO } from '../components/Form';
 import { StatusBadge } from '../components/StatusBadge';
+import { useIsWeb } from '../layout/useMediaQuery';
 import { formatarCartoletas, formatarPontos } from '../lib/formato';
 import { CampoFutebol } from './CampoFutebol';
 import { CHIP, CHIP_ATIVO, CHIP_INATIVO } from './estilos';
+import { MenuAtleta } from './MenuAtleta';
 import type { Montagem } from './useMontagem';
+import { TECNICO } from './validador';
 
 interface PainelEscalacaoProps {
   montagem: Montagem;
@@ -36,6 +40,12 @@ export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacao
     errosServidor.flatMap((e) => (e.vaga && e.atletaId === null ? [e.vaga] : [])),
   );
   const ordenados = POSICOES.flatMap((p) => escalados.filter((a) => a.posicao === p));
+
+  const isWeb = useIsWeb();
+  // Jogador do campo com o menu de ações aberto (#62) e onde ele está na tela.
+  const [menu, setMenu] = useState<{ id: number; ancora: DOMRect } | null>(null);
+  const fecharMenu = useCallback(() => setMenu(null), []);
+  const noMenu = aberto && menu ? escalados.find((a) => a.id === menu.id) : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -100,7 +110,37 @@ export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacao
           }
           vagasComErro={vagasComErro}
           onVaga={onVaga}
-          onAtleta={montagem.tornarCapitao}
+          onAtleta={(id, ancora) => setMenu({ id, ancora })}
+        />
+      )}
+      {menu && noMenu && (
+        <MenuAtleta
+          atleta={noMenu}
+          doMercado={montagem.atletas.data?.find((a) => a.id === noMenu.id)}
+          capitao={noMenu.id === montagem.capitaoId}
+          podeSerCapitao={noMenu.posicao !== TECNICO}
+          multiplicador={multiplicador.format(regras.config.multiplicadorCapitao)}
+          mensagens={doAtleta(noMenu.id).map((texto) => ({
+            texto,
+            erro: problemas.some((e) => e.mensagem === texto),
+          }))}
+          formato={isWeb ? 'popover' : 'folha'}
+          ancora={menu.ancora}
+          onCapitao={() => {
+            montagem.tornarCapitao(noMenu.id);
+            fecharMenu();
+          }}
+          onRemover={() => {
+            montagem.remover(noMenu.id);
+            fecharMenu();
+          }}
+          onTrocar={() => {
+            // Sai antes: o saldo liberado já vale para escolher o substituto.
+            montagem.remover(noMenu.id);
+            fecharMenu();
+            onVaga(noMenu.posicao);
+          }}
+          onFechar={fecharMenu}
         />
       )}
 
@@ -117,7 +157,8 @@ export function PainelEscalacao({ montagem, onVaga, onReserva }: PainelEscalacao
         <>
           <p className="text-xs text-text-muted">
             Toque num espaço vazio para abrir o mercado da posição. Toque num jogador para torná-lo
-            capitão (×{multiplicador.format(regras.config.multiplicadorCapitao)}).
+            capitão (×{multiplicador.format(regras.config.multiplicadorCapitao)}), removê-lo ou
+            trocá-lo.
           </p>
           {escalacao.copiada && !montagem.alterado && (
             <p className="text-sm text-text-muted">
