@@ -10,7 +10,7 @@ import { BOTAO_SECUNDARIO, Campo, Selecao } from '../components/Form';
 import { StatusBadge } from '../components/StatusBadge';
 import { formatarCartoletas, formatarPontos, formatarVariacao } from '../lib/formato';
 import { CHIP, CHIP_ATIVO, CHIP_INATIVO } from './estilos';
-import { filtrar, ORDENS, type Ordem } from './filtros';
+import { filtrar, FILTROS_PADRAO, ORDENS, type Ordem } from './filtros';
 import type { Montagem } from './useMontagem';
 import { indisponivel, somar } from './validador';
 
@@ -53,7 +53,9 @@ export function PainelMercado({
   const [busca, setBusca] = useState('');
   const [ordem, setOrdem] = useState<Ordem>('preco');
   const [clube, setClube] = useState('');
-  const [status, setStatus] = useState<StatusAtleta | ''>('');
+  // Voltam ao padrão a cada visita (#63): o estado vive enquanto a tela está montada.
+  const [status, setStatus] = useState<StatusAtleta | ''>(FILTROS_PADRAO.status);
+  const [soEscalaveis, setSoEscalaveis] = useState<boolean>(FILTROS_PADRAO.soEscalaveis);
 
   const atletas = consulta.data;
   const clubes = useMemo(() => {
@@ -61,17 +63,44 @@ export function PainelMercado({
     for (const a of atletas ?? []) if (a.clube) porId.set(a.clube.id, a.clube.nome);
     return [...porId].sort(([, a], [, b]) => a.localeCompare(b, 'pt-BR'));
   }, [atletas]);
-  const lista = useMemo(
-    () =>
-      filtrar(atletas ?? [], {
-        posicao,
-        clubeId: clube ? Number(clube) : null,
-        status: status || null,
-        busca,
-        ordem,
-      }),
-    [atletas, posicao, clube, status, busca, ordem],
+  const dentro = (atleta: AtletaMercado) =>
+    modoReserva
+      ? reservas.some((r) => r.id === atleta.id)
+      : escalados.some((a) => a.id === atleta.id);
+  // O motivo de cada atleta não poder entrar (o mesmo erro do backend), calculado uma vez por render: serve ao
+  // filtro de escaláveis e ao aviso de cada card. Com o mercado fechado, ninguém está bloqueado.
+  const bloqueios = new Map(
+    aberto
+      ? (atletas ?? []).map((atleta) => [
+          atleta.id,
+          dentro(atleta)
+            ? null
+            : modoReserva
+              ? montagem.bloqueioReserva(atleta)
+              : montagem.bloqueio(atleta),
+        ])
+      : [],
   );
+  const bloqueio = (atleta: AtletaMercado) => bloqueios.get(atleta.id) ?? null;
+  const { lista, ocultos } = filtrar(
+    atletas ?? [],
+    {
+      posicao,
+      clubeId: clube ? Number(clube) : null,
+      status: status || null,
+      busca,
+      ordem,
+      soEscalaveis,
+    },
+    (atleta) => bloqueio(atleta) !== null,
+    // Quem já está no time ou no banco nunca some por status ou bloqueio: é por aqui que se tira com o "−".
+    dentro,
+  );
+  const filtrosAtivos = [busca.trim(), clube, status].filter(Boolean).length;
+  const timeCompleto =
+    !modoReserva &&
+    vagas !== null &&
+    escalados.length === Object.values(vagas).reduce((total, n) => total + n, 0);
 
   function chip(valor: Posicao | null, texto: string) {
     const ativo = valor === posicao;
@@ -109,7 +138,7 @@ export function PainelMercado({
       <details open={formato === 'tabela'}>
         <summary className="flex min-h-touch cursor-pointer items-center gap-2 text-sm font-semibold text-text">
           <SlidersHorizontal size={18} aria-hidden="true" />
-          Filtros e ordenação
+          Filtros e ordenação{filtrosAtivos > 0 && ` (${filtrosAtivos})`}
         </summary>
         <div className="grid grid-cols-2 gap-2">
           <Campo
@@ -160,7 +189,9 @@ export function PainelMercado({
             ? `Escolha o reserva de ${posicao}: até o preço do titular mais barato da posição.${reservaAtual ? ` Hoje: ${reservaAtual.apelido}.` : ''}`
             : voltaAoCampo && posicao
               ? `Escolha um ${posicao} para o espaço vazio: você volta ao campo ao escalar.`
-              : 'Toque em + para escalar.'}
+              : timeCompleto
+                ? 'Seu time está completo. Toque num jogador do campo para trocar.'
+                : 'Toque em + para escalar.'}
       </p>
 
       {consulta.isError && !atletas ? (
@@ -174,37 +205,32 @@ export function PainelMercado({
         <p className="rounded-lg border border-dashed border-border bg-surface p-5 text-sm text-text-muted">
           {atletas.length === 0
             ? 'O mercado desta rodada ainda não tem atletas.'
-            : 'Nenhum atleta com esses filtros.'}
+            : ocultos > 0
+              ? 'Nenhum atleta que você possa escalar com esses filtros.'
+              : 'Nenhum atleta com esses filtros.'}
         </p>
       ) : (
         <Lista
-          key={[posicao, clube, status, ordem, busca].join('|')}
+          key={[posicao, clube, status, ordem, busca, soEscalaveis].join('|')}
           atletas={lista}
           formato={formato}
           item={(atleta) => {
-            const dentro = modoReserva
-              ? reservas.some((r) => r.id === atleta.id)
-              : escalados.some((a) => a.id === atleta.id);
-            const bloqueio =
-              !aberto || dentro
-                ? null
-                : modoReserva
-                  ? montagem.bloqueioReserva(atleta)
-                  : montagem.bloqueio(atleta);
+            const estaDentro = dentro(atleta);
+            const motivo = bloqueio(atleta);
             return {
-              dentro,
-              motivo: bloqueio && {
-                detalhe: bloqueio.mensagem,
-                texto: textoBloqueio(bloqueio.codigo, bloqueio.mensagem, atleta),
+              dentro: estaDentro,
+              motivo: motivo && {
+                detalhe: motivo.mensagem,
+                texto: textoBloqueio(motivo.codigo, motivo.mensagem, atleta),
               },
               acao: aberto && (
                 <BotaoAtleta
                   atleta={atleta}
-                  dentro={dentro}
-                  bloqueado={bloqueio !== null}
+                  dentro={estaDentro}
+                  bloqueado={motivo !== null}
                   reserva={modoReserva}
                   onClick={() =>
-                    dentro
+                    estaDentro
                       ? modoReserva
                         ? montagem.removerReserva(atleta.id)
                         : montagem.remover(atleta.id)
@@ -215,6 +241,20 @@ export function PainelMercado({
             };
           }}
         />
+      )}
+
+      {aberto && atletas && (soEscalaveis ? ocultos > 0 : true) && (
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
+          {soEscalaveis &&
+            `${ocultos} ${ocultos === 1 ? 'atleta que você não pode escalar agora está oculto' : 'atletas que você não pode escalar agora estão ocultos'}.`}
+          <button
+            type="button"
+            className="min-h-touch font-semibold text-primary underline-offset-2 hover:underline"
+            onClick={() => setSoEscalaveis(!soEscalaveis)}
+          >
+            {soEscalaveis ? 'Mostrar todos' : 'Mostrar só quem posso escalar'}
+          </button>
+        </p>
       )}
     </div>
   );

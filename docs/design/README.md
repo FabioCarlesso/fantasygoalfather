@@ -18,7 +18,7 @@
 
 **Roteiro de teste com o grupo:**
 1. Início → *Montar meu time*.
-2. Toque num espaço vazio do campo: o Mercado abre filtrado pela posição.
+2. Toque num espaço vazio do campo: o Mercado abre filtrado pela posição, só com atletas prováveis que você pode escalar (saldo, posição e preço do reserva). "Mostrar todos", no fim da lista, mostra também os bloqueados, com o motivo.
 3. Escale com **+**. Saldo e motivos de bloqueio (posição completa, faltam C$) atualizam na hora. Atleta indisponível pode ser escalado, com aviso de que pontua 0 se não jogar.
 4. Toque num jogador no campo para abrir as ações rápidas: tornar capitão (×1,5), remover ou trocar. Depois salve. Meta: **time completo em menos de 2 min**.
 5. Parciais: toque num atleta para ver os scouts. Liga: alterne Geral e Rodada.
