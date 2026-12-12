@@ -10,6 +10,20 @@ const hora = new Intl.DateTimeFormat('pt-BR', {
   minute: '2-digit',
 });
 
+const diaDaSemana = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, weekday: 'short' });
+
+/** Hora de Brasília: `19:29`. */
+export function formatarHora(iso: string): string {
+  return hora.format(new Date(iso));
+}
+
+/** Dia de Brasília com o dia da semana: `Sáb 13/12`. */
+export function formatarDia(iso: string): string {
+  const quando = new Date(iso);
+  const semana = diaDaSemana.format(quando).replace('.', '');
+  return `${semana.charAt(0).toUpperCase()}${semana.slice(1)} ${data.format(quando)}`;
+}
+
 /** Data e hora de Brasília: `27/01 às 19:29`. */
 export function formatarDataHora(iso: string): string {
   const quando = new Date(iso);

@@ -6,6 +6,7 @@ import { destaquesQuery, minhasLigasQuery, rankingQuery, type Liga } from '../ap
 import { EstadoSessao } from '../auth/RequireAuth';
 import { Card } from '../components/Card';
 import { HealthBadge } from '../components/HealthBadge';
+import { JogosDaRodada } from '../components/JogosDaRodada';
 import { PageHeader } from '../components/PageHeader';
 import { PrazoMercado } from '../components/PrazoMercado';
 import { SemLiga } from '../components/SemLiga';
@@ -128,6 +129,7 @@ export function HomePage() {
       <PageHeader title="Bem-vindo ao Goalfather">O fantasy do Brasileirão da Garela.</PageHeader>
       <div className="flex max-w-2xl flex-col gap-4">
         <PrazoMercado />
+        <JogosDaRodada />
 
         {ligas.isPending && <EstadoSessao />}
         {ligas.isError && <EstadoSessao erro onRetry={() => void ligas.refetch()} />}
