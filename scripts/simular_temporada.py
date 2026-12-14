@@ -239,9 +239,11 @@ CREATE TABLE simulacao.partida (cartola_id BIGINT PRIMARY KEY, numero INT, casa 
 INSERT INTO simulacao.partida (cartola_id, numero, casa, visitante, data_hora, valida) VALUES
 {partidas};
 UPDATE simulacao.partida SET partida_id = nextval(pg_get_serial_sequence('public.partida', 'id'));
+-- resultado_manual: o resultado vem do rodada-N.sql, e o app não pergunta o status à API-Football (que recusa
+-- a temporada simulada e encheria o log de erros enquanto a rodada não é lançada).
 INSERT INTO partida (id, rodada_id, clube_casa_id, clube_visitante_id, data_hora, status, resultado_manual)
 SELECT p.partida_id, r.rodada_id, cc.clube_id, cv.clube_id, p.data_hora,
-       CASE WHEN p.valida THEN 'AGENDADA' ELSE 'ADIADA' END, NOT p.valida
+       CASE WHEN p.valida THEN 'AGENDADA' ELSE 'ADIADA' END, TRUE
 FROM simulacao.partida p
 JOIN simulacao.rodada r ON r.numero = p.numero
 JOIN simulacao.clube cc ON cc.cartola_id = p.casa
@@ -386,6 +388,12 @@ DROP SCHEMA simulacao CASCADE;
 COMMIT;
 """
 
+# Para uma simulação semeada antes do resultado_manual no 01-semear.sql: o mesmo efeito no banco que já existe.
+SQL_RESULTADO_MANUAL = ABRIR + EXIGIR_SIMULACAO + """UPDATE partida SET resultado_manual = TRUE
+WHERE id IN (SELECT partida_id FROM simulacao.partida) AND NOT resultado_manual;
+COMMIT;
+"""
+
 
 def gravar(pasta, nome, texto):
     os.makedirs(pasta, exist_ok=True)
@@ -407,8 +415,12 @@ def main(argv=None):
     r = sub.add_parser("remarcar", help="muda o horário de uma rodada que ainda não fechou")
     r.add_argument("--rodada", type=int, required=True, help="número no app (1, 2, 3...)")
     r.add_argument("--inicio", required=True)
+    sub.add_parser("resultado-manual", help="marca o resultado como manual numa simulação já semeada")
     a = p.parse_args(argv)
     saida = a.saida or os.path.join(a.dados, "simulacao")
+    if a.comando == "resultado-manual":
+        gravar(saida, "resultado-manual.sql", SQL_RESULTADO_MANUAL)
+        return
     if a.comando == "remarcar":
         gravar(saida, "remarcar-{}.sql".format(a.rodada), sql_remarcar(a.rodada, horario(a.inicio)))
         return
