@@ -24,6 +24,17 @@ class SimularTests(unittest.TestCase):
             if "DELETE FROM" in linha:
                 self.assertIn("simulacao.", linha)
 
+    def test_semear_marca_resultado_manual_em_todas_as_partidas(self):
+        # Sem isso, o ciclo pergunta o status à API-Football, que recusa a temporada simulada.
+        sql = s.sql_semear.__code__.co_consts
+        texto = next(c for c in sql if isinstance(c, str) and "INSERT INTO partida (" in c)
+        self.assertIn("ELSE 'ADIADA' END, TRUE", texto)
+        self.assertNotIn("NOT p.valida", texto)
+
+    def test_resultado_manual_so_mexe_nas_partidas_da_simulacao(self):
+        self.assertIn("WHERE id IN (SELECT partida_id FROM simulacao.partida)", s.SQL_RESULTADO_MANUAL)
+        self.assertIn("COMMIT", s.SQL_RESULTADO_MANUAL)
+
 
 if __name__ == "__main__":
     unittest.main()

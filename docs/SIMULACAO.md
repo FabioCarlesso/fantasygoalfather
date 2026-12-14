@@ -9,6 +9,10 @@ API-Football. Por padrão, as rodadas 1 a 3 do app são as rodadas 28 a 30 de 20
 - Cria um schema `simulacao` no banco, com tudo o que foi criado, para poder desfazer.
 - **Tira do mercado os atletas que vieram da API-Football** (ficam sem clube) e os devolve no `99-remover.sql`.
 - Recusa-se a rodar se a temporada atual já tem rodadas, se o 1º jogo já passou ou se já foi semeada.
+- Cria as partidas com `resultado_manual`: o app não pergunta o status à API-Football (o plano gratuito recusa a
+  temporada simulada). **As parciais só existem depois do `rodada-N.sql`**: sem ele, todos ficam com 0 e a rodada
+  não consolida. Numa simulação semeada antes disso, rode uma vez o `resultado-manual.sql`
+  (`python3 scripts/simular_temporada.py resultado-manual`), senão o log recebe um erro da API a cada 15 min.
 
 Durante a simulação, a sincronização diária precisa ficar desligada (`API_FOOTBALL_SYNC_CRON=-` no `backend`): ela
 devolveria o clube aos atletas da API, e o mercado ficaria com atletas duplicados. Pelo mesmo motivo, não use
