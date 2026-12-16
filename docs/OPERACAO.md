@@ -158,10 +158,10 @@ Efeito do valor escolhido:
 - **Alerta de cota:** pode chegar até um intervalo depois de a cota passar de 80%. No plano grátis, uma
   sincronização ou um backfill pode gastar o resto da cota nesse tempo.
 - **Alerta de job atrasado:** perde pouco, porque a sincronização diária só é considerada atrasada após 26 h.
-- **Serverless do Railway:** a verificação a cada 5 min provavelmente é o que mantém o backend acordado. Com
-  um intervalo longo (horas), ele tende a dormir, e enquanto dorme os jobs `@Scheduled` (sincronização das 6h,
-  ingestão de scouts) **não rodam**. O Postgres também dorme mais, e cada verificação o acorda com as conexões
-  do pool mortas (`Failed to validate connection` no log).
+- **Serverless do Railway:** cada verificação consulta o banco, então um intervalo curto mantém o backend e o
+  Postgres acordados. Só aumentar o intervalo não basta para eles dormirem: o pool do Hikari e os jobs do ciclo
+  também geram tráfego (seção 9). Enquanto o backend dorme, os jobs `@Scheduled` (sincronização das 6h, ingestão
+  de scouts) **não rodam**.
 - **Ao aumentar o intervalo:** no dia seguinte, confira se o `backend` aparece como *Sleeping* no painel e se a
   sincronização das 6h rodou (`GET /api/admin/observabilidade`). Se dormiu e o job não rodou, volte para `30m`
   ou menos.
@@ -291,7 +291,7 @@ até ~512 MB de RSS em regime normal.
 | | `-XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=64m -Xss512k` | Metaspace, código JIT e pilha por thread |
 | | `-XX:+ExitOnOutOfMemoryError` | Sem memória, o processo cai e o Restart Policy sobe de novo |
 | `TOMCAT_THREADS_MAX` / `TOMCAT_THREADS_MIN` | `20` / `2` | Threads do Tomcat (o padrão do Tomcat é 200) |
-| `DB_POOL_SIZE` / `DB_POOL_MIN_IDLE` | `3` / `1` | Pool do Hikari. Fica ao menos 1 conexão ociosa |
+| `DB_POOL_SIZE` / `DB_POOL_MIN_IDLE` | `3` / `1` | Pool do Hikari. Com `1`, fica ao menos 1 conexão ociosa; com `0`, o backend pode dormir (seção 9) |
 
 Medição local (`docker compose` com o backend em `mem_limit: 512m`, sincronização pelo cache,
 importação do Cartola e 300 requisições com 30 simultâneas): subida em ~20 s, RSS ~295 MB parado e
@@ -317,8 +317,8 @@ só um redeploy, sem rebuild da imagem.
   que precisa, por exemplo `-Xmx384m` se a importação do Cartola ou a ingestão de scouts der
   `OutOfMemoryError`.
 - **`TOMCAT_THREADS_MAX`**, **`TOMCAT_THREADS_MIN`**, **`DB_POOL_SIZE`** e **`DB_POOL_MIN_IDLE`** ajustam o
-  Tomcat e o Hikari (perfil `prod`). Não zere `DB_POOL_MIN_IDLE`: com o Serverless ligado no Railway o
-  backend precisa ficar acordado para os jobs `@Scheduled`.
+  Tomcat e o Hikari (perfil `prod`). `DB_POOL_MIN_IDLE=0` deixa o backend dormir no
+  Serverless, e aí os jobs `@Scheduled` não rodam: use só sem rodadas em andamento (seção 9).
 - **Replica Limit** (**Passo manual**): em *backend → Settings → Scale → Replica Limits*, limite a memória
   do backend a 1 GB como teto de segurança, acima do RSS esperado (ver seção 9).
 
@@ -356,14 +356,30 @@ perto de 1 GB e seria morto por falta de memória.
 Decisão de 10/12/2026: **Serverless ligado nos três serviços** enquanto não há uso real (ver #48).
 
 - **frontend**: dorme quando ninguém acessa; a primeira visita demora um pouco mais.
-- **backend**: na prática não dorme. A verificação da seção 4 a cada 5 min gera tráfego de saída e,
-  provavelmente, é o que o mantém acordado (o pool do Hikari sozinho talvez não baste: o Postgres dormiu
-  mesmo com o pool conectado). Se passar a dormir (intervalo longo, `DB_POOL_MIN_IDLE=0`), os jobs
-  `@Scheduled` (sincronização das 6h, scouts) não rodam.
-- **Postgres**: dorme sem tráfego e derruba as conexões do backend
-  (`HikariPool-1 - Failed to validate connection ... This connection has been closed`). O Hikari
-  recupera sozinho, mas uma requisição ou job em andamento nesse momento pode falhar. Se isso acontecer,
-  desligue o Serverless só no Postgres.
+- **backend** e **Postgres**: com o pool padrão do Hikari não dormem de verdade. Medido em 16/12/2026, sem
+  nenhum acesso HTTP: o Postgres era desligado a cada ~5 min e subia de novo segundos depois (11 a 12 vezes por
+  hora), porque o backend reabria a conexão. As causas no pool:
+  - `DB_POOL_MIN_IDLE=1` (padrão) repõe a conexão derrubada e acorda o Postgres. No log do backend aparece
+    `HikariPool-1 - Failed to validate connection ... This connection has been closed`.
+  - O keepalive do Hikari (2 min por padrão) gera tráfego de saída contínuo no backend.
+
+Para deixar os dois dormirem, no serviço `backend` (as duas variáveis do pool foram aplicadas em 16/12/2026):
+
+| Variável | Sem uso real | Com mercado ou rodadas |
+|---|---|---|
+| `DB_POOL_MIN_IDLE` | `0` | remover (padrão `1`) |
+| `SPRING_DATASOURCE_HIKARI_KEEPALIVE_TIME` | `0` (desliga) | remover (padrão de 2 min) |
+| `APP_CICLO_JOBS` | `false` | `true` |
+| `APP_OBSERVABILIDADE_VERIFICACOES` | `false`, ou intervalo longo | `true`, intervalo da seção 4 |
+
+- Os jobs da tabela consultam o banco (o `ciclo-fechamento`, a cada 1 min): ligados, acordam o Postgres mesmo com o
+  pool zerado.
+- Com o backend dormindo, nenhum job `@Scheduled` roda (sincronização das 6h, scouts, fechamento e apuração).
+- O primeiro acesso depois do sono demora mais (sobem a JVM e o Postgres) e pode falhar.
+- Com mercado ou rodadas, além de voltar as variáveis, **desligue o Serverless no backend e no Postgres**: se o
+  Postgres dormir, derruba a requisição ou o job que estiver em andamento.
+- Para conferir: os dois devem aparecer como *Sleeping* no painel depois de alguns minutos sem acesso, e o log do
+  Postgres não deve repetir `received fast shutdown request` a cada ~5 min.
 - Um monitor de uptime (seção 6) acessando o app a cada 5 min mantém frontend e backend acordados.
 
 Rever essa decisão na abertura do mercado e das rodadas.
